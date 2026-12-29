@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { strict as assert } from 'node:assert'
 
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
+const { pluginVersion } = await import('../dist/version.js')
+assert.equal(pluginVersion, manifest.version, 'Server and package versions must match')
 const expected = new Set(['package.json', 'dist/client.js'])
 for (const name of manifest.files) {
   if (name === 'dist') continue

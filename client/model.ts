@@ -15,8 +15,40 @@ export type Draft = {
   existing: string
 }
 export type Workspace = { id: string; name: string; path: string }
-type Activity = { tool: string; at: string | number; status: string | number }
-type Job = {
+export type Activity = {
+  id: number
+  tool: string
+  at: string
+  status: number
+  failed: boolean
+  duration: number
+  code?: string
+  rpcCode?: number
+  job?: string
+  session?: string
+  seq?: number
+  start?: number
+  end?: number
+  total?: number
+  more?: boolean
+  truncated?: boolean
+}
+export type Delivery = {
+  event: string
+  status: string
+  subscription: string
+  activated?: string
+  queued?: string
+  sent?: string
+  received?: string
+  attempts: number
+  catchUp?: boolean
+  error?: string
+}
+export type Job = {
+  workspace: string
+  mode: string
+  created: string
   title: string
   job_id: string
   work_id?: string
@@ -24,15 +56,18 @@ type Job = {
   status: string
   updated_at: string
   acceptance?: string
-  notifications?: { deliveries?: Array<{ status: string; event: string }> }
+  notifications: { occurred?: string; truncated: boolean; deliveries: Delivery[] }
 }
 export type Connection = Draft & {
+  attached: boolean
   hasKey: boolean
   status: { state: string; code?: string; retry_in_ms?: number }
   check?: { ok: boolean; doctor: boolean; readable: boolean; code?: string }
   tools: number
   recent: Job[]
   activity: Activity[]
+  recordsUnavailable?: boolean
+  auditUnavailable?: boolean
   active: number
 }
 export type Snapshot = {
@@ -40,6 +75,7 @@ export type Snapshot = {
   workspaces: Workspace[]
   key: { configured: boolean; source?: string }
   clientVersion: string
+  auditDisabled: boolean
   version: string
   platform: string
 }
@@ -65,7 +101,13 @@ const states: Record<string, string> = {
   cancel_requested: '取消中',
   waiting_input: '等待处理',
   needs_check: '待核实',
-  received: '已接收',
+  active: '生效中',
+  revoked: '已撤销',
+  finishing: '结束中',
+  ended: '已结束',
+  waiting: '等待事件',
+  not_queued: '未入队',
+  received: '平台已接收',
   delivered: '已送达',
   pending: '待处理',
   sent: '已发送',

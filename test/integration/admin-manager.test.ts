@@ -89,12 +89,16 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
     }
     const ids = JSON.parse(await readFile(idsFile, 'utf8'))
     const current = await ok('get')
+    assert.equal(current.version, '0.3.0')
+    assert.equal(current.clientVersion, '0.0.23')
+    assert.equal(current.auditDisabled, false)
     assert.equal(current.connections.length, 2)
     const [a, b] = current.connections
     assert.notEqual(a.id, b.id)
     assert.deepEqual([a.id, b.id], ids)
     for (const c of [a, b]) {
       assert.equal(c.enabled, false)
+      assert.equal(c.attached, false)
       assert.equal(c.hasKey, true)
       assert.equal(c.status.state, 'stopped')
       assert.equal(c.scope, 'selected')

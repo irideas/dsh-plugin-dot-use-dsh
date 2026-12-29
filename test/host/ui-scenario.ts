@@ -1,9 +1,9 @@
+import { exerciseRecords } from './records-ui.ts'
 import { join } from 'node:path'
 import { lstat, readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-async function openPanel(page: any, firstVisit = false) {
-  const detail = page.locator('[data-plugin-detail="dot-work-with-dsh"]')
+async function onboard(page: any, firstVisit = false) {
   const plugins = page.getByText(/^(插件|Plugins)$/).first()
   await plugins.waitFor()
   if (firstVisit)
@@ -24,12 +24,20 @@ async function openPanel(page: any, firstVisit = false) {
       .first()
       .click()
   }
-  if (!(await detail.isVisible())) {
-    if (!(await page.locator('[data-plugin-panel]').isVisible())) await plugins.click()
-    const card = page.locator('[data-plugin-package="dot-work-with-dsh"]')
-    await card.locator('button').first().click()
-  }
-  await detail.waitFor()
+}
+
+const dotEntry = (page: any) => page.getByRole('button', { name: 'Dot 连接', exact: true })
+const pluginEntry = (page: any) => page.locator('[data-plugin-package="dot-work-with-dsh"]')
+async function plugins(page: any) {
+  await page.getByRole('button', { name: /^(插件|Plugins)$/ }).click()
+  await pluginEntry(page).waitFor()
+}
+async function openPanel(page: any) {
+  const entry = dotEntry(page)
+  await entry.click()
+  await page.locator('[data-dot-page]').waitFor()
+  assert.equal(await entry.getAttribute('aria-current'), 'page')
+  assert.equal(await entry.count(), 1)
 }
 
 async function verifySecret(home: string, key: string, present: boolean) {
@@ -46,7 +54,7 @@ async function verifySecret(home: string, key: string, present: boolean) {
 }
 
 export async function exerciseUI(page: any, output: string, key: string, dshHome: string) {
-  const panel = page.locator('[data-plugin-config] [data-dot-panel]')
+  const panel = page.locator('[data-dot-page]')
   const control = (action: string) => panel.locator('[data-action="' + action + '"]')
   const input = (name: string) => panel.locator('[name="' + name + '"]')
   const row = panel.locator('[data-connection]')
@@ -59,7 +67,8 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
     await page.screenshot({ ...options, path: join(output, id + '.png') })
     await panel.screenshot({ ...options, path: join(output, id + '-panel.png') })
   }
-  await openPanel(page, true)
+  await onboard(page, true)
+  await openPanel(page)
   await panel.waitFor()
   assert.equal(await panel.count(), 1)
   await panel.locator('[data-action="add"],[role="alert"]').first().waitFor()
@@ -68,6 +77,30 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
     throw Error('Unable to load DSH management settings')
   }
   await capture('01-connections')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await dotEntry(page).hover()
+  await button('从侧边栏取消固定Dot 连接').click()
+  await dotEntry(page).waitFor({ state: 'detached' })
+  await page.getByRole('navigation', { name: '全局面板' }).getByRole('button', { name: '更多' }).click()
+  await page.getByRole('menuitem', { name: 'Dot 连接', exact: true }).hover()
+  await page.getByRole('menuitem', { name: '将Dot 连接固定到侧边栏' }).click()
+  await dotEntry(page).waitFor()
+  await button('收起侧边栏').click()
+  await button('打开侧边栏').waitFor()
+  await openPanel(page)
+  await button('打开侧边栏').click()
+  await button('收起侧边栏').waitFor()
+  console.log('UI sidebar: pin, unpin, compact rail, return')
+  await plugins(page)
+  await panel.waitFor({ state: 'detached' })
+  await pluginEntry(page).locator('button').first().click()
+  const shortcut = page.locator('[data-plugin-config] [data-dot-shortcut]')
+  await shortcut.getByText('尚未添加连接').waitFor()
+  assert.equal(await panel.count(), 0)
+  await shortcut.getByRole('button', { name: '打开 Dot 连接管理' }).click()
+  await control('add').waitFor()
+  assert.equal(await dotEntry(page).getAttribute('aria-current'), 'page')
+  console.log('UI navigation: dedicated sidebar page and plugin shortcut')
   await control('add').click()
   const keyField = input('key')
   assert.equal(await keyField.getAttribute('type'), 'password')
@@ -94,8 +127,21 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
   assert.equal(await control('disconnect').count(), 0)
   await verifySecret(dshHome, key, true)
   await capture('03-saved')
+  await page.setViewportSize({ width: 390, height: 720 })
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await capture('03-mobile')
+  const fits = () =>
+    panel.locator('.dw-scroll').evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1)
+  assert.ok(await fits(), 'Narrow card overflows')
+  await control('edit').click()
+  assert.ok(await fits(), 'Narrow form overflows')
+  await control('discard').click()
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await button('收起侧边栏').waitFor()
   console.log('UI add: empty workspace rejected; stored one private key; connection stopped')
   await page.reload()
+  await onboard(page)
   await openPanel(page)
   await row.getByText(name, { exact: true }).waitFor()
   assert.match(await row.innerText(), /已断开/)
@@ -110,6 +156,7 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
   await control('tab-diagnostics').click()
   await panel.getByText('近期调用', { exact: true }).waitFor()
   await capture('04-diagnostics')
+  await exerciseRecords(page, panel, capture)
   await control('tab-guide').click()
   await panel.getByText('让 Dot 访问你的工作区', { exact: true }).waitFor()
   await capture('05-guide')
@@ -123,10 +170,26 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
   await row.waitFor({ state: 'detached' })
   await verifySecret(dshHome, key, false)
   await page.reload()
+  await onboard(page)
   await openPanel(page)
   await control('add').waitFor()
   assert.equal(await row.count(), 0)
   await capture('06-removed')
+  await plugins(page)
+  const enabled = pluginEntry(page).getByRole('switch').first()
+  await enabled.click()
+  await pluginEntry(page).locator('[role=switch][aria-checked=false]:enabled').waitFor()
+  await dotEntry(page).waitFor({ state: 'detached' })
+  await enabled.click()
+  try {
+    await openPanel(page)
+  } catch (error) {
+    await page.screenshot({ path: join(output, 'reenable.png') })
+    throw error
+  }
+  await control('add').waitFor()
+  assert.equal(await panel.count(), 1)
+  console.log('UI lifecycle: disable removes entry; re-enable restores one functional page')
   console.log(
     'UI delete: cancel retained row; confirmation removed both connection and credential across reload',
   )

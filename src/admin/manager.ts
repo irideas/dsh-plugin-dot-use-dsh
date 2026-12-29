@@ -1,3 +1,4 @@
+import { pluginVersion } from '../version.ts'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdirSync, realpathSync } from 'node:fs'
 import { join, sep } from 'node:path'
@@ -6,7 +7,7 @@ import { settingsSchema, saveSchema, type Connection } from './schema.ts'
 import { registry, pins, expand, runtimeConfig, fromDeployment, harnessHome } from './workspaces.ts'
 import { Fault, type Data } from '../types.ts'
 import { ManagedTunnel, prepareRunDirectory } from '../tunnel/managed.ts'
-import { ensureClient, verified } from '../tunnel/installer.ts'
+import { clientVersion, ensureClient, verified } from '../tunnel/installer.ts'
 import { type Config, secret } from '../policy/config.ts'
 import { RuntimePool } from '../host/pool.ts'
 import { createNativeHost, listenNative } from '../dsh/index.ts'
@@ -341,27 +342,46 @@ export class Manager {
       this.configs.map(async ({ pins: _pins, ...c }) => {
         const rt = this.pool.get(c.id)
         const entry = this.live.get(c.id)
-        const status = entry?.client?.status() ?? entry?.status ?? { state: 'stopped' }
+        const status: Data = { ...(entry?.client?.status() ?? entry?.status ?? { state: 'stopped' }) }
         if (rt && !rt.current()) Object.assign(status, { state: 'error', code: 'BINDING_CHANGED' })
         const hasKey =
           c.source === 'dsh' ? key.configured : await this.settings.has(keyId(c.id)).catch(() => false)
         const active = this.pool.journal.active().filter((j) => j.connection_id === c.id).length
         const activity: Data[] = [],
           recent: Data[] = []
+        let auditUnavailable = false
         try {
           for (const call of queryAudit(this.stateDir, { connection: c.id, limit: 12 }).calls)
             activity.push({
               tool: call.tool ?? call.method,
               at: call.finished_at,
-              status: call.code ?? call.status,
+              id: call.id,
+              status: call.status,
+              failed: !!call.is_error || Number(call.status) >= 400,
+              code: call.code,
+              rpcCode: call.rpc_code,
+              duration: call.duration_ms,
+              job: call.job_id,
+              session: call.session_id,
+              seq: call.message_seq,
+              start: call.start_byte,
+              end: call.end_byte,
+              total: call.total_bytes,
+              more: call.has_more,
+              truncated: call.truncated,
             })
-        } catch {}
+        } catch {
+          auditUnavailable = this.site?.audit?.enabled !== false
+        }
         if (rt?.current()) {
           const jobs = rt.journal.list(rt.access, { limit: 8 }).items
           for (const j of jobs) {
             const n = rt.events.notifications(c.id, j.workspace_id, j.work_id, j.job_id)
             recent.push({
               title: j.title,
+              workspace: j.workspace_id,
+              created: j.created_at,
+              mode: j.mode,
               job_id: j.job_id,
               work_id: j.work_id,
               session_id: j.session_id,
@@ -369,9 +389,25 @@ export class Manager {
               updated_at: j.updated_at,
               acceptance: j.acceptance,
               notifications: {
-                deliveries: (n.deliveries ?? [])
-                  .slice(0, 5)
-                  .map((d: Data) => ({ event: d.event, status: d.status })),
+                occurred: n.occurred_at,
+                truncated: n.truncated,
+                deliveries: (n.deliveries ?? []).map((d: Data) => ({
+                  event: d.event,
+                  status: d.status,
+                  subscription: d.subscription,
+                  activated: d.activated_at,
+                  queued: d.queued_at,
+                  sent: d.sent_at,
+                  received: d.acknowledged_at,
+                  attempts: d.attempts,
+                  catchUp: d.delivery_reason === 'catch_up',
+                  error:
+                    /^(?:http_[1-5]\d\d|no_longer_current|transport_error|timeout|proxy_failed|dns_failed|endpoint_rejected|queue_full)$/.test(
+                      d.last_error,
+                    )
+                      ? d.last_error
+                      : undefined,
+                })),
               },
             })
           }
@@ -379,6 +415,9 @@ export class Manager {
         return {
           ...c,
           hasKey,
+          attached: !!entry?.detach,
+          auditUnavailable,
+          recordsUnavailable: !rt?.current(),
           status,
           active,
           check: entry?.check,
@@ -389,8 +428,9 @@ export class Manager {
       }),
     )
     return {
-      version: '0.2.0',
-      clientVersion: '0.0.23',
+      version: pluginVersion,
+      clientVersion,
+      auditDisabled: this.site?.audit?.enabled === false,
       platform: process.platform + '-' + process.arch,
       connections,
       workspaces: this.list(),

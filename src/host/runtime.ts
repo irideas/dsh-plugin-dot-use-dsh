@@ -1,3 +1,4 @@
+import { pluginVersion } from '../version.ts'
 import { createAudit, type AuditRecorder, type AuditPool } from '../audit/store.ts'
 import { Events, type EventOptions } from '../events/index.ts'
 import { Journal } from '../work/index.ts'
@@ -157,7 +158,7 @@ export class Runtime {
   }
   status() {
     return {
-      version: '0.2.0',
+      version: pluginVersion,
       host: 'dsh-web',
       audit_enabled: !!this.audit,
       target_version: '0.2.2-rc.5',

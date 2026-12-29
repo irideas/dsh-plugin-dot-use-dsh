@@ -1,3 +1,4 @@
+import { pluginVersion } from '../version.ts'
 import { createMcpHandler, ProtocolError, Server } from '@modelcontextprotocol/server'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
@@ -133,7 +134,7 @@ export function makeHandler(d: Dispatcher) {
     () => {
       const events = d.events
       const server = new Server(
-        { name: 'dot-work-with-dsh', version: '0.2.0' },
+        { name: 'dot-work-with-dsh', version: pluginVersion },
         {
           capabilities: { tools: {}, ...events?.capabilities },
           instructions:

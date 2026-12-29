@@ -2,15 +2,17 @@
 
 让 Dot 或已连接此 MCP 服务的 Codex 在已有的 **DeepSeek Harness Web** 工作区里查资料、交办任务、追问和取回完整结果。DSH 负责原生会话、模型和工具。插件保存工作进度、委派回执与通知记录。关闭网页后，仍在运行的 DSH Web 宿主可以继续处理任务。
 
-> **0.2.0** · DSH Web `0.2.2-rc.5` · Node.js ≥ 24.22.0 · Linux / macOS（x64、ARM64）· MIT
+> **0.3.0** · DSH Web `0.2.2-rc.5` · Node.js ≥ 24.22.0 · Linux / macOS（x64、ARM64）· MIT
 
 ## 接入 Dot 或 Codex
 
 **[查看图文教程](docs/getting-started.md)**。连接和客户端生命周期由 DSH Web 插件管理，无需另建隧道服务或开放公网入站端口。
 
+从 DSH 左侧或「更多」打开 **Dot 连接**。在「工作记录」按委派号找任务，展开即可回到原会话。在「诊断」核对工具调用与通知投递。[查看管理页使用说明](docs/getting-started.md#records)
+
 1. [构建或安装插件包](docs/operation.md#2-安装到-web-profile)，在 DSH Web 登记一个不含敏感信息的测试工作区。
 2. 在 OpenAI 平台[创建 Tunnel](docs/openai/create-tunnel.md) 并关联目标 ChatGPT 工作区。[配置运行密钥](docs/openai/create-runtime-key.md)，建议仅授予 Tunnels Read 和 Use。
-3. 打开 **插件 → 已安装 → dot-work-with-dsh → 连接 → 添加连接**，填写名称和 Tunnel ID，先选一个工作区和「查阅」权限。点「保存并连接」。插件会准备、校验和管理官方客户端。只点「保存连接」不会发起连接。
+3. 在 DSH 左侧打开 **Dot 连接 → 连接 → 添加连接**，填写名称和 Tunnel ID，先选一个工作区和「查阅」权限。点「保存并连接」。插件会准备、校验和管理官方客户端。只点「保存连接」不会发起连接。
 4. 在相应 ChatGPT 工作区[添加并授权 MCP 插件，查看 Codex 与 Dot 使用示例](docs/openai/configure-chatgpt.md)，让 Dot「列出我能查阅的 DSH 工作区」。确认范围正确后，再按需开启分析或开发。
 
 本仓库交付一个 DSH 插件。ChatGPT 端在网页选择通道并授权即可，无需编译或部署第二个包。普通 Codex 会话在能看到这组 MCP 工具时也能调用。主动汇报还需调用方支持并实际订阅事件。

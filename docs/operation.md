@@ -1,8 +1,8 @@
-# 0.2 安装与运维
+# 0.3 安装与运维
 
 [图文接入](getting-started.md) · [通道和通知排障](tunnel.md) · [验收](acceptance.md)
 
-版本组合为 `dot-work-with-dsh 0.2.0`、DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、ARM64。已有经核验的 tgz 可直接从第 2 节开始。
+版本组合为 `dot-work-with-dsh 0.3.0`、DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、ARM64。已有经核验的 tgz 可直接从第 2 节开始。
 
 ## 1. 构建与验包
 
@@ -14,7 +14,7 @@ npm run check
 npm test
 OUT="$(mktemp -d)"
 npm pack --pack-destination "$OUT"
-PKG="$OUT/dot-work-with-dsh-0.2.0.tgz"
+PKG="$OUT/dot-work-with-dsh-0.3.0.tgz"
 node scripts/fixture-package.ts "$PKG"
 ```
 
@@ -48,11 +48,11 @@ console.log('Web profile 已登记插件')
 JS
 ```
 
-DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 `cordis.patch.yml`，将新增的 bundle 登记到 Web profile。包内包含服务端 `dist/index.js` 和 Web 端 `dist/client.js`。按原方式启动 DSH Web，刷新页面，在插件详情中找到「Dot 连接」。无需手改宿主配置、启动第二个 DSH 或另建 Tunnel 服务。
+DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 `cordis.patch.yml`，将新增的 bundle 登记到 Web profile。包内包含服务端 `dist/index.js` 和 Web 端 `dist/client.js`。按原方式启动 DSH Web，刷新页面，从左侧或「更多」打开「Dot 连接」。插件详情提供通往同一页面的快捷入口。无需手改宿主配置、启动第二个 DSH 或另建 Tunnel 服务。
 
 ## 3. 配置和授权
 
-**常规安装不需要设置环境变量。** 未导入站点配置时，插件首次加载尚未连接。到 DSH Web 的「插件 → 已安装 → dot-work-with-dsh → 连接」添加连接。新建时「保存连接」仅保存，「保存并连接」会发起连接。自动连接另由「DSH 启动时自动连接」控制。DSH 的 `storageDomain` 保存连接清单（`dot_work_with_dsh`），`credentials` 管理独立 Key 或解析明确选用的 `OPENAI_API_KEY`。模型和模型凭据由 DSH 管理。配置、凭据和通道状态的核验方法见[通道指南](tunnel.md)。
+**常规安装不需要设置环境变量。** 未导入站点配置时，插件首次加载尚未连接。到 DSH Web 的「Dot 连接 → 连接」添加连接。新建时「保存连接」仅保存，「保存并连接」会发起连接。自动连接另由「DSH 启动时自动连接」控制。DSH 的 `storageDomain` 保存连接清单（`dot_work_with_dsh`），`credentials` 管理独立 Key 或解析明确选用的 `OPENAI_API_KEY`。模型和模型凭据由 DSH 管理。配置、凭据和通道状态的核验方法见[通道指南](tunnel.md)。
 
 最多保存 32 条连接，每条可选 1 至 32 个已登记工作区。工作区根要使用真实路径，不能是用户主目录、文件系统根目录，也不能与 `DSH_HOME`、站点状态目录或站点配置所在目录相互包含。若界面缺少工作区，先检查这些条件。「全部当前工作区」固定保存时的集合，只有再勾选「自动包含未来新增的工作区」才会自动扩大范围。可逐个工作区调整权限。先用不含敏感信息的副本，确认允许会话、文件、差异和工具结果发送给 Dot 及模型。
 
@@ -78,7 +78,7 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 
 ### 可选的站点预配置
 
-管理员可在启动 Web 宿主前设置以下环境变量。**日常增删连接或改权限用原生配置页。** 预配置按宿主进程生效，修改环境或文件需要重新加载宿主。不要同时为同一 Tunnel 运行旧的外部客户端。
+管理员可在启动 Web 宿主前设置以下环境变量。**日常增删连接或改权限用左侧「Dot 连接」。** 预配置按宿主进程生效，修改环境或文件需要重新加载宿主。不要同时为同一 Tunnel 运行旧的外部客户端。
 
 | 变量 | 用途 |
 |---|---|
@@ -133,7 +133,7 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 
 ### 管理员查证
 
-日常从「诊断」查看活动。核验长文是否逐段读取时，用实例运行用户在同版源码或安装包根目录执行下列命令。`CONNECTION_ID` 为插件内部连接 ID，区别于 Tunnel ID。`JOB` 填完整任务号，`SINCE` 填带时区的 ISO 时间。以下使用默认状态目录，站点模式改用配置的 `stateDir`。
+日常从[工作记录和诊断](getting-started.md#records)查看近期活动。核验长文是否逐段读取时，用实例运行用户在同版源码或安装包根目录执行下列命令。`CONNECTION_ID` 为插件内部连接 ID，区别于 Tunnel ID。`JOB` 填完整任务号，`SINCE` 填带时区的 ISO 时间。以下使用默认状态目录，站点模式改用配置的 `stateDir`。
 
 ```bash
 STATE="$DSH_HOME/dot-work-with-dsh/state"

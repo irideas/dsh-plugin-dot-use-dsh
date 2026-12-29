@@ -1,17 +1,17 @@
 # 让 Codex 和 Dot 访问 DeepSeek Harness 工作区
 
-适用版本为 `dot-work-with-dsh 0.2.0`、DeepSeek Harness（DSH）Web `0.2.2-rc.5` 和 OpenAI `tunnel-client v0.0.23`。本文从一个空白的「培训样例」工作区开始，先让 Dot 列出可见工作区，再派一项只读任务，最后核对主动汇报。
+适用版本为 `dot-work-with-dsh 0.3.0`、DeepSeek Harness（DSH）Web `0.2.2-rc.5` 和 OpenAI `tunnel-client v0.0.23`。本文从一个空白的「培训样例」工作区开始，先让 Dot 列出可见工作区，再派一项只读任务，最后核对主动汇报。
 
 **只用 Codex？** 配置好一条连接后，按[接入说明](openai/configure-chatgpt.md)在 ChatGPT 网站为该 Tunnel 创建独立的 MCP 插件，直接在支持插件的 Codex 会话中使用。无需专门创建 Dot。
 
-**已经打开插件配置页？** 先[创建通道](openai/create-tunnel.md)，再[准备运行密钥](openai/create-runtime-key.md)。两者都有了就[添加连接](#dsh)。状态显示「已连接」后，在 [ChatGPT 创建并安装 MCP 插件](openai/configure-chatgpt.md)。
+**已经打开 Dot 连接？** 先[创建通道](openai/create-tunnel.md)，再[准备运行密钥](openai/create-runtime-key.md)。两者都有了就[添加连接](#dsh)。状态显示「已连接」后，在 [ChatGPT 创建并安装 MCP 插件](openai/configure-chatgpt.md)。
 
 ## 你需要操作哪三个地方
 
 | 在哪里操作 | 你要完成的事 | 完成标志 |
 |---|---|---|
 | OpenAI Platform | 把一条私有通道关联到 Dot 所在的 ChatGPT 空间，准备有权运行它的密钥 | 拿到 Tunnel ID，确定凭据来源 |
-| DSH Web | 在已安装的插件里添加连接，选择允许访问的工作区和权限 | 连接卡片显示「已连接」 |
+| DSH Web | 在「Dot 连接」添加连接，选择允许访问的工作区和权限 | 连接卡片显示「已连接」 |
 | ChatGPT 网页和 Dot | 选择同一条通道，安装自定义 MCP 插件，让 Dot 实际调用、委派和订阅 | DSH 有调用及工作记录，Dot 对话收到对应结果 |
 
 ```mermaid
@@ -43,7 +43,7 @@ DSH 插件在本机管理官方客户端、内部认证和工作记录。它不�
 
 以下操作供实例维护者使用。准备 Linux 或 macOS 主机、Node.js ≥ 24.22.0、npm、pnpm 和已安装的 `dsh` 命令。使用该实例的运行账号和服务环境，核对 `HOME`、`DSH_HOME` 及 Web profile。首次使用 DSH 时可以先运行 `dsh web` 完成初始化。已有实例请确认无在途任务，停止目标 Web 进程并备份后再安装。
 
-在本项目 `0.2.0` 的干净源码根目录执行。示例将制品保存在运行账号的私有目录，安装后需要保留。`DSH_HOME` 应已由目标实例环境设置。
+在本项目 `0.3.0` 的干净源码根目录执行。示例将制品保存在运行账号的私有目录，安装后需要保留。`DSH_HOME` 应已由目标实例环境设置。
 
 ```bash
 (
@@ -53,22 +53,24 @@ DSH 插件在本机管理官方客户端、内部认证和工作记录。它不�
   ARTIFACT_DIR="$HOME/.local/share/dot-work-with-dsh/packages"
   dsh --version
   pnpm --version
-  node -e "if (require('./package.json').version !== '0.2.0') throw Error('请核对源码版本')"
+  node -e "if (require('./package.json').version !== '0.3.0') throw Error('请核对源码版本')"
   mkdir -p "$ARTIFACT_DIR"
   npm ci --ignore-scripts
   npm run check
   npm pack --pack-destination "$ARTIFACT_DIR"
-  dsh plugin --profile web add "$ARTIFACT_DIR/dot-work-with-dsh-0.2.0.tgz"
+  dsh plugin --profile web add "$ARTIFACT_DIR/dot-work-with-dsh-0.3.0.tgz"
 )
 ```
 
-`npm pack` 会触发本项目的构建和包内容检查。按原有方式启动 Web 服务，刷新网页。进入 **插件 → 已安装 → dot-work-with-dsh**，在插件详情的配置区应看到「连接」「工作记录」「诊断」和「使用指南」。未看到时，先检查安装目标是否是正在使用的 `web` profile，确认插件已启用。[安装检查与维护](operation.md)
+`npm pack` 会触发本项目的构建和包内容检查。按原有方式启动 Web 服务，刷新网页。在 DSH 左侧打开 **Dot 连接**。取消固定后可在「更多」里找到并重新固定。也可以从「插件 → 已安装 → dot-work-with-dsh」的配置区点击「打开 Dot 连接管理」。两处进入同一页面。
+
+若两处均无入口，核对安装目标是否是正在使用的 `web` profile，确认插件已启用。[安装检查与维护](operation.md)
 
 <a id="dsh"></a>
 
 ## 添加第一条 DSH 连接
 
-准备好 [Tunnel ID](openai/create-tunnel.md) 和[运行密钥](openai/create-runtime-key.md)，打开插件配置的 **连接 → 添加连接**。按照以下示例逐项填写。
+准备好 [Tunnel ID](openai/create-tunnel.md) 和[运行密钥](openai/create-runtime-key.md)，在 **Dot 连接** 里点 **连接 → 添加连接**。按照以下示例逐项填写。
 
 | 表单字段 | 第一次怎么选 | 会影响什么 |
 |---|---|---|
@@ -101,6 +103,20 @@ DSH 插件在本机管理官方客户端、内部认证和工作记录。它不�
 | 开发 | 允许受控修改和测试 | 高级工程命令另行开启，限满足隔离条件的 Linux x64 主机，在受限副本中离线运行 |
 
 同一连接的使用者共享上述权限。需要给两组人不同能力时，再建一条独立 Tunnel，在 DSH 点「添加连接」，为第二条连接单独选择范围和密钥，并在 ChatGPT 创建对应入口。两条连接若都能读同一个工作区的原生历史，可能看到相同的对话。要隔离资料，请分开工作区。
+
+<a id="records"></a>
+
+## 追踪一次委派
+
+假设你同时交办了三套题库，只有两条汇报。先从「工作记录」搜索第三套的标题或委派号，遇到同名工作再按连接筛选。展开后看执行状态和验收结论，点「打开会话」核对 DSH 原文。等待输入、失败、状态待核实或验收未通过的委派可在「待处理」找到。会话已归档或不可用时，页面保留记录并提示原因。
+
+| 要查什么 | 从哪里看 | 如何判断 |
+|---|---|---|
+| 任务完成，仍没收到消息 | 工作记录 → 展开委派 → 通知投递 | 比较订阅生效和结束事件时间，看是否为补发。没有匹配记录时先核对订阅、连接与事件类型 |
+| 哪条通知出了问题 | 诊断 → 通知投递 → 异常 | 查看未入队、受抑制或失败的原因。平台回执只表明回调已被接收，仍须到原对话确认主动汇报 |
+| 客户端拿到了哪些内容 | 诊断 → 近期调用 | 用委派号或工具名筛选，展开看 HTTP 状态、工具错误和字节区间。HTTP 200 也可能包含工具错误。完整覆盖需查[审计](operation.md#管理员查证) |
+
+筛选只作用于当前列表。每条连接取最近 8 项委派、每项至多 3 条匹配订阅，近期调用最多 12 条。更早的委派可在原连接用 `harness_search` 查找。时间按浏览器本地时区显示。页面可见时每 6 秒更新，也可点右上角刷新。
 
 ## 怎样判断已经可用
 

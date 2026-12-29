@@ -16,23 +16,11 @@ import {
   type Draft,
   type Snapshot,
 } from './model.ts'
-import { panelStyle } from './style.ts'
+import { icon as renderIcon, type Glyph } from './icon.ts'
+import { managementPage } from './page.ts'
 
-type Tab = 'connections' | 'work' | 'diagnostics' | 'guide'
-const tabs: Record<Tab, string> = {
-  connections: '连接',
-  work: '工作记录',
-  diagnostics: '诊断',
-  guide: '使用指南',
-}
+import type { Tab } from './page.ts'
 const docs = 'https://github.com/irideas/dsh-plugin-dot-work-with-dsh/blob/main/docs/'
-const paths = {
-  plus: 'M12 5v14M5 12h14',
-  back: 'm11 5-7 7 7 7M4 12h16',
-  reload: 'M20 10a8 8 0 1 0-1.8 7M20 4v6h-6',
-  link: 'M10 14 14 10M8.5 10.5 6 13a4 4 0 0 0 5.6 5.6l2.8-2.8a4 4 0 0 0 0-5.6M15.5 13.5 18 11a4 4 0 0 0-5.6-5.6L9.6 8.2a4 4 0 0 0 0 5.6',
-  outside: 'M7 17 17 7M7 7h10v10',
-}
 const success: Record<string, string> = {
   connect: '已请求连接，请查看通道状态。',
   disconnect: '已断开连接。',
@@ -42,7 +30,11 @@ const success: Record<string, string> = {
 }
 const idle = () => ({ action: '', id: '' })
 
-export function renderPanel(React: any, call: (action: string, payload?: any) => Promise<any>): any {
+export function renderPanel(
+  React: any,
+  call: (action: string, payload?: any) => Promise<any>,
+  Records: (props: { data: Snapshot; work: boolean }) => any,
+): any {
   const h = React.createElement
   const [data, setData] = React.useState(null) as [Snapshot | null, (s: Snapshot) => void]
   const [tab, setTab] = React.useState('connections') as [Tab, (t: Tab) => void]
@@ -152,23 +144,7 @@ export function renderPanel(React: any, call: (action: string, payload?: any) =>
   const group = (...children: any[]) => box('column tight', ...children)
   const spread = (...children: any[]) => box('flow dw-between', ...children)
   const title = (value: string) => h('h3', null, value)
-  const icon = (n: keyof typeof paths, size = 16) =>
-    h(
-      'svg',
-      {
-        className: 'dw-svg',
-        width: size,
-        height: size,
-        viewBox: '0 0 24 24',
-        fill: 'none',
-        stroke: 'currentColor',
-        strokeWidth: 1.8,
-        strokeLinecap: 'round',
-        strokeLinejoin: 'round',
-        'aria-hidden': true,
-      },
-      h('path', { d: paths[n] }),
-    )
+  const icon = (n: Glyph, size = 16) => renderIcon(React, n, size)
   const link = (label: string, path: string) =>
     h(
       'a',
@@ -185,7 +161,7 @@ export function renderPanel(React: any, call: (action: string, payload?: any) =>
     label: string,
     onClick: () => void,
     variant = '',
-    glyph?: keyof typeof paths,
+    glyph?: Glyph,
     disabled = false,
   ) {
     return h(
@@ -203,7 +179,6 @@ export function renderPanel(React: any, call: (action: string, payload?: any) =>
   }
   const message = (content: string, danger = false) =>
     content ? h('div', { role: danger ? 'alert' : 'status', className: 'dw-message' }, content) : null
-  const code = (value: string) => h('span', { className: 'dw-code' }, text(value))
   function pill(value: string) {
     const tone = ['ready', 'completed', 'received', 'ok', 'delivered', 'success'].includes(value)
       ? 'good'
@@ -219,14 +194,10 @@ export function renderPanel(React: any, call: (action: string, payload?: any) =>
   const empty = (content: string) => box('empty dw-card', fine(content))
   function card(c: Connection, snap: Snapshot) {
     const state = c.status.state
-    const running = ['ready', 'connecting', 'retrying', 'installing'].includes(state)
+    const running = c.attached
     const waiting = (action: string) => busy.action === action && c.id === busy.id
     const spaces = chosen(c, snap.workspaces)
-    const summary =
-      spaces
-        .map((w) => text(w.name, 40))
-        .slice(0, 3)
-        .join('、') + (spaces.length > 3 ? ' 等 ' + spaces.length + ' 个' : '')
+    const summary = spaces.map((w) => text(w.name, 40)).join('、')
     const missing = (c.workspaceIds ?? []).filter((id) => !snap.workspaces.some((w) => w.id === id)).length
     const overrides = spaces.filter((w) => levelFor(c, w.id) !== c.access).length
     const count = c.active ?? 0
@@ -234,25 +205,42 @@ export function renderPanel(React: any, call: (action: string, payload?: any) =>
     return h(
       'article',
       { key: c.id, className: 'dw-card dw-column', 'data-connection': c.id },
-      spread(
-        box('flow', title(text(c.name)), pill(state)),
-        fine(count ? count + ' 项进行中' : '暂无执行中任务'),
-      ),
-      group(
-        fine('工作区　', summary || '暂无可用工作区', c.includeFuture ? ' · 含未来新增' : ''),
-        fine(
-          '权限　',
+      spread(box('flow dw-fill', title(text(c.name)), count ? fine(count + ' 项进行中') : null), pill(state)),
+      h(
+        'dl',
+        { className: 'dw-meta' },
+        h('dt', null, '工作区'),
+        h(
+          'dd',
+          null,
+          spaces.length > 3
+            ? h(
+                'details',
+                null,
+                h('summary', null, spaces.length + ' 个工作区'),
+                ...spaces.map((w) => h('div', { key: w.id }, text(w.name), ' · ', levels[levelFor(c, w.id)])),
+              )
+            : summary || '暂无可用工作区',
+          c.includeFuture ? ' · 含未来新增' : '',
+        ),
+        h('dt', null, '权限'),
+        h(
+          'dd',
+          null,
           levels[c.access],
           overrides ? ' · ' + overrides + ' 个单独设置' : '',
           c.engineering ? ' · 高级工程' : '',
-          '　',
+          ' · ',
           c.tools,
           ' 个工具',
         ),
-        fine('最近活动　', date(c.activity?.[0]?.at ?? c.recent?.[0]?.updated_at)),
+        h('dt', null, '最近活动'),
+        h('dd', null, date(c.activity?.[0]?.at ?? c.recent?.[0]?.updated_at)),
       ),
+
       missing > 0 ? message('有 ' + missing + ' 个已选工作区不可用，请编辑连接核对。', true) : null,
       c.status.code ? message(errorMessage(c.status.code), c.status.code !== 'TUNNEL_NOT_READY') : null,
+      running && state === 'error' ? fine('请先断开，排除错误后再连接。') : null,
       state === 'retrying' && c.status.retry_in_ms
         ? fine('约 ', Math.ceil(c.status.retry_in_ms / 1000), ' 秒后自动重试')
         : null,
@@ -283,22 +271,20 @@ export function renderPanel(React: any, call: (action: string, payload?: any) =>
               ),
             ),
           )
-        : spread(
-            box(
-              'flow',
-              button('edit', '编辑', () => edit(begin(c)), 'flat'),
-              button(
-                'remove',
-                '删除',
-                () => {
-                  clearMessages()
-                  setConfirm(c.id)
-                },
-                'danger',
-              ),
+        : box(
+            'flow dw-between dw-actions',
+            button(
+              'remove',
+              '删除',
+              () => {
+                clearMessages()
+                setConfirm(c.id)
+              },
+              'danger',
             ),
             box(
               'flow',
+              button('edit', '编辑', () => edit(begin(c))),
               button('check', waiting('check') ? '检查中…' : '检查', () => void act('check', { id: c.id })),
               running
                 ? button(
@@ -331,10 +317,7 @@ export function renderPanel(React: any, call: (action: string, payload?: any) =>
         add(),
         link('查看配置步骤', 'getting-started.md'),
       )
-    return section(
-      spread(fine('共 ', snap.connections.length, ' 个连接'), add()),
-      ...snap.connections.map((c) => card(c, snap)),
-    )
+    return box('connections', ...snap.connections.map((c) => card(c, snap)))
   }
   function form(d: Draft, snap: Snapshot) {
     const existing = snap.connections.find((c) => c.id === d.id)
@@ -444,10 +427,6 @@ export function renderPanel(React: any, call: (action: string, payload?: any) =>
     return h(
       'fieldset',
       { className: 'dw-column', disabled: !!busy.action },
-      spread(
-        title(d.id ? '编辑连接' : '添加连接'),
-        button('cancel', '返回', () => edit(null), 'flat', 'back'),
-      ),
       input('name', '连接名称', '例如，开发工作区', 120),
       group(
         input('tunnelId', 'Tunnel ID', 'tunnel_…', 135),
@@ -603,89 +582,6 @@ export function renderPanel(React: any, call: (action: string, payload?: any) =>
       ),
     )
   }
-  function work(snap: Snapshot) {
-    const records = snap.connections
-      .flatMap((c) => c.recent.map((j) => ({ c, j })))
-      .sort((a, b) => Date.parse(b.j.updated_at) - Date.parse(a.j.updated_at))
-    if (!records.length) return empty('还没有工作记录。在 Dot 中委派任务后，可在此查看进展。')
-    return section(
-      ...records.map(({ c, j }) =>
-        h(
-          'article',
-          { key: c.id + '-' + j.job_id, className: 'dw-card dw-column' },
-          spread(h('h4', { className: 'dw-fill' }, text(j.title) || '未命名工作'), pill(j.status)),
-          group(
-            fine(text(c.name), ' · ', date(j.updated_at)),
-            fine('委派　', code(j.job_id)),
-            j.work_id && fine('工作　', code(j.work_id)),
-            j.session_id && fine('会话　', code(j.session_id)),
-            j.acceptance &&
-              fine(
-                '验收　',
-                j.acceptance === 'passed' ? '通过' : j.acceptance === 'failed' ? '未通过' : '待复核',
-              ),
-          ),
-        ),
-      ),
-    )
-  }
-  function diagnostics(snap: Snapshot) {
-    const events = snap.connections.flatMap((c) =>
-      c.recent.flatMap((j) => (j.notifications?.deliveries ?? []).map((d) => ({ c, j, d }))),
-    )
-    const actions = snap.connections.flatMap((c) => (c.activity ?? []).map((a) => ({ c, a })))
-    function time(v: any) {
-      return typeof v === 'number' ? v : Date.parse(v)
-    }
-    actions.sort((a, b) => time(b.a.at) - time(a.a.at))
-    return section(
-      group(
-        title('运行环境'),
-        fine(
-          '插件 ',
-          text(snap.version),
-          ' · tunnel-client ',
-          text(snap.clientVersion) || '自动安装',
-          ' · ',
-          text(snap.platform),
-        ),
-        fine('DSH 密钥　', snap.key.configured ? '已检测 · ' + sourceName(snap.key.source) : '未检测到'),
-      ),
-      group(
-        title('近期调用'),
-        actions.length
-          ? box(
-              'list',
-              ...actions.map(({ a, c }, i) =>
-                h(
-                  'div',
-                  { className: 'dw-row', key: i },
-                  box('fill', code(a.tool), fine(text(c.name), ' · ', date(a.at))),
-                  pill(String(a.status)),
-                ),
-              ),
-            )
-          : empty('暂无调用记录。'),
-      ),
-      group(
-        title('通知投递'),
-        events.length
-          ? box(
-              'list',
-              ...events.map(({ c, j, d }, i) =>
-                h(
-                  'div',
-                  { className: 'dw-row', key: i },
-                  box('fill', code(d.event), fine(text(c.name), ' · ', text(j.title, 62))),
-                  pill(d.status),
-                ),
-              ),
-            )
-          : empty('暂无通知投递记录。'),
-        fine('通知已接收只说明回调成功，是否触发处理请在 Dot 中核对。'),
-      ),
-    )
-  }
   function guide() {
     const step = (heading: string, tip: string, label: string, path: string) =>
       box('step', group(h('h4', null, heading), fine(tip), link(label, path)))
@@ -729,61 +625,32 @@ export function renderPanel(React: any, call: (action: string, payload?: any) =>
           ? form(draft, data)
           : list
             ? connections(data)
-            : tab === 'work'
-              ? work(data)
-              : diagnostics(data)
+            : h(Records, { key: tab, data, work: tab === 'work' })
         : refreshError
           ? null
           : fine('正在读取连接…')
-  return h(
-    'section',
-    { 'data-dot-panel': '', 'aria-label': 'Dot 连接管理' },
-    h('style', null, panelStyle),
-    box(
-      'panel',
-      !draft
-        ? spread(
-            box('flow', title('Dot 连接'), data && fine('v' + text(data.version))),
-            button(
-              'refresh',
-              '刷新',
-              () => {
-                clearMessages()
-                void refresh()
-              },
-              'flat',
-              'reload',
-            ),
-          )
-        : null,
-      !draft
-        ? h(
-            'nav',
-            { className: 'dw-tabs', 'aria-label': '连接管理' },
-            ...Object.entries(tabs).map(([id, label]) =>
-              h(
-                'button',
-                {
-                  key: id,
-                  'data-action': 'tab-' + id,
-                  type: 'button',
-                  'aria-pressed': tab === id,
-                  disabled: !!busy.action,
-                  onClick: () => {
-                    clearMessages()
-                    setConfirm('')
-                    setTab(id as Tab)
-                  },
-                },
-                label,
-              ),
-            ),
-          )
-        : null,
-      message(refreshError, true),
-      !draft && message(error, true),
-      !draft && message(notice),
-      page,
-    ),
+  return managementPage(
+    React,
+    {
+      data,
+      tab,
+      busy: !!busy.action,
+      formTitle: draft ? (draft.id ? '编辑连接' : '添加连接') : undefined,
+      closeForm: () => edit(null),
+      select: (id) => {
+        clearMessages()
+        setConfirm('')
+        setTab(id)
+      },
+      refresh: () => {
+        clearMessages()
+        void refresh()
+      },
+      add: () => edit(begin()),
+    },
+    message(refreshError, true),
+    !draft && message(error, true),
+    !draft && message(notice),
+    page,
   )
 }

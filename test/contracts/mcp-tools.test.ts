@@ -58,7 +58,7 @@ async function api(t: TestContext, opts: Partial<McpOptions> = {}, legacy = fals
   })
   t.after(service.close)
   const url = new URL('http://127.0.0.1:' + service.port + '/mcp')
-  const metadata = { name: 'dot-offline-test', version: '0.2.0' }
+  const metadata = { name: 'dot-offline-test', version: '0.3.0' }
   const client = legacy ? new Old(metadata) : new Client(metadata, { versionNegotiation: { mode: 'auto' } })
   t.after(() => client.close())
   const transport = legacy

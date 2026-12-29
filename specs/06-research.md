@@ -40,11 +40,12 @@
 
 | 能力 | 目标版本源码 | 本项目采用的边界 |
 |---|---|---|
-| 配置页 | `dsh-client-ui-plugin-manager/src/client/slot-contract.ts`、`dsh-cordis-client-runner/src/client/slot-catalog.ts`、`dsh-cua/src/client/mount.ts` | `plugins.bundle.config` 是以包名为键的配置区，在 bundle 详情页呈现。不占用官方插件独立页面，不覆盖其他插件 |
+| 管理入口 | [官方侧栏](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-sidebar/README.zh.md)、[定时任务客户端](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-schedule/src/client/index.ts) | 在 `sidebar.panellist` 注册入口，在 `main` 注册同标识页面，复用宿主布局、固定和会话导航 |
+| 配置页 | `dsh-client-ui-plugin-manager/src/client/slot-contract.ts`、`dsh-cordis-client-runner/src/client/slot-catalog.ts`、`dsh-cua/src/client/mount.ts` | `plugins.bundle.config` 是以包名为键的配置区，在 bundle 详情页展示连接摘要和进入管理页的快捷操作 |
 | 配置持久化 | `dsh-storage-domain/src/index.ts`、`dsh-schedule/src/index.ts` | 宿主按 domain 名路由存储后端，`ctx.storageDomain.open` 打开结构化配置。避免按每条连接重复打开同一 domain |
 | 秘密材料 | `dsh-credentials/src/index.ts` | `describe` 查询引用状态，`resolve` 用于按需解析。凭据记录按所属插件与标识寻址。取到值不证明有权连接指定 Tunnel |
 | 子进程 | `dsh-subprocess/src/index.ts` | `ctx.subprocess.spawn` 提供受管进程句柄。用实际退出状态及宿主的终止、等待机制管理生命周期。就绪须独立探测 |
-| 通道 | [官方发行物](https://github.com/openai/tunnel-client/releases/tag/v0.0.23)、[权限](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md)、[配置](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md) | 0.2 固定官方客户端 0.0.23。创建、关联、运行和入口认证分别核验，不将管理权限作为客户端常驻运行要求 |
+| 通道 | [官方发行物](https://github.com/openai/tunnel-client/releases/tag/v0.0.23)、[权限](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md)、[配置](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md) | 0.3 固定官方客户端 0.0.23。创建、关联、运行和入口认证分别核验，不将管理权限作为客户端常驻运行要求 |
 
 ### 复用的两层工具
 

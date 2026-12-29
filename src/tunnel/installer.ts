@@ -16,7 +16,8 @@ import {
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
-const tag = 'v0.0.23'
+export const clientVersion = '0.0.23'
+const tag = 'v' + clientVersion
 const maxSize = 64 * 1024 * 1024
 const run = promisify(execFile)
 

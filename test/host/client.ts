@@ -5,7 +5,7 @@ export async function connect(endpoint: string, token: string) {
   const transport = new StreamableHTTPClientTransport(new URL(endpoint), {
     requestInit: { headers: { Authorization: 'Bearer ' + token }, redirect: 'error' },
   })
-  const client = new Client({ name: 'dsh-web-fixture', version: '0.2.0' })
+  const client = new Client({ name: 'dsh-web-fixture', version: '0.3.0' })
   await client.connect(transport)
   return client
 }
