@@ -1,0 +1,97 @@
+{
+  "name": "dot-work-with-dsh",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "docs/getting-started.md",
+    "docs/openai",
+    "docs/images",
+    "docs/operation.md",
+    "docs/tunnel.md",
+    "docs/acceptance.md",
+    "docs/evaluation.md",
+    "specs/01-product.md",
+    "specs/02-architecture.md",
+    "specs/03-contracts.md",
+    "specs/04-delivery.md",
+    "specs/05-operations.md",
+    "specs/06-research.md",
+    "specs/backlog.md",
+    "config/example.json",
+    "cordis.patch.yml",
+    "scripts/setup.mjs",
+    "scripts/tunnel.mjs",
+    "scripts/audit.mjs",
+    "scripts/tunnel-download.mjs",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24.22.0",
+    "dsh": "0.2.2-rc.5"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && npm run build:client",
+    "test": "node --test --test-concurrency=4 'test/**/*.test.ts'",
+    "check": "tsc -p tsconfig.json --noEmit && npm run check:client",
+    "pretest": "npm run build",
+    "test:tls": "node --test test/recovery/events-tls.ts",
+    "fixture": "node scripts/fixture.ts",
+    "test:long": "node scripts/fixture-long.ts",
+    "pretest:ui": "npm run build",
+    "test:ui": "node scripts/fixture-ui.ts",
+    "test:runtime": "node --test test/integration/runtime.test.ts",
+    "prepack": "npm run build && node scripts/check-package.mjs",
+    "build:client": "npm run check:client && node scripts/build-client.mjs",
+    "check:client": "tsc --target ES2024 --module NodeNext --strict --allowImportingTsExtensions --skipLibCheck --noEmit client/entry.ts"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-typert-protocol": "0.2.2-rc.5",
+    "@modelcontextprotocol/server": "2.6.0",
+    "diff": "8.0.4",
+    "ignore": "7.0.18",
+    "quickjs-emscripten": "0.32.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "@deepseek-ai/dsh": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-agent": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-agent-preset-registry": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-app-boot": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-permission-presets": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-subprocess": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-subprocess-local": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-working-directory": "0.2.2-rc.5",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@types/node": "24.19.5",
+    "playwright-core": "1.59.1",
+    "pnpm": "11.22.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ],
+      "platform": "web"
+    }
+  },
+  "description": "Connect Dot to DeepSeek Harness Web through a workspace-scoped MCP service.",
+  "license": "MIT",
+  "exports": {
+    ".": "./dist/index.js",
+    "./client": "./dist/client.js",
+    "./package.json": "./package.json"
+  }
+}

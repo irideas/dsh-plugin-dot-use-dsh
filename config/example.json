@@ -1,0 +1,23 @@
+{
+  "enabled": false,
+  "admission": false,
+  "audit": { "enabled": true, "retentionDays": 30, "maxRows": 50000 },
+  "port": 19661,
+  "stateDir": "/var/lib/example/dot-work-with-dsh",
+  "credentialRef": "DOT_WORK_TOKEN",
+  "connectionId": "private-test",
+  "workspaceBindings": [
+    {
+      "id": "replace-with-dsh-workspace-id",
+      "name": "隔离计算器",
+      "kind": "workspace",
+      "root": "/var/lib/example/calculator",
+      "scopes": ["history", "files", "analysis", "develop"],
+      "agentPreset": "dot-work-guard",
+      "permissionPreset": "workspace-write",
+      "allowedModels": ["replace-with-approved-provider/model"]
+    }
+  ],
+  "timeoutMs": 1800000,
+  "events": { "mode": "internal" }
+}
