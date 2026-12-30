@@ -25,7 +25,7 @@ A 的主要风险是进程内代码受信程度较高。当前版本的 `remoteA
 ```mermaid
 flowchart TB
   C["普通 Codex 会话"] --> A["ChatGPT 插件 · 研发"]
-  D["Dot"] --> A
+  D["ChatGPT Dots"] --> A
   D --> B["ChatGPT 插件 · 培训"]
   A --> TA["Tunnel A"]
   B --> TBX["Tunnel B"]
@@ -43,7 +43,7 @@ flowchart TB
   E -.->|在原对话核实消息| D
 ```
 
-普通 Codex 会话和 Dot 经「研发」调用时，服务端都认定为连接 A。仅凭这条连接的日志无法识别具体用户或客户端。图中 Dot 也能选「培训」，前提是安装并授权了该入口。回调独立于工具请求，不能用一次查询代替订阅。
+普通 Codex 会话和 ChatGPT Dots 经「研发」调用时，服务端都认定为连接 A。仅凭这条连接的日志无法识别具体用户或客户端。图中的 ChatGPT Dots 也能选「培训」，前提是安装并授权了该入口。回调独立于工具请求，不能用一次查询代替订阅。
 
 ### 连接配置与运行时
 
@@ -98,7 +98,7 @@ flowchart TB
 
 **更新概览。** 原生变化先按来源去重，核对所处轮次与版本，再在短事务内写入观察、进度、概览、游标和待通知变化。工作修订随目标、决定、委派、关键状态及验收依据等实质变化递增。仅刷新时间、进度百分比或重复读取不制造新版本。事务内不执行模型请求、外部网络和耗时文件读取。读取未能覆盖最新事实时返回已知时间、缺口和 stale 标记，禁止用旧概览授权写入。
 
-**处理业务说明。** 交办时提取明确提交的目标、限制和意图来源，未知说明保留为空。模型摘要和自动推断不能变为用户确认。核实后的决定附可信来源，修订采用追加记录，保留旧版适用条件。不能依赖 Dot 提供回合结束钩子。事实变更由程序驱动，补充说明随正常交办进入，按当前契约保留来源。原生会话被用户接管时以实际观察为准，未确定归属的输入不自动归入已有委派。
+**处理业务说明。** 交办时提取明确提交的目标、限制和意图来源，未知说明保留为空。模型摘要和自动推断不能变为用户确认。核实后的决定附可信来源，修订采用追加记录，保留旧版适用条件。不能依赖 ChatGPT Dots 提供回合结束钩子。事实变更由程序驱动，补充说明随正常交办进入，按当前契约保留来源。原生会话被用户接管时以实际观察为准，未确定归属的输入不自动归入已有委派。
 
 ### 事件的产生与送达
 
@@ -126,7 +126,7 @@ flowchart LR
 5. **结束。** 终态入库时冻结该 Job 的临时订阅，不再收新事件。保留已进入 outbox 的最终通知直至成功、到期或明确放弃。用户主动退订、到期或撤权应立即拦截未送数据。长期工作订阅单独授权，不随单个 Job 自动扩大范围。
 6. **迟到订阅。** 在验证回调并重新检查权限后，以单次事务保存订阅并核对已持久化的终态。按任务号精确匹配，未指定任务号时以最近受理的委派为准。首次派发与续做都无需等待订阅。回调验证期间结束的任务沿用同一流程。
 
-基线对外发布 10 类事件，另有 4 类内部记录。真实 Dot 联调和隔离接收端分别验收。详见[事件契约](03-contracts.md)和[交付门槛](04-delivery.md)。
+基线对外发布 10 类事件，另有 4 类内部记录。ChatGPT Dots 实际联调和隔离接收端分别验收。详见[事件契约](03-contracts.md)和[交付门槛](04-delivery.md)。
 
 ## 四、怎样复用 DSH
 
@@ -154,7 +154,7 @@ flowchart LR
 ```mermaid
 sequenceDiagram
   actor U as 用户
-  participant D as Dot
+  participant D as ChatGPT Dots
   participant P as 服务端插件
   participant J as 插件账本
   participant H as DSH
@@ -190,9 +190,9 @@ sequenceDiagram
 
 以当前安装包为准。以下步骤说明每一层保存什么。
 
-1. 插件先通过自己验证过的 MCP 入口认定连接权限。DSH 的 dsh-typert-protocol/src/principal.ts 中，principalOf 对没有 Remote 调用上下文的进程内操作和 owner 都返回 undefined。因此消息自身不能说明是哪位 Dot 用户派发。插件须将可信入口、授权决定、用户请求号与原生输入的映射保存在独立审计记录里，不能自称某个 Web 用户。
+1. 插件先通过自己验证过的 MCP 入口认定连接权限。DSH 的 dsh-typert-protocol/src/principal.ts 中，principalOf 对没有 Remote 调用上下文的进程内操作和 owner 都返回 undefined。因此消息自身不能说明是哪位 ChatGPT Dots 用户派发。插件须将可信入口、授权决定、用户请求号与原生输入的映射保存在独立审计记录里，不能自称某个 Web 用户。
 2. sessionController.create 在 workspaceId 和 cwd 中只允许二选一。固定传工作区 ID，宿主从登记信息取真实路径，返回后再次核对。首个任务创建会话，普通续做跳过创建操作。
-3. sessionController.prompt 接受 sessionId、requestId、mode、content 和可选 clientTimeZone。非空正文会成为用户输入，requestId 保存到 source.rpcId。空内容在原生实现中可能表示失败续接，插件拒绝把空白任务传进去。queue 路径送到 agent.followup，steer 路径送到 agent.steer。这些是原生投递语义，当前 Dot 仅可在完成后续做。
+3. sessionController.prompt 接受 sessionId、requestId、mode、content 和可选 clientTimeZone。非空正文会成为用户输入，requestId 保存到 source.rpcId。空内容在原生实现中可能表示失败续接，插件拒绝把空白任务传进去。queue 路径送到 agent.followup，steer 路径送到 agent.steer。这些是原生投递语义，当前在 ChatGPT Dots 中仅可在完成后续做。
 4. commands.ts 中的 hasPromptRequest 查询原生 agent/inbox/spliced 和 user/message，排除分叉继承的事件，可以识别已进入该会话的重复输入。它只能覆盖原生消息层。插件还要处理尚未创建会话、丢失受理回执、重复批准和跨会话查找。
 
 ## 八、原生接口验证边界

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 442" width="1040" height="442" role="img" aria-labelledby="title desc">
   <title id="title">设置一次，核对三处（示意）</title>
-  <desc id="desc">ChatGPT 安装后，Dot 可委派。分别在 DSH 会话、通知投递和原 Dot 对话中验证任务、回调和主动汇报。</desc>
+  <desc id="desc">安装插件后，可在 ChatGPT Dots 中委派任务。分别在 DSH 会话、通知投递和原对话中验证任务、回调和主动汇报。</desc>
   <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#7992a4"/></marker></defs>
   <g font-family="system-ui, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
     <rect x="1" y="1" width="1038" height="440" rx="20" fill="#f7fafb" stroke="#dce6ec" stroke-width="1.5"/>
@@ -14,7 +14,7 @@
     <path d="M321 146 H371" stroke="#7992a4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none" marker-end="url(#tip)"/>
     <rect x="375" y="96" width="288" height="100" rx="14" fill="#e8f0ff" stroke="#aac2ef" stroke-width="1.5"/>
     <text x="519" y="134" text-anchor="middle" font-size="24" fill="#234d9e" font-weight="650">安装并启用</text>
-    <text x="519" y="172" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">在目标 Dot 里选中</text>
+    <text x="519" y="172" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">在 ChatGPT Dots 中选中</text>
     <path d="M664 146 H715" stroke="#7992a4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none" marker-end="url(#tip)"/>
     <rect x="719" y="96" width="289" height="100" rx="14" fill="#e8f0ff" stroke="#aac2ef" stroke-width="1.5"/>
     <text x="863.5" y="134" text-anchor="middle" font-size="24" fill="#234d9e" font-weight="650">发送委派</text>
@@ -27,7 +27,7 @@
     <text x="519" y="320" text-anchor="middle" font-size="24" fill="#182e43" font-weight="650">2. Dot 连接 → 通知</text>
     <text x="519" y="358" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">平台已接收回调</text>
     <rect x="719" y="282" width="289" height="100" rx="14" fill="#e3f6ef" stroke="#93cfc3" stroke-width="1.5"/>
-    <text x="863.5" y="320" text-anchor="middle" font-size="24" fill="#06645d" font-weight="650">3. Dot 原对话</text>
+    <text x="863.5" y="320" text-anchor="middle" font-size="24" fill="#06645d" font-weight="650">3. 发起委派的对话</text>
     <text x="863.5" y="358" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">未追问就收到汇报</text>
     <text x="520" y="420" text-anchor="middle" font-size="19" fill="#466074" font-weight="400">仅凭「已连接」或一条回调回执，无法确认用户已经收到消息。</text>
   </g>

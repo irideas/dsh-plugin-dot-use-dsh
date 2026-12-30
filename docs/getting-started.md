@@ -1,4 +1,4 @@
-# 第一次把 DSH 工作区接到 Dot 或 Codex
+# 第一次把 DSH 工作区接到 ChatGPT Dots 或 Codex
 
 本例只开放一个空的「培训样例」工作区。先用一次查询确认权限范围，再决定是否让 DeepSeek Harness（DSH）调用模型。想在离开后收到汇报，先看[不同客户端的通知能力](openai/clients.md)。
 
@@ -87,7 +87,7 @@
 
 ## 3. 安装 ChatGPT 入口并核对首次调用
 
-按[ChatGPT 接入步骤](openai/configure-chatgpt.md)为同一条通道安装 MCP 插件。选中它后，先问「请列出这条连接能访问的 DSH 工作区，先别派任务」。只用 Codex 时，确认该会话实际加载了插件即可，无需创建 Dot。
+按[ChatGPT 接入步骤](openai/configure-chatgpt.md)为同一条通道安装 MCP 插件。选中它后，先问「请列出这条连接能访问的 DSH 工作区，先别派任务」。只用 Codex 时，确认该会话实际加载了插件即可，无需另建 Dot。
 
 ![在 DSH Web 的连接标签间切换，选择本次测试的连接](screenshots/tabs.png)
 

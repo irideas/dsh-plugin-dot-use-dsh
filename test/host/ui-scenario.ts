@@ -169,7 +169,7 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
     await openPanel(page)
   })
   await control('tab-guide').click()
-  await panel.getByText('让 Dot 访问你的工作区', { exact: true }).waitFor()
+  await panel.getByText('让 ChatGPT Dots 访问你的工作区', { exact: true }).waitFor()
   await capture('05-guide')
   await control('tab-guide').click()
   await control('tab-settings').click()

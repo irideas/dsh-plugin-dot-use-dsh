@@ -104,7 +104,7 @@
       "platform": "web"
     }
   },
-  "description": "Connect Dot to DeepSeek Harness Web through a workspace-scoped MCP service.",
+  "description": "Connect ChatGPT Dots to DeepSeek Harness Web through a workspace-scoped MCP service.",
   "license": "MIT",
   "exports": {
     ".": "./dist/index.js",

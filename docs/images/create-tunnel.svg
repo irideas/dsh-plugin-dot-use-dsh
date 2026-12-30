@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 493" width="1040" height="493" role="img" aria-labelledby="title desc">
   <title id="title">同一个 Tunnel ID，填在两处（示意）</title>
-  <desc id="desc">平台组织负责管理通道，关联到 Dot 所在的 ChatGPT 工作区。分别在 DSH 和 ChatGPT 选择同一条通道。</desc>
+  <desc id="desc">平台组织负责管理通道，关联到你的 Dot 所在的 ChatGPT 工作区。分别在 DSH 和 ChatGPT 选择同一条通道。</desc>
   <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#7992a4"/></marker></defs>
   <g font-family="system-ui, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
     <rect x="1" y="1" width="1038" height="491" rx="20" fill="#f7fafb" stroke="#dce6ec" stroke-width="1.5"/>
@@ -13,7 +13,7 @@
     <text x="261" y="174" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">管理这条通道的 OpenAI 组织</text>
     <rect x="550" y="98" width="458" height="100" rx="14" fill="#e8f0ff" stroke="#aac2ef" stroke-width="1.5"/>
     <text x="779" y="136" text-anchor="middle" font-size="24" fill="#234d9e" font-weight="650">ChatGPT Workspace</text>
-    <text x="779" y="174" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">目标 Dot 所在的工作区</text>
+    <text x="779" y="174" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">你的 Dot 所在的工作区</text>
     <path d="M261 198 V224 H420 V248" stroke="#7992a4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none" marker-end="url(#tip)"/>
     <path d="M779 198 V224 H620 V248" stroke="#7992a4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none" marker-end="url(#tip)"/>
     <rect x="300" y="251" width="440" height="63" rx="14" fill="#e3f6ef" stroke="#93cfc3" stroke-width="1.5"/>

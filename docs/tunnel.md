@@ -29,9 +29,9 @@ DSH Web 中的「保存并连接」会让插件在 **DSH 所在主机** 准备�
 | 本机检查 `doctor` | 配置和本机入口可达 | 核对客户端路径、文件权限及 DSH 运行环境。本机 HTTP 401 也可能表示端口可达，仍需核验工具调用 |
 | 远端读取目标 Tunnel | 指定凭据具有读取目标元数据的能力 | 401 查密钥，403 查权限，404 查组织及 ID，429 查限流。可读不保证已获 Use |
 | 客户端 `ready` | 受管客户端的本地 `/readyz` 返回 HTTP 200 | 核对出站代理、通道运行授权、同 ID 的旧进程和诊断错误码 |
-| Dot 能列出授权工作区 | 真实工具发现、请求转发及认证生效 | 核对 ChatGPT 工作区、插件安装授权、Tunnel 与 `main` 通道、所选工作区及调用记录 |
+| 你的 Dot 能列出授权工作区 | 真实工具发现、请求转发及认证生效 | 核对 ChatGPT 工作区、插件安装授权、Tunnel 与 `main` 通道、所选工作区及调用记录 |
 | 委派正常结束 | DSH 能在目标工作区使用对应模型 | 核对委派受理状态、可用模型、提供方凭据和原生会话回执。检查通道不会自动调用模型 |
-| Dot 主动汇报 | 指定会话收到实际结果 | 核对下节的订阅、投递和会话证据 |
+| 你的 Dot 主动汇报 | 指定会话收到实际结果 | 核对下节的订阅、投递和会话证据 |
 
 托管客户端持续探测就绪状态。连续约 60 秒未就绪或进程意外退出时，尝试回收并重连，重试等待从 1 秒递增至最多 60 秒。配置、凭据、子进程能力或健康文件不符合要求时，先排除具体故障。出现 `TUNNEL_STOP_UNCONFIRMED` 时应核实原进程已退出，避免另起实例竞争。连接重试不会重新委派任务。
 
@@ -57,7 +57,7 @@ npm run build
 npm run fixture
 ```
 
-脚本启动独立的 DSH Web、临时计算器工作区和合成模型，输出本机 MCP 地址与令牌文件路径。本机 MCP 客户端选择 Streamable HTTP，用文件内容作 Bearer 令牌，调用 `harness_status` 和 `harness_list_workspaces`。无需 Tunnel、Dot 或真实模型。Ctrl+C 或一小时后退出。不要将令牌写入命令行或报告。
+脚本启动独立的 DSH Web、临时计算器工作区和合成模型，输出本机 MCP 地址与令牌文件路径。本机 MCP 客户端选择 Streamable HTTP，用文件内容作 Bearer 令牌，调用 `harness_status` 和 `harness_list_workspaces`。无需 Tunnel、ChatGPT Dots 或真实模型。Ctrl+C 或一小时后退出。不要将令牌写入命令行或报告。
 
 如需验证官方客户端对本机 MCP 的转发，保持示例运行，在同一源码目录另开 Bash 终端。按提示输入上一步 `mcp` 地址中的端口数字和 `tokenFile` 路径，切勿输入文件内容。下例从 GitHub 下载测试副本，已有核验过的客户端时可直接设置 `CLIENT` 并略过下载。
 
@@ -71,4 +71,4 @@ DOT_USE_DSH_TEST_TUNNEL_CLIENT="$CLIENT" node --test test/integration/{tunnel,in
 node scripts/tunnel.mjs probe "$CLIENT" "$PORT" "$MCP_TOKEN_FILE"
 ```
 
-`probe` 使用客户端 `dev proxy` 和本机 Unix socket 验证 `initialize`、`tools/list`、`harness_status`，可用时检查 `events/list`。返回 `harness_status: ok` 和 `hosted: false` 表示本机转发成功。结束后清理本次下载的测试副本。未提供 `DOT_USE_DSH_TEST_TUNNEL_CLIENT` 时涉及真实客户端的测试可能跳过。安装器的联网下载测试须额外设置 `DOT_USE_DSH_TEST_TUNNEL_DOWNLOAD=1`。本机测试不能代替真实 Dot、模型或主动通知验收。
+`probe` 使用客户端 `dev proxy` 和本机 Unix socket 验证 `initialize`、`tools/list`、`harness_status`，可用时检查 `events/list`。返回 `harness_status: ok` 和 `hosted: false` 表示本机转发成功。结束后清理本次下载的测试副本。未提供 `DOT_USE_DSH_TEST_TUNNEL_CLIENT` 时涉及真实客户端的测试可能跳过。安装器的联网下载测试须额外设置 `DOT_USE_DSH_TEST_TUNNEL_DOWNLOAD=1`。本机测试不能代替对 ChatGPT Dots、真实模型或主动通知的实际验收。

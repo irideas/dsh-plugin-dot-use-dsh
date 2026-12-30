@@ -26,12 +26,12 @@ function notifications(row: Data) {
 export function renderStatus(data: Data) {
   const h = escape
   return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
- <title>Dot × DSH · 连接状态</title>
+ <title>ChatGPT Dots × DSH · 连接状态</title>
  <style>body{font:15px/1.65 system-ui;color:#163048;background:#f2f6f8;margin:4vw auto;width:min(1040px,92vw)}article{padding:2rem;background:white;border-radius:18px}h1,h2{line-height:1.35}h2{font-size:1.1rem;margin:2rem 0 .5rem}header{color:#136751;font-weight:600}p{color:#4b6377}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:.8rem .5rem;vertical-align:top;border-bottom:1px solid #e4eaef}th{font-size:.85rem;color:#496276}code{font:12px/1.55 monospace;overflow-wrap:anywhere}div{overflow:auto}small{display:block;color:#627787}</style>
- <article><header>Dot × DeepSeek Harness　${h(data.version)}</header>
+ <article><header>ChatGPT Dots × DeepSeek Harness　${h(data.version)}</header>
  <h1>${data.paused ? '暂停新委派' : '可受理工作'}</h1>
  <p>连接 ${h(data.connection_id)} · 可见工具 ${h(data.tool_count)} 项 · 最近核对 ${h(data.sync_at)}</p>
- <p>事件模式 ${h(data.event_delivery.mode)} · 订阅 ${h(data.event_delivery.state)} · 外部 Dot 连通性需另行核验</p>
+ <p>事件模式 ${h(data.event_delivery.mode)} · 订阅 ${h(data.event_delivery.state)} · 与 ChatGPT Dots 的连通性需另行核验</p>
  <h2>授权工作区</h2>
  ${data.workspaces.map((b: Data) => `<p>${h(b.name)}　<code>${h(b.workspace_id)}</code></p>`).join('')}
  <h2>最近委派</h2>

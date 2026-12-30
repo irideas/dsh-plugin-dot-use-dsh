@@ -1,10 +1,10 @@
-# 在 ChatGPT 安装 MCP 插件，在 Dot 或 Codex 验证
+# 在 ChatGPT 安装 MCP 插件，用 ChatGPT Dots 或 Codex 验证
 
 [接入总览](../getting-started.md) · [创建通道](create-tunnel.md) → [准备运行密钥](create-runtime-key.md) → [添加 DSH 连接](../getting-started.md#dsh) → **安装 ChatGPT 插件**
 
 先确认 DSH Web 的 **Dot 连接 → 培训联调** 显示「已连接」。DSH 插件提供工具，ChatGPT 插件决定从哪个入口调用。每条 Tunnel 单独配置一个入口，用不同的名称标明用途。
 
-![ChatGPT 选择通道、安装插件后，在 DSH 会话、通知和原 Dot 对话分别核对执行、回调和汇报](../images/configure-chatgpt.svg)
+![ChatGPT 选择通道、安装插件后，在 DSH 会话、通知和发起委派的对话分别核对执行、回调和汇报](../images/configure-chatgpt.svg)
 
 ## 1. 添加自定义 MCP 插件
 
@@ -16,7 +16,7 @@
 
 ## 2. 先验证范围，暂不交办
 
-- **Dot** 在目标工作区打开 [Dot](https://learn.chatgpt.com/docs/dots)，用 `@` 选中「DSH 培训」。
+- **[ChatGPT Dots](https://learn.chatgpt.com/docs/dots)** 在目标工作区打开你的 Dot，用 `@` 选中「DSH 培训」。
 - **Codex** 核对账号、工作区和已安装插件，在支持插件的会话选中该入口。CLI 可用 `/plugins` 检查本环境。网页安装后，某个 CLI 或 IDE 仍可能没有这组工具。[Codex 插件说明](https://developers.openai.com/codex/plugins)
 
 > 用「DSH 培训」调用 harness_list_workspaces，只列出能访问的 DSH 工作区和可委派状态，不创建任务。
@@ -36,7 +36,7 @@
 | DSH 插件 → 工作 | 找到对应工作号和委派号。开始执行后可核对原生会话号 |
 | DSH Web → 培训样例，或插件 → 成果 | 原生会话中有完整题目和答案，可核对第三题原文 |
 | 插件 → 通知 | 同一委派有 `work.completed` 的订阅和投递记录，平台已接收 |
-| 原 Dot 对话 | 没有追加提问就收到第三题的完整问答，与原文一致 |
+| ChatGPT Dots 中的原对话 | 没有追加提问就收到第三题的完整问答，与原文一致 |
 
 **手动取回**时，在同一入口说「按刚才的委派号取回结果，原样给我最后一道问答，不重新派发」。长答复可用 `harness_read_result` 的 `mode=tail` 读末尾。要读全文，从 `mode=head` 开始，将 `next_cursor` 作为下一次的 `cursor`，核对同一版本的字节区间覆盖全文。任务详情中的预览可能截短。
 

@@ -418,7 +418,7 @@ export function Work(n: Nav) {
             fine(
               p.query || p.filter !== 'all'
                 ? '试试标题、工作号、委派号或会话号。'
-                : '在 Dot 中用这条连接交办任务，回到这里核对进展。',
+                : '在 ChatGPT Dots 中用这条连接交办任务，回到这里核对进展。',
             ),
           )
         : null,

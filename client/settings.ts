@@ -274,12 +274,12 @@ export function Guide() {
   const step = (heading: string, tip: string, label: string, path: string) =>
     box('step', group(h('h4', null, heading), fine(tip), link(label, path)))
   return section(
-    spread(title('让 Dot 访问你的工作区'), link('完整使用指南', 'getting-started.md')),
+    spread(title('让 ChatGPT Dots 访问你的工作区'), link('完整使用指南', 'getting-started.md')),
     box(
       'column dw-steps',
       step(
         '创建私有隧道',
-        '在 OpenAI 平台创建隧道，关联 Dot 所在的工作区并复制 Tunnel ID。',
+        '在 OpenAI 平台创建隧道，关联你的 Dot 所在的 ChatGPT 工作区并复制 Tunnel ID。',
         '创建隧道',
         'openai/create-tunnel.md',
       ),
@@ -298,7 +298,7 @@ export function Guide() {
     ),
     box(
       'card dw-column',
-      h('h4', null, '在 Dot 中验证连接'),
+      h('h4', null, '在 ChatGPT Dots 中验证连接'),
       ...[
         '请列出这条连接能访问的工作区，先别派任务。',
         '请在测试工作区出一道虚构的计算题，先告诉我委派号。',

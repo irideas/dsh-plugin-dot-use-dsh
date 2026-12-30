@@ -110,7 +110,7 @@
 
 context_update 可随正常交办提交 objective、constraints、rationale 和来源引用。仅允许新增说明和收紧限制，来源应可核实。constraints 记录用户限制，能够由策略执行的禁令须同时落到工具和权限边界。无法满足限制时拒绝自动执行并报告缺口。模型声明的身份或「已同意」不能当作确认。
 
-**示例**　以下为构造的请求及响应，非实际运行记录。Dot 调用 harness_start_task。
+**示例**　以下为构造的请求及响应，非实际运行记录。在 ChatGPT Dots 中，一个 Dot 调用 harness_start_task。
 
 ```json
 {
@@ -150,7 +150,7 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 }
 ```
 
-追加要求时，Dot 使用上次看到的工作修订和新的请求号调用 harness_followup_task。
+追加要求时，该 Dot 使用上次看到的工作修订和新的请求号调用 harness_followup_task。
 
 ```json
 {"job_id":"job_A","expected_work_revision":5,"request_id":"dot-enter-02","task":"在原限制下补一条长按回车的测试","mode":"after_complete"}
@@ -181,7 +181,7 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 
 **投递**　一次数据库事务写入 job、attempt、候选 session_id、独立 prompt_request_id、工作区绑定、策略修订与待发送指令。匹配实际会话后先观察、再执行。用 user/message 的 source.rpcId 或经验证的等价标识关联输入，持久保存游标、实际轮次、终止原因与证据。遇到原生返回不同会话 ID、目录或权限，停在发送前。收到原生持久输入证据后清除待发送正文。
 
-**恢复**　SQLite 和 DSH 之间没有分布式事务。重启先核对原生会话、收件箱、已记录的输入、事件序号和轮次。能确定从未发出的才继续首次投递。已投递的只补观察。工作区发生迁移、人工在 Web 插入指令、磁盘写入失败、版本未知时禁止盲目重派。请求超时、MCP 中断、Dot 离线都不等于取消。
+**恢复**　SQLite 和 DSH 之间没有分布式事务。重启先核对原生会话、收件箱、已记录的输入、事件序号和轮次。能确定从未发出的才继续首次投递。已投递的只补观察。工作区发生迁移、人工在 Web 插入指令、磁盘写入失败、版本未知时禁止盲目重派。请求超时、MCP 中断、发起委派的 Dot 离线都不等于取消。
 
 **并发与取消**　不同会话可并行启动。首次调用 `write` 或 `edit` 时，调度器按工作区登记写入者，其他委派写入同一目录会收到 `BUSY`。委派结束后自动释放，状态待核对时继续保留。始终按会话和实际可写目录排斥冲突，父子目录、软链接别名和共享 checkout 均须识别。此约束只对插件调度有效，Web 和外部写入须检测。尚未发出则本地撤单，已入队则按确切输入移除，活跃且唯一归属时才请求原生 cancel。DSH 会保留 inbox，需复查队列和仍运行的进程，不能宣称所有子进程都已退出。无法单独撤销时不允许误停整轮。
 
@@ -247,6 +247,6 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 2. 使用官方支持的回调方式。交付前校验目标、订阅所有者、授权、期限和当前修订。只带必要的变化原因和受限引用，排除原始日志、路径、密钥和未授权的内部正文。消息只作线索，答复和批准须重新核对交互是否仍然有效。
 3. 同一事件重试保留 eventId。按连接、订阅及 eventId 去重，以 work_revision 防止旧状态覆盖新状态。游标断档、无法回放或接收顺序未知时，用 overview 和 get_task 恢复当前事实，再决定是否提醒。禁止从旧事件自动重发用户要求。
 4. 内部 Job 与 MCP Tasks 的 taskId 分开。仅在双方明确协商扩展时映射异步任务和 input_required。常规回执始终保留 work_id、job_id 或其可查询映射。MCP Tasks 状态变化不能代替已确认的独立通知。
-5. 回传通知状态时区分 unavailable、not_subscribed、active、finishing、expired、revoked。对单次投递分别记录 pending、received、failed、suppressed。received 仅指回调接收，不能宣称已唤醒 Dot、已读或已作出决定。
+5. 回传通知状态时区分 unavailable、not_subscribed、active、finishing、expired、revoked。对单次投递分别记录 pending、received、failed、suppressed。received 仅指回调接收，不能宣称已唤醒目标 Dot、已读或已作出决定。
 6. 允许迟到的 work.completed、work.failed、work.cancelled 订阅补发匹配终态。合法订阅先核验授权与回调。委派已结束时，未发生的分支正常结束，不投递，也不影响同批其他订阅。按工作订阅时只找最近受理的委派，按 job_id 订阅时只找指定委派。补发使用原事件编号、修订及发生时间。对同一连接内的同一回调目标和事件，已有待发或确认记录时不重复入队。不同合法目标独立投递。服务启动不会主动补扫旧订阅，已持久化的待发项仍按原策略恢复。
 7. 查询 harness_get_task、单项 harness_overview 或按 request_id 查询 harness_list_tasks 时，notifications 返回终态事件、发生时间和最多三条相关订阅与投递信息。无匹配订阅为 deliveries 空数组。waiting 表示尚未产生终态，not_queued 表示存在匹配订阅但没有该订阅对应的投递记录。delivery_reason 为 live 或 catch_up。回调地址、签名材料和原始错误不得进入结果。

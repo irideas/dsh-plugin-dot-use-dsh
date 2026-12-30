@@ -2,7 +2,7 @@
 
 [接入总览](../getting-started.md) · **创建通道** → [准备运行密钥](create-runtime-key.md) → [添加 DSH 连接](../getting-started.md#dsh) → [安装 ChatGPT 插件](configure-chatgpt.md)
 
-在 OpenAI Platform 创建一条私有通道，让 ChatGPT 能通过它访问 DSH 提供的工具。已有专属通道时，核对组织、工作区和权限即可。下文以 Dot 为例，使用支持插件的 Codex 时也应核对实际登录的 ChatGPT 工作区。
+在 OpenAI Platform 创建一条私有通道，让 ChatGPT 能通过它访问 DSH 提供的工具。已有专属通道时，核对组织、工作区和权限即可。下文以 ChatGPT Dots 为例，使用支持插件的 Codex 时也应核对实际登录的 ChatGPT 工作区。
 
 ![创建通道示意图。平台组织管理通道，关联的 ChatGPT 工作区可选择通道，DSH 和 ChatGPT 使用同一 Tunnel ID。](../images/create-tunnel.svg)
 
@@ -38,7 +38,7 @@
 ## 3. 在 Platform 创建通道
 
 1. 打开 [OpenAI Platform → Tunnels](https://platform.openai.com/settings/organization/tunnels)，再次确认当前组织。点击创建通道。对照 [v0.0.23 官方创建窗口截图](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/images/tunnel-create-modal.png)。
-2. 为通道起一个容易辨认的名字，例如 `dsh-training`。说明里可写「Dot 访问培训样例」。不要填写密钥、服务登录链接或工作区内的文件内容。
+2. 为通道起一个容易辨认的名字，例如 `dsh-training`。说明里可写「ChatGPT Dots 访问培训样例」。不要填写密钥、服务登录链接或工作区内的文件内容。
 3. 核对 **Organization** 指向负责管理的 Platform 组织。在 **ChatGPT Workspace** 一栏选择目标空间或填入刚才核实的 Workspace ID。只关联确实需要访问的范围。
 4. 如页面出现 **Network restrictions**，按组织现有网络策略选择。使用出口 IP 白名单时，先由网络管理员确认运行 DSH 的主机经代理或网关后的实际出口。不要凭浏览器所在电脑的地址推断服务端出口，也不要为了消除报错关闭组织限制。
 5. 创建后进入通道详情，复制完整 **Tunnel ID**（以 `tunnel_` 开头）。等待新通道生效后再连接。此时尚未启动 DSH 端客户端，暂时没有在线连接属于正常情况。[v0.0.23 权限与创建说明](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md)

@@ -2,7 +2,7 @@
 
 [总览](../README.md) · [架构](02-architecture.md) · [工具表](03-contracts.md) · [部署与升级](05-operations.md) · [Backlog](backlog.md)
 
-核查日期 2026-12-29。以下把上游文档、当前已安装包源码、历史实验和拟实现能力分开。GitHub 的 master 与 main 会变，实际开发以精确发布包、锁文件和独立联调为准。找到方法签名只证明存在接入点，尚不能证明 Web profile 注入成功、权限正确或 Dot 已可调用。文中 A 编号对应[基线验收](04-delivery.md)，B、C 编号分别对应 [Backlog](backlog.md) 的 `base minor + 1` 与 `base minor + 2`。
+核查日期 2026-12-29。以下把上游文档、当前已安装包源码、历史实验和拟实现能力分开。GitHub 的 master 与 main 会变，实际开发以精确发布包、锁文件和独立联调为准。找到方法签名只证明存在接入点，尚不能证明 Web profile 注入成功、权限正确或 ChatGPT Dots 已可调用。文中 A 编号对应[基线验收](04-delivery.md)，B、C 编号分别对应 [Backlog](backlog.md) 的 `base minor + 1` 与 `base minor + 2`。
 
 ## 一、原版对标范围
 
@@ -49,7 +49,7 @@
 
 ### 复用的两层工具
 
-**面向 Dot 的 24 项工具**用于跨入口协调和查证，按连接绑定的工作区提供。将这些动作放在 MCP 层，让使用者能指定对象、查进度、纠正方向和判断是否验收。查询类操作尽量不产生模型调用。
+**面向 ChatGPT Dots 的 24 项工具**用于跨入口协调和查证，按连接绑定的工作区提供。将这些动作放在 MCP 层，让使用者能指定对象、查进度、纠正方向和判断是否验收。查询类操作尽量不产生模型调用。
 
 **在 DSH 内部执行**的委派通过受控预设使用 list、read、edit、write、run_tests、ask_user_question，Linux 的隔离工程命令由连接显式开启。DSH 宿主的其他工具不自动成为这组委派的能力。
 
@@ -69,9 +69,9 @@
 
 yan5xu 的[《从 CLI 回到 MCP》原文](https://x.com/yan5xu/article/2134976432480944478)及[同编号全文镜像](https://teapaw.org/yan5xu/article/2134976432480944478)提出由工具侧负责业务动作、长期记录、动态引导和主动事件。0.5 用一次培训交办检验这套设计。
 
-- **做**　Dot 拆分工作，插件在一次调用中登记整组。失败不留半组，重试不重复执行。只在遇到具体问题时给出带可用参数的下一步。
+- **做**　一个 Dot 拆分工作，插件在一次调用中登记整组。失败不留半组，重试不重复执行。只在遇到具体问题时给出带可用参数的下一步。
 - **存**　用工作号保留目标和委派关系，保留原生会话和可回查的版本。换一个对话也能恢复，读末题不必把整套题塞入上下文。
-- **推**　按需订阅重要变化。工具提供证据和漏报补查，Dot 决定何时解释、合并或追问。对话是否显示不能由平台回执推断。
+- **推**　按需订阅重要变化。工具提供证据和漏报补查，该 Dot 决定何时解释、合并或追问。对话是否显示不能由平台回执推断。
 
 这些是结合 DSH 做出的工程取舍。
 
@@ -92,10 +92,10 @@ yan5xu 的[《从 CLI 回到 MCP》原文](https://x.com/yan5xu/article/21349764
 - [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)支持私有 HTTP MCP 与 stdio。官方给出的单请求总预算为 120 秒，包含排队和最终传送，进度消息不会重置。单个序列化信封上限为 10 MiB。由此采用先登记、短回执、分段查询和按需读取。
 - [MCP 工具规范](https://modelcontextprotocol.io/specification/latest/server/tools)和 [OpenAI 工具设计](https://developers.openai.com/plugins/plan/tools)指导参数约束、工具说明、注解和结构化输出。让模型在相近意图中选对工具属于独立质量要求。工具注解不执行访问控制。
 - [MCP Tasks](https://modelcontextprotocol.io/extensions/tasks/overview)在实际协商成功时可映射长任务接口。本产品的可检索工作号及历史按连接保存并跨客户端重连保留，不能依赖某个客户端实现了异步扩展。
-- [OpenAI MCP Events](https://developers.openai.com/plugins/build/mcp-events)列明符合条件的 Dot 场景、事件发现、订阅与 HTTPS 回调。该接入使用 Webhook，不能假设通用 MCP 的每种投递方式均可用。基线核对账号、通道支持及真实触发，长期恢复试验见 Backlog。订阅限制、真实触发和可见的回执均须现场取证。
+- [OpenAI MCP Events](https://developers.openai.com/plugins/build/mcp-events)列明符合条件的 ChatGPT Dots 场景、事件发现、订阅与 HTTPS 回调。该接入使用 Webhook，不能假设通用 MCP 的每种投递方式均可用。基线核对账号、通道支持及真实触发，长期恢复试验见 Backlog。订阅限制、真实触发和可见的回执均须现场取证。
 
 ## 六、版本证据与尚待验证
 
 2026-12-29 查询 [DSH npm 注册表](https://registry.npmjs.org/@deepseek-ai/dsh)时 latest 与 next 指向 [0.4.0-rc.1](https://registry.npmjs.org/@deepseek-ai/dsh/0.4.0-rc.1)。只读核对发行包与官方[工作区迁移](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/upgrade-guide/v0.4.0-alpha.1/workspace-environment/guide.md)、[搜索服务变动](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/upgrade-guide/v0.4.0-alpha.2/session-search-service/guide.md)和[Node 要求](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/upgrade-guide/v0.2.3-alpha.1/node-24-22-3/guide.md)。部署时须复核宿主单元、预设、迁移及会话存储。详见[升级评估](05-operations.md)。
 
-仍需隔离实例证明实际可注入接口、真实连接身份、消息关联、工具有效范围、同会话双端交互、外部审批确认、计划停用与撤权、模型选项和 Dot 工具发现。每一项须有成功和拒绝证据。本文记录设计依据，实际完成范围以相应制品的验收证据为准。
+仍需隔离实例证明实际可注入接口、真实连接身份、消息关联、工具有效范围、同会话双端交互、外部审批确认、计划停用与撤权、模型选项和 ChatGPT Dots 的工具发现。每一项须有成功和拒绝证据。本文记录设计依据，实际完成范围以相应制品的验收证据为准。

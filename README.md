@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/irideas/dsh-plugin-dot-use-dsh/actions/workflows/ci.yml/badge.svg)](https://github.com/irideas/dsh-plugin-dot-use-dsh/actions/workflows/ci.yml) · [MIT](LICENSE) · [安装](docs/getting-started.md) · [客户端差异](docs/openai/clients.md) · [排障](docs/tunnel.md) · [贡献](CONTRIBUTING.md)
 
-**让 ChatGPT Dot 把工作交给你自己的 DeepSeek Harness（DSH），完成后回到原对话汇报。** 插件装在 DSH Web 上。Dot 负责理解和分工，DSH 用已经配置好的模型在指定工作区执行。你随时可以打开 DSH，查看每项任务的会话、文件变化和结果原文。
+**让 ChatGPT Dots 把工作交给你自己的 DeepSeek Harness（DSH），完成后回到原对话汇报。** 插件装在 DSH Web 上。你的 Dot 负责理解和分工，DSH 用已经配置好的模型在指定工作区执行。你随时可以打开 DSH，查看每项任务的会话、文件变化和结果原文。
 
 > 帮我在培训工作区同时准备 Git、SQL 和接口测试三套题，每科 30 题。不改文件，做好一科就告诉我，附上最后一道题的原文。
 
-一次并行交办可以产生一个工作号、三个委派号和三个独立会话。即使中途离开对话，也能凭工作号找回进度。第二天说「SQL 改用 PostgreSQL，另外两科不动」，Dot 可以沿用 SQL 会话继续做，第一版仍能按原委派号查回。
+一次并行交办可以产生一个工作号、三个委派号和三个独立会话。即使中途离开对话，也能凭工作号找回进度。第二天说「SQL 改用 PostgreSQL，另外两科不动」，你的 Dot 可以沿用 SQL 会话继续做，第一版仍能按原委派号查回。
 
 ![工作页中，三条连接各有独立标签。培训工作包含三个会话，两个成功，一个需要处理](docs/screenshots/work.png)
 
@@ -14,7 +14,7 @@
 
 ## 我能直接用吗？
 
-- **团队已经接好**　打开已启用这条连接的 Dot，先问「你能看到哪些 DSH 工作区？只列名称」。核对后选择一个工作区，试试上面的交办。需要主动汇报时请明确说出来。
+- **团队已经接好**　在 ChatGPT Dots 中打开已启用这条连接的 Dot，先问「你能看到哪些 DSH 工作区？只列名称」。核对后选择一个工作区，试试上面的交办。需要主动汇报时请明确说出来。
 - **自己部署**　准备能正常对话的 DSH Web、可使用 OpenAI Tunnel 的组织和允许安装自定义 MCP 插件的 ChatGPT 工作区。主机需要出站 HTTPS，无需公开 DSH 登录地址或 MCP 端口。
 - **使用普通 ChatGPT 或 Codex**　能调用工具时可以交办、查进度和取回结果。能否订阅、能否自动回复取决于客户端。参见[实测与限制](docs/openai/clients.md)。
 
@@ -27,7 +27,7 @@
 | 1 · DSH Web | [安装并启用插件](docs/getting-started.md)，先用空工作区 | 左侧出现 **Dot 连接** |
 | 2 · OpenAI Platform | [创建通道](docs/openai/create-tunnel.md)，准备 [Read + Use 运行密钥](docs/openai/create-runtime-key.md) | 取得 Tunnel ID 和该通道的使用权限 |
 | 3 · DSH Web | [添加连接](docs/getting-started.md#dsh)，选择凭据和工作区 | 当前连接标签显示「已连接」 |
-| 4 · ChatGPT | [为同一条通道配置 MCP 插件](docs/openai/configure-chatgpt.md)，让 Dot 试读 | 返回的工作区与第 3 步一致 |
+| 4 · ChatGPT | [为同一条通道配置 MCP 插件](docs/openai/configure-chatgpt.md)，让你的 Dot 试读 | 返回的工作区与第 3 步一致 |
 
 **授权前请确认范围。** 连接可读取所选工作区的会话和文件，也能委派修改。两个连接选中同一工作区时，文件和原生会话可能共享。工作记录、控制权和订阅按连接区分。通道凭据与模型凭据用途不同，模型调用可能产生费用。详见[运行边界与安全报告](SECURITY.md)。
 
@@ -37,7 +37,7 @@
 
 ![完成通知的时间线。平台接收、客户端处理与用户看到汇报分别显示](docs/screenshots/delivery.png)
 
-平台接收回调后，Dot 还需要处理事件、读取结果并发送消息。若没收到汇报，可以说「只查刚才那项工作，给我结果原文，不要重做」。[怎样判断到底卡在哪一步](docs/openai/clients.md#delivery)
+平台接收回调后，你的 Dot 还需要处理事件、读取结果并发送消息。若没收到汇报，可以说「只查刚才那项工作，给我结果原文，不要重做」。[怎样判断到底卡在哪一步](docs/openai/clients.md#delivery)
 
 <details><summary>查看成果与诊断截图</summary>
 
