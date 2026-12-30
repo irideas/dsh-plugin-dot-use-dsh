@@ -107,7 +107,7 @@ function runtime(dir: string, fault?: string) {
     admission: true,
     stateDir,
     port: 0,
-    credentialRef: 'DOT_WORK_TOKEN',
+    credentialRef: 'DOT_USE_DSH_TOKEN',
     connectionId: 'test',
     workspaceBindings: [
       {

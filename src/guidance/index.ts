@@ -24,11 +24,40 @@ export class Guidance {
       else if (job) add('harness_get_task', { job_id: job }, '操作未确认，先核对原任务和当前修订')
       else add('harness_overview', work ? { work_id: work } : {}, '核对当前修订和权限，再决定下一步')
     } else {
-      if (data.status === 'waiting_input')
-        add('harness_get_task', { job_id: job }, '需要在 DSH Web 对应会话处理，不能用普通续做代替审批')
-      else if (job && ['needs_check', 'cancel_requested'].includes(data.status))
+      if (data.status === 'accepted' && data.items?.length) {
+        add(
+          'harness_overview',
+          { work_id: work },
+          '整组已受理。按工作订阅终态，需汇总时核对 group_finished 和缺项。',
+        )
+      } else if (data.status === 'waiting_input') {
+        const question = data.interactions?.find((i: Data) => i.kind === 'question' && i.channel === 'dot')
+        if (question) {
+          add(
+            'harness_answer_question',
+            { job_id: job, interaction_id: question.interaction_id },
+            '先向用户确认答案，补齐 answers 和新 request_id。审批只能在 DSH 处理。',
+          )
+        } else if (name !== 'harness_get_task')
+          add('harness_get_task', { job_id: job }, '核对待处理事项和应答位置。')
+      } else if (name === 'harness_wait_tasks') {
+        for (const item of data.items ?? [])
+          if (
+            item.changed ||
+            ['waiting_input', 'needs_check', 'completed', 'failed', 'cancelled'].includes(item.status)
+          )
+            add('harness_get_task', { job_id: item.job_id }, '核实本次变化、待处理事项和结果。')
+      } else if (job && ['needs_check', 'cancel_requested'].includes(data.status))
         add('harness_get_task', { job_id: job }, '只读核实该次输入和残留影响，禁止重投')
-      else if (job && name !== 'harness_get_task' && name !== 'harness_read_result')
+      else if (
+        job &&
+        [
+          'harness_start_task',
+          'harness_followup_task',
+          'harness_answer_question',
+          'harness_cancel_task',
+        ].includes(name)
+      )
         add('harness_get_task', { job_id: job }, '查阅原生执行结果及其验收缺口')
       if (name === 'harness_get_task' && data.result?.preview_truncated && data.result?.read_more)
         add(

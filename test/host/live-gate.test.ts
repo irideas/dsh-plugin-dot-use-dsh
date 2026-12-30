@@ -75,6 +75,7 @@ test(
       const data = JSON.parse(String(options.body))
       assert.equal(data.model, model)
       assert.deepEqual(data.tools.map((tool: { name: string }) => tool.name).sort(), [
+        'ask_user_question',
         'edit',
         'list',
         'read',

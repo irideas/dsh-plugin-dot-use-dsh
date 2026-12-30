@@ -63,7 +63,7 @@ function sanitized(code: string) {
 test('the settings domain opens empty, validates both directions and closes once', async () => {
   const { ctx, state } = fixture()
   const store = await openSettings(ctx)
-  assert.equal(state.spec.name, 'dot_work_with_dsh')
+  assert.equal(state.spec.name, 'dot_use_dsh')
   assert.equal(state.spec.version, 1)
   assert.equal(state.spec.global.initial, undefined)
   assert.equal(state.spec.global.schema.safeParse(null).success, false)
@@ -147,7 +147,7 @@ test('private records rotate and erase independently, never falling back to the 
   await store.write('events-internal', 'synthetic-events')
   await store.write('OPENAI_API_KEY', 'synthetic-name')
   assert.equal(records.size, 4)
-  for (const address of records.keys()) assert.match(address, /^dot-work-with-dsh\/tunnel-[a-f0-9]{64}$/)
+  for (const address of records.keys()) assert.match(address, /^dot-use-dsh\/tunnel-[a-f0-9]{64}$/)
   assert.equal(await store.has('Work_1'), true)
   assert.equal(await store.resolve('Work_1'), 'synthetic-a')
   await store.write('Work_1', 'synthetic-rotated')

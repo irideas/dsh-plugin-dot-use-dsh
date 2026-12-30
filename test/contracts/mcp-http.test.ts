@@ -168,8 +168,8 @@ test('A20 MCP 2026 extension is negotiated separately and contains no extra tool
     },
   })
   const discover = await rpc('server/discover')
-  assert.deepEqual(discover.body.result.capabilities, { tools: {}, events: {} })
-  assert.equal((await rpc('tools/list')).body.result.tools.length, 19)
+  assert.deepEqual(discover.body.result.capabilities, { tools: {}, resources: {}, prompts: {}, events: {} })
+  assert.equal((await rpc('tools/list')).body.result.tools.length, 24)
   assert.equal((await rpc('events/list')).body.result.events[0].name, 'work.completed')
   for (const m of ['events/subscribe', 'events/unsubscribe']) {
     assert.ok((await rpc(m, { name: 'work.completed' })).body.result.accepted)
@@ -219,7 +219,7 @@ test('A11 teardown waits for admitted calls even when the transport disconnects'
 
 test('A01 statistics are opt-in and omit requests, body content, credentials and raw errors', async (t) => {
   const { channel } = await import('node:diagnostics_channel')
-  const trace = channel('dot-work-with-dsh.mcp.observation')
+  const trace = channel('dot-use-dsh.mcp.observation')
   const messages: Data[] = []
   const onMessage = (data: unknown) => messages.push(data as Data)
   trace.subscribe(onMessage)
@@ -239,7 +239,7 @@ test('A01 statistics are opt-in and omit requests, body content, credentials and
   await rpc('tools/list')
   await rpc('tools/call', { name: 'harness_search', arguments: { query: 'private-input' } })
   assert.equal(messages.length, 2)
-  assert.equal(messages[0].tool_count, 19)
+  assert.equal(messages[0].tool_count, 24)
   assert.equal(messages[1].seq, 15)
   assert.equal(messages[1].tool, 'harness_search')
   assert.equal(messages[1].run_status, 'running')

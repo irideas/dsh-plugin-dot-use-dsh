@@ -60,7 +60,7 @@ async function setup(t: TestContext) {
       admission: true,
       stateDir: join(base, state),
       port: 0,
-      credentialRef: 'DOT_WORK_TOKEN',
+      credentialRef: 'DOT_USE_DSH_TOKEN',
       connectionId: 'fixture',
       workspaceBindings: [
         {

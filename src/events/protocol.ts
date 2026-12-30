@@ -11,7 +11,7 @@ export interface EventRpc {
 }
 
 export const published = {
-  'work.input_required': '任务正在等待你在 DSH Web 中回答问题',
+  'work.input_required': '任务正在等候回答，请回读委派确认最新问题和可用渠道',
   'work.approval_required': '任务正在等待你在 DSH Web 中审批',
   'work.blocked': '任务受阻，需要核对当前进度',
   'work.completed': '本次委派已结束，仍需核对验收证据',
@@ -20,6 +20,7 @@ export const published = {
   'work.milestone_reached': '到达所关注的里程碑',
   'verification.passed': '指定成果版本的验证条件已经通过',
   'verification.failed': '至少一项验证条件未通过',
+  'artifact.ready': '已有可取回的成果版本，请核对来源和验收证据',
 } as const
 
 export type Published = keyof typeof published

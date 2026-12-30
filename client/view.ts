@@ -1,608 +1,384 @@
+import type { ConnectionDetail, SummaryList } from '../src/admin/panel-types.ts'
+import { begin, errorMessage, prepare, text, type Draft } from './model.ts'
+import { Connections, Heading, Sections, type Tab } from './page.ts'
+import { Editor, Guide, Settings } from './settings.ts'
+import { Diagnostics } from './diagnostics.ts'
+import { Work } from './work.ts'
+import { Events } from './events.ts'
+import { Artifacts } from './artifacts.ts'
+import { initial, listing, type Nav, type View } from './navigation.ts'
+import type { Sessions } from './records.ts'
+import { panelStyle } from './style.ts'
 import {
-  begin,
-  chosen,
-  date,
-  engineeringAvailable,
-  errorMessage,
-  prepare,
-  sourceName,
-  stateName,
-  text,
-  type Connection,
-  type Draft,
-  type Snapshot,
-} from './model.ts'
-import { icon as renderIcon, type Glyph } from './icon.ts'
-import { managementPage } from './page.ts'
+  h,
+  useState,
+  useRef,
+  useLayoutEffect,
+  useEffect,
+  box,
+  section,
+  fine,
+  title,
+  button,
+  icon,
+  message,
+  Dialog,
+  spread,
+  type Call,
+} from './ui.ts'
 
-import type { Tab } from './page.ts'
-const docs = 'https://github.com/irideas/dsh-plugin-dot-work-with-dsh/blob/main/docs/'
-const success: Record<string, string> = {
-  connect: '已请求连接，请查看通道状态。',
-  disconnect: '已断开连接。',
-  delete: '已删除本地连接。',
-  save: '已保存连接，当前处于断开状态。',
-  check: '已完成检查，请查看连接结果。',
+const lastConnection = 'dot-use-dsh.connection'
+type Edit = { snap: ConnectionDetail; draft: Draft; dirty: boolean }
+type Location = { view: View; positions: Map<Tab, number> }
+function remember(id?: string) {
+  try {
+    if (id) localStorage.setItem(lastConnection, id)
+    else localStorage.removeItem(lastConnection)
+  } catch {}
 }
-const idle = () => ({ action: '', id: '' })
-
-export function renderPanel(
-  React: any,
-  call: (action: string, payload?: any) => Promise<any>,
-  Records: (props: { data: Snapshot; work: boolean }) => any,
-): any {
-  const h = React.createElement
-  const [data, setData] = React.useState(null) as [Snapshot | null, (s: Snapshot) => void]
-  const [tab, setTab] = React.useState('connections') as [Tab, (t: Tab) => void]
-  const [draft, setDraft] = React.useState(null) as [Draft | null, (d: Draft | null) => void]
-  const [confirm, setConfirm] = React.useState('')
-  const [busy, setBusy] = React.useState(idle)
-  const [notice, setNotice] = React.useState('')
-  const [error, setError] = React.useState('')
-  const [refreshError, setRefreshError] = React.useState('')
-  const request = React.useRef(call)
-  request.current = call
-  const secret = React.useRef(null)
-  const lock = React.useRef(false)
-  const mounted = React.useRef(false)
-  const serial = React.useRef(0)
-  const loading = React.useRef(false)
-  const clearSecret = () => {
-    if (secret.current) secret.current.value = ''
+function previous() {
+  try {
+    return localStorage.getItem(lastConnection)
+  } catch {
+    return null
   }
-  async function refresh() {
-    if (lock.current || loading.current) return
-    const seq = ++serial.current
-    loading.current = true
+}
+
+export function renderPanel(call: Call, sessions: Sessions) {
+  const [list, setList] = useState<SummaryList | undefined>(undefined)
+  const [id, setId] = useState<string | undefined>(undefined)
+  const [view, setView] = useState<View>(initial)
+  const [refresh, setRefresh] = useState(0)
+  const [guide, setGuide] = useState(false)
+  const [editing, edit] = useState<Edit | undefined>(undefined)
+  const [error, fail] = useState('')
+  const [notice, tell] = useState('')
+  const [busy, work] = useState('')
+  const [discard, setDiscard] = useState<{ leave: () => void } | undefined>(undefined)
+  const secret = useRef<HTMLInputElement | null>(null)
+  const summary = useRef<AbortController | null>(null)
+  const scrolling = useRef<HTMLDivElement | null>(null)
+  const memory = useRef(new Map<string, Location>())
+  const mounted = useRef(true)
+  const active = useRef<string | undefined | null>(null)
+  const loading = useRef(false)
+  const connections = list?.connections ?? []
+  const current = connections.find((c) => c.id === id)
+  const selected = view.tab
+  const position = useRef(0)
+  function choose(next?: string) {
+    active.current = next
+    setId(next)
+    remember(next)
+    const prior = next && memory.current.get(next)
+    setView(prior ? prior.view : initial())
+    setGuide(false)
+    edit(undefined)
+    fail('')
+    tell('')
+  }
+  async function sync(target?: string | null) {
+    summary.current?.abort()
+    const abort = new AbortController()
+    summary.current = abort
     try {
-      const snapshot = await request.current('get', {})
-      if (mounted.current && serial.current === seq) {
-        setData(snapshot)
-        setRefreshError('')
+      const snapshot: SummaryList = await call('connections.summary', {}, abort.signal)
+      if (abort.signal.aborted) return
+      setList(snapshot)
+      const has = (key?: string | null) => snapshot.connections.some((c) => c.id === key)
+      for (const key of memory.current.keys()) if (!has(key)) memory.current.delete(key)
+      if (active.current === null) {
+        const last = previous()
+        choose(last && has(last) ? last : snapshot.connections[0]?.id)
+      } else if (target !== undefined) {
+        choose(target && has(target) ? target : undefined)
+      } else if (active.current && !has(active.current)) {
+        choose()
+        tell('这条连接已移除，请选择其他连接。')
       }
     } catch (e) {
-      if (mounted.current && serial.current === seq) setRefreshError(errorMessage(e))
+      if (!abort.signal.aborted) fail(errorMessage(e))
     } finally {
-      if (seq === serial.current) loading.current = false
+      if (summary.current === abort) summary.current = null
     }
   }
-  React.useEffect(() => {
+  useEffect(() => {
     mounted.current = true
-    void refresh()
-    const poll = setInterval(() => {
-      if (typeof document === 'undefined' || !document.hidden) void refresh()
+    void sync()
+    const timer = setInterval(() => {
+      if (!document.hidden && !loading.current && !summary.current) void sync()
     }, 6000)
     return () => {
       mounted.current = false
-      clearInterval(poll)
-      serial.current++
-      loading.current = false
-      clearSecret()
+      summary.current?.abort()
+      clearInterval(timer)
     }
-  }, [])
-  function clearMessages() {
-    setError('')
-    setNotice('')
-  }
-  function edit(d: Draft | null) {
-    clearMessages()
-    setConfirm('')
-    clearSecret()
-    setDraft(d)
-  }
-  async function act(action: string, payload: any) {
-    if (lock.current) return
-    lock.current = true
-    const seq = ++serial.current
-    loading.current = false
-    setBusy({ action, id: payload.id ?? '' })
-    clearMessages()
-    try {
-      const snapshot = await request.current(action, payload)
-      if (mounted.current && serial.current === seq) {
-        setData(snapshot)
-        setRefreshError('')
-        setConfirm('')
-        if (action === 'save') setDraft(null)
-        setNotice(
-          action === 'save' && payload.connect
-            ? '已保存，请查看连接状态。'
-            : action === 'save' && payload.autoStart
-              ? '已保存。手动连接一次后，DSH 下次启动时会自动连接。'
-              : success[action],
-        )
-      }
-    } catch (e) {
-      if (mounted.current && serial.current === seq)
-        setError(
-          errorMessage(e) +
-            (action === 'save' && payload.key ? ' 已清空输入的 Key，如需更新请重新输入。' : ''),
-        )
-    } finally {
-      lock.current = false
-      if (mounted.current && serial.current === seq) setBusy(idle())
+  }, [call])
+  useLayoutEffect(() => {
+    if (!id || editing || guide) return
+    const store = memory.current
+    const place = store.get(id) ?? { positions: new Map<Tab, number>(), view }
+    place.view = view
+    store.set(id, place)
+  }, [id, view, editing, guide])
+  const route = [id, selected, !!editing, guide].join(':')
+  useLayoutEffect(() => {
+    const el = scrolling.current
+    if (!el) return
+    const loc = !editing && !guide && id ? memory.current.get(id) : undefined
+    position.current = loc?.positions.get(selected) ?? 0
+    const restore = () => {
+      const to = position.current
+      el.scrollTop = to
+      if (el.scrollTop >= to - 1) position.current = 0
     }
-  }
-  function save(connect: boolean) {
-    if (!draft || !data || lock.current) return
-    try {
-      const key = draft.source === 'dedicated' ? secret.current?.value.trim() : ''
-      const config = prepare(draft, data, connect, !!key)
-      clearSecret()
-      void act('save', key ? { ...config, key } : config)
-    } catch (e) {
-      setError(errorMessage(e))
-    }
-  }
-  const box = (name: string, ...children: any[]) => h('div', { className: 'dw-' + name }, ...children)
-  const fine = (...children: any[]) => box('fine', ...children)
-  const section = (...children: any[]) => box('column', ...children)
-  const group = (...children: any[]) => box('column tight', ...children)
-  const spread = (...children: any[]) => box('flow dw-between', ...children)
-  const title = (value: string) => h('h3', null, value)
-  const icon = (n: Glyph, size = 16) => renderIcon(React, n, size)
-  const link = (label: string, path: string) =>
-    h(
-      'a',
-      {
-        href: path.startsWith('https://') ? path : docs + path,
-        target: '_blank',
-        rel: 'noopener noreferrer',
-      },
-      label,
-      icon('outside', 13),
-    )
-  function button(
-    action: string,
-    label: string,
-    onClick: () => void,
-    variant = '',
-    glyph?: Glyph,
-    disabled = false,
-  ) {
-    return h(
-      'button',
-      {
-        type: 'button',
-        'data-action': action,
-        className: 'dw-button ' + variant,
-        disabled: disabled || !!busy.action,
-        onClick,
-      },
-      glyph && icon(glyph),
-      label,
-    )
-  }
-  const message = (content: string, danger = false) =>
-    content ? h('div', { role: danger ? 'alert' : 'status', className: 'dw-message' }, content) : null
-  function pill(value: string) {
-    const tone = ['ready', 'completed', 'received', 'ok', 'delivered', 'success'].includes(value)
-      ? 'good'
-      : ['error', 'failed'].includes(value)
-        ? 'bad'
-        : ['waiting_input', 'needs_check'].includes(value)
-          ? 'attention'
-          : ['running', 'connecting', 'retrying', 'installing'].includes(value)
-            ? 'busy'
-            : ''
-    return h('span', { className: 'dw-pill ' + tone }, stateName(value))
-  }
-  const empty = (content: string) => box('empty dw-card', fine(content))
-  function card(c: Connection, snap: Snapshot) {
-    const state = c.status.state
-    const running = c.attached
-    const waiting = (action: string) => busy.action === action && c.id === busy.id
-    const spaces = chosen(c, snap.workspaces)
-    const summary = spaces.map((w) => text(w.name, 40)).join('、')
-    const missing = (c.workspaceIds ?? []).filter((id) => !snap.workspaces.some((w) => w.id === id)).length
-    const count = c.active ?? 0
-    const check = c.check
-    return h(
-      'article',
-      { key: c.id, className: 'dw-card dw-column', 'data-connection': c.id },
-      spread(box('flow dw-fill', title(text(c.name)), count ? fine(count + ' 项进行中') : null), pill(state)),
-      h(
-        'dl',
-        { className: 'dw-meta' },
-        h('dt', null, '工作区'),
-        h(
-          'dd',
-          null,
-          spaces.length > 3
-            ? h(
-                'details',
-                null,
-                h('summary', null, spaces.length + ' 个工作区'),
-                ...spaces.map((w) => h('div', { key: w.id }, text(w.name))),
-              )
-            : summary || '暂无可用工作区',
-          c.includeFuture ? ' · 含未来新增' : '',
-        ),
-        h('dt', null, '工具'),
-        h('dd', null, c.tools, ' 个 MCP 工具', c.engineering ? ' · 已启用隔离工程命令' : ''),
-        h('dt', null, '最近活动'),
-        h('dd', null, date(c.activity?.[0]?.at ?? c.recent?.[0]?.updated_at)),
-      ),
-
-      missing > 0 ? message('有 ' + missing + ' 个已选工作区不可用，请编辑连接核对。', true) : null,
-      c.status.code ? message(errorMessage(c.status.code), c.status.code !== 'TUNNEL_NOT_READY') : null,
-      running && state === 'error' ? fine('请先断开，排除错误后再连接。') : null,
-      state === 'retrying' && c.status.retry_in_ms
-        ? fine('约 ', Math.ceil(c.status.retry_in_ms / 1000), ' 秒后自动重试')
-        : null,
-      check
-        ? group(
-            h('div', { className: check.ok ? 'dw-good' : 'dw-bad' }, check.ok ? '检查通过' : '检查未通过'),
-            fine(
-              '客户端诊断',
-              check.doctor ? '通过' : '未通过',
-              ' · 通道读取',
-              check.readable ? '通过' : '未通过',
-            ),
-            !check.ok && check.code ? message(errorMessage(check.code), true) : null,
-          )
-        : null,
-      confirm === c.id
-        ? group(
-            h('strong', null, '删除「' + text(c.name) + '」的本地连接？'),
-            fine('删除后需要重新配置才能再次连接。OpenAI 平台上的隧道仍会保留。'),
-            box(
-              'flow dw-tail',
-              button('cancel-remove', '取消', () => setConfirm('')),
-              button(
-                'confirm-remove',
-                waiting('delete') ? '删除中…' : '确认删除',
-                () => void act('delete', { id: c.id }),
-                'danger',
-              ),
-            ),
-          )
-        : box(
-            'flow dw-between dw-actions',
-            button(
-              'remove',
-              '删除',
-              () => {
-                clearMessages()
-                setConfirm(c.id)
-              },
-              'danger',
-            ),
-            box(
-              'flow',
-              button('edit', '编辑', () => edit(begin(c))),
-              button('check', waiting('check') ? '检查中…' : '检查', () => void act('check', { id: c.id })),
-              running
-                ? button(
-                    'disconnect',
-                    waiting('disconnect') ? '断开中…' : '断开',
-                    () => void act('disconnect', { id: c.id }),
-                  )
-                : button(
-                    'connect',
-                    waiting('connect') ? '连接中…' : '连接',
-                    () => void act('connect', { id: c.id }),
-                    'primary',
-                  ),
-            ),
-          ),
-    )
-  }
-  function connections(snap: Snapshot) {
-    const add = () => button('add', '添加连接', () => edit(begin()), 'primary', 'plus')
-    if (!snap.connections.length)
-      return box(
-        'empty dw-card',
-        box('feature', icon('link', 26)),
-        title('将 Dot 连接到 DSH'),
-        h(
-          'p',
-          { className: 'dw-fine' },
-          '绑定 OpenAI 隧道，选择要连接的工作区。首次使用建议只开放一个测试工作区。',
-        ),
-        add(),
-        link('查看配置步骤', 'getting-started.md'),
-      )
-    return box('connections', ...snap.connections.map((c) => card(c, snap)))
-  }
-  function form(d: Draft, snap: Snapshot) {
-    const existing = snap.connections.find((c) => c.id === d.id)
-    const previous = !!existing && existing.source === 'dedicated' && existing.hasKey
-    function update(next: Partial<Draft>) {
-      if (lock.current) return
-      clearMessages()
-      setDraft({ ...d, ...next })
-    }
-    const input = (name: keyof Draft, label: string, placeholder: string, max = 128) =>
-      h(
-        'label',
-        { className: 'dw-field' },
-        h('span', { className: 'dw-label' }, label),
-        h('input', {
-          name,
-          value: d[name],
-          readOnly: name === 'tunnelId' && !!existing,
-          placeholder,
-          maxLength: max,
-          autoComplete: 'off',
-          spellCheck: false,
-          onChange: (e: any) => update({ [name]: e.currentTarget.value }),
-        }),
-      )
-    const choice = (
-      name: string,
-      label: any,
-      checked: boolean,
-      change: () => void,
-      radio?: string,
-      disabled = false,
-    ) =>
-      h(
-        'label',
-        { className: 'dw-check' },
-        h('input', {
-          type: radio ? 'radio' : 'checkbox',
-          name,
-          value: radio,
-          checked,
-          onChange: change,
-          disabled,
-        }),
-        h('span', null, label),
-      )
-    const all = d.scope === 'all'
-    const selected = chosen(d, snap.workspaces)
-    const missing = d.workspaceIds.filter((id) => !snap.workspaces.some((w) => w.id === id))
-    const allIds = snap.workspaces.map((w) => w.id)
-    function chooseAll() {
-      update({ scope: 'all', workspaceIds: allIds, includeFuture: false })
-    }
-    function toggle(id: string, checked: boolean) {
-      const ids = selected.map((w) => w.id).filter((v) => v !== id)
-      if (checked) ids.push(id)
-      update({ scope: 'selected', includeFuture: false, workspaceIds: ids })
-    }
-    const controls = snap.workspaces.map((w) => {
-      const checked = selected.some((s) => s.id === w.id)
-      return h(
-        'div',
-        { className: 'dw-row', key: w.id },
-        h(
-          'label',
-          { className: 'dw-check dw-fill' },
-          h('input', {
-            name: 'workspace',
-            type: 'checkbox',
-            value: w.id,
-            checked,
-            disabled: all,
-            onChange: () => toggle(w.id, !checked),
-          }),
-          group(h('span', null, text(w.name)), fine(text(w.path || w.id, 230))),
-        ),
-      )
+    restore()
+    const observer = new ResizeObserver(() => {
+      if (position.current > 0) restore()
     })
-    const supportsShell = engineeringAvailable(snap)
-    return h(
-      'fieldset',
-      { className: 'dw-column', disabled: !!busy.action },
-      input('name', '连接名称', '例如，开发工作区', 120),
-      group(
-        input('tunnelId', 'Tunnel ID', 'tunnel_…', 135),
-        existing
-          ? fine('此连接已绑定通道。更换 Tunnel ID 请添加新连接。')
-          : fine('隧道需关联目标 ChatGPT 工作区。', link('创建隧道', 'openai/create-tunnel.md')),
-      ),
-      group(
-        h('h4', null, '通道凭据'),
+    observer.observe(el.firstElementChild!)
+    const stop = () => {
+      position.current = 0
+    }
+    const track = () => {
+      if (!position.current) loc?.positions.set(selected, el.scrollTop)
+    }
+    el.addEventListener('scroll', track)
+    el.addEventListener('wheel', stop)
+    el.addEventListener('touchstart', stop)
+    return () => {
+      el.removeEventListener('scroll', track)
+      observer.disconnect()
+      el.removeEventListener('wheel', stop)
+      el.removeEventListener('touchstart', stop)
+    }
+  }, [route])
+  useEffect(() => {
+    if (!editing?.dirty) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [editing?.dirty])
+  function leave(fn: () => void) {
+    if (busy) return
+    const proceed = () => {
+      if (secret.current) secret.current.value = ''
+      edit(undefined)
+      fail('')
+      tell('')
+      setGuide(false)
+      setDiscard(undefined)
+      fn()
+    }
+    if (editing?.dirty || secret.current?.value) setDiscard({ leave: proceed })
+    else proceed()
+  }
+  function reload() {
+    fail('')
+    tell('')
+    setRefresh((v) => v + 1)
+    void sync()
+  }
+  function go(to: Tab, query?: string) {
+    leave(() => {
+      if (query !== undefined && to !== 'settings') {
+        memory.current.get(id!)?.positions.set(to, 0)
+        setView((v) => ({ ...v, tab: to, [to]: { ...listing(), query } }))
+      } else setView((v) => ({ ...v, tab: to }))
+    })
+  }
+  async function start(snap?: ConnectionDetail) {
+    if (loading.current) return
+    loading.current = true
+    work('edit')
+    try {
+      const data = snap ?? (await call('connection.detail'))
+      if (mounted.current) edit({ snap: data, draft: begin(data.connection), dirty: false })
+    } catch (e) {
+      fail(errorMessage(e))
+    } finally {
+      loading.current = false
+      work('')
+    }
+  }
+  async function run(action: string, payload: Record<string, unknown>) {
+    if (loading.current) return
+    loading.current = true
+    work(action)
+    fail('')
+    tell('')
+    summary.current?.abort()
+    try {
+      const result = await call(action, payload)
+      if (!mounted.current) return
+      if (action === 'connection.delete') {
+        memory.current.delete(String(payload.id))
+        await sync(null)
+        tell('已删除连接。DSH 原生会话和文件仍保留。')
+      } else if (action === 'connection.save') {
+        edit(undefined)
+        memory.current.delete(result.id)
+        await sync(result.id)
+        if (!payload.connect) tell('连接已保存，当前未连接。')
+      } else {
+        await sync()
+        if (action === 'task.archive')
+          tell(payload.archived ? '已归档委派，原会话与交付物仍保留。' : '委派已恢复。')
+        if (action === 'question.answer')
+          tell(
+            result.applied
+              ? '回答已采用。'
+              : result.accepted
+                ? '回答已受理，刷新后核对 DSH 是否已采用。'
+                : '未确认受理，请核对原会话。',
+          )
+      }
+      setRefresh((v) => v + 1)
+      return result
+    } catch (e) {
+      if (mounted.current) fail(errorMessage(e) + (payload.key ? ' 为保护凭据，请重新输入独立 Key。' : ''))
+    } finally {
+      loading.current = false
+      work('')
+    }
+  }
+  function submit(connect: boolean) {
+    if (!editing) return
+    const key = secret.current?.value.trim()
+    try {
+      const data = prepare(editing.draft, editing.snap, connect, !!key)
+      if (secret.current) secret.current.value = ''
+      void run('connection.save', { ...data, ...(key ? { key } : {}) })
+    } catch (e) {
+      fail(errorMessage(e))
+    }
+  }
+  function content() {
+    if (guide) return h(Guide, null)
+    if (editing)
+      return box(
+        'editor',
+        section(
+          title(editing.draft.id ? '编辑连接' : '添加连接'),
+          h(Editor, {
+            snap: editing.snap,
+            d: editing.draft,
+            updateDraft: (draft: Draft) => edit({ ...editing, draft, dirty: true }),
+            dirty: () => edit({ ...editing, dirty: true }),
+            close: () => leave(() => {}),
+            submit,
+            busy,
+            error,
+            secret,
+          }),
+        ),
+      )
+    if (!list) return error ? button('retry', '重新读取', reload) : fine('正在读取连接…')
+    if (!current) {
+      if (connections.length)
+        return box('empty', title('请选择一条连接'), fine('通过上方标签或查找打开连接。'))
+      return section(
         box(
-          'choices',
-          choice(
-            'source',
-            '独立 Key',
-            d.source === 'dedicated',
-            () => {
-              clearSecret()
-              update({ source: 'dedicated' })
-            },
-            'dedicated',
-          ),
-          choice(
-            'source',
-            '复用 DSH 的 OPENAI_API_KEY',
-            d.source === 'dsh',
-            () => {
-              clearSecret()
-              update({ source: 'dsh' })
-            },
-            'dsh',
-            !snap.key.configured,
-          ),
+          'empty',
+          box('feature', icon('link', 22)),
+          title('添加第一条 Dot 连接'),
+          h('p', null, '准备好 Tunnel ID 和受限运行密钥，选择允许访问的 DSH 工作区。'),
+          button('add', '添加连接', () => start(), 'primary', 'plus', !!busy),
         ),
-        d.source === 'dedicated'
-          ? group(
-              h(
-                'label',
-                { className: 'dw-field' },
-                h(
-                  'span',
-                  { className: 'dw-fine' },
-                  '仅授予 Tunnels 的 Read 和 Use 权限。',
-                  link('创建受限 Key', 'openai/create-runtime-key.md'),
-                ),
-                h('input', {
-                  ref: secret,
-                  type: 'password',
-                  name: 'key',
-                  autoComplete: 'new-password',
-                  spellCheck: false,
-                  autoCapitalize: 'off',
-                  'aria-label': '独立 Key',
-                  'data-lpignore': 'true',
-                  'data-1p-ignore': 'true',
-                  placeholder: previous ? '已配置，留空保留原 Key' : '输入隧道运行 Key',
-                }),
-              ),
-            )
-          : fine('只引用服务端现有密钥。复用前请确认它有隧道读取和使用权限。'),
-        fine(
-          'DSH 密钥　',
-          snap.key.configured ? '检测到 · ' + sourceName(snap.key.source) : '未检测到可用来源',
-        ),
-      ),
-      group(
-        h(
-          'div',
-          { className: 'dw-rule' },
-          spread(h('h4', null, '工作区范围'), fine('已选 ', selected.length, ' / ', snap.workspaces.length)),
-        ),
+        h(Guide, null),
+      )
+    }
+    function change(update: Partial<Nav['page']>, top?: boolean) {
+      if (top && scrolling.current) {
+        scrolling.current.scrollTop = 0
+        position.current = 0
+      }
+      setView((v) => (v.tab === 'settings' ? v : { ...v, [v.tab]: { ...v[v.tab], ...update } }))
+    }
+    if (current.status.code === 'BINDING_CHANGED' && selected !== 'settings' && selected !== 'diagnostics')
+      return section(
+        message(errorMessage('BINDING_CHANGED'), true),
         box(
-          'choices',
-          choice(
-            'scope',
-            '指定工作区',
-            !all,
-            () =>
-              update({ scope: 'selected', includeFuture: false, workspaceIds: selected.map((w) => w.id) }),
-            'selected',
-          ),
-          choice('scope', '全部当前工作区', all, chooseAll, 'all'),
+          'flow',
+          button('settings', '核对授权', () => go('settings')),
         ),
-        all
-          ? choice('includeFuture', '自动包含未来新增的工作区', d.includeFuture, () =>
-              update({ includeFuture: !d.includeFuture, workspaceIds: allIds }),
-            )
-          : null,
-        all && !d.includeFuture && selected.length < allIds.length
-          ? button('refresh-workspaces', '将新工作区加入本次范围', chooseAll)
-          : null,
-        d.includeFuture ? fine('新增工作区也会自动开放给此连接。') : null,
-        controls.length ? box('list', ...controls) : fine('请先在 DSH 中创建工作区，再返回这里刷新。'),
-        missing.length
-          ? spread(
-              h('span', { className: 'dw-attention' }, missing.length + ' 个工作区已不可用'),
-              button('remove-missing', '移除失效选择', () =>
-                update({ workspaceIds: selected.map((w) => w.id) }),
-              ),
-            )
-          : null,
-        fine('连接使用者可读取所选工作区的会话和文件，也可委派任务修改文件。内容可能发送至外部服务。'),
-      ),
-      group(
-        choice('autoStart', 'DSH 启动时自动连接', d.autoStart, () => update({ autoStart: !d.autoStart })),
-        d.autoStart ? fine('需先连接一次。仅保存或手动断开后，需再次连接才能恢复自动连接。') : null,
-        h(
-          'details',
-          { className: 'dw-rule' },
-          h('summary', null, '高级选项'),
-          section(
-            group(
-              choice(
-                'engineering',
-                '启用隔离工程命令',
-                d.engineering && supportsShell,
-                () => update({ engineering: !d.engineering }),
-                undefined,
-                !supportsShell,
-              ),
-              fine(
-                supportsShell
-                  ? '在不联网的临时源码副本里运行 Shell。命令结束后丢弃副本。关闭此项仍可用文件工具修改工作区。'
-                  : '仅 Linux x64 主机支持此选项。',
-              ),
-            ),
-            group(
-              input('existing', '已安装的客户端路径', '留空自动安装', 1024),
-              fine('DSH 主机上 tunnel-client 可执行文件的绝对路径。'),
-            ),
-            group(
-              input('proxy', '隧道 HTTP 代理', 'http://127.0.0.1:18000', 128),
-              fine('可选。使用 DSH 主机上的本地回环代理。'),
-            ),
-          ),
-        ),
-      ),
-      existing && ['ready', 'connecting', 'installing', 'retrying'].includes(existing.status.state)
-        ? fine('「保存连接」会断开当前通道。要立即使用新配置，请选「保存并连接」。')
+      )
+    const nav: Nav = {
+      current,
+      call,
+      sessions,
+      refresh,
+      reload,
+      page: selected === 'settings' ? listing() : view[selected],
+      change,
+      go,
+      busy,
+      run,
+    }
+    const Component = {
+      work: Work,
+      events: Events,
+      artifacts: Artifacts,
+      diagnostics: Diagnostics,
+      settings: Settings,
+    }[selected]
+    return h(Component, { key: [id, current.revision, selected].join(':'), ...nav, edit: start })
+  }
+  return h(
+    'section',
+    { 'data-dot-panel': '', 'data-dot-page': '' },
+    h('style', null, panelStyle),
+    box(
+      'head',
+      h(Heading, {
+        connections,
+        busy: !!busy,
+        refresh: () => leave(reload),
+        guide: () => leave(() => setGuide(!guide)),
+        returning: guide,
+      }),
+      connections.length
+        ? section(
+            h(Connections, {
+              connections,
+              current,
+              select: (next: string) => {
+                if (next !== id || guide || editing) leave(() => choose(next))
+              },
+              busy: !!busy,
+              add: () => leave(() => void start()),
+            }),
+            current && !guide && !editing
+              ? h(Sections, { current, tab: selected, select: go, busy: !!busy })
+              : null,
+          )
         : null,
-      message(error, true),
-      box(
-        'flow dw-tail dw-rule',
-        button('discard', '取消', () => edit(null), 'flat'),
-        button('save', busy.action === 'save' ? '保存中…' : '保存连接', () => save(false)),
-        button('save-connect', '保存并连接', () => save(true), 'primary'),
-      ),
-    )
-  }
-  function guide() {
-    const step = (heading: string, tip: string, label: string, path: string) =>
-      box('step', group(h('h4', null, heading), fine(tip), link(label, path)))
-    return section(
-      spread(title('让 Dot 访问你的工作区'), link('完整使用指南', 'getting-started.md')),
-      box(
-        'column dw-steps',
-        step(
-          '创建私有隧道',
-          '在 OpenAI 平台创建隧道，关联 Dot 所在的工作区并复制 Tunnel ID。',
-          '创建隧道',
-          'openai/create-tunnel.md',
-        ),
-        step(
-          '配置受限密钥',
-          '为隧道单独创建具备 Tunnels Read 和 Use 权限的密钥。也可以使用已具备权限的 DSH 密钥。',
-          '创建运行密钥',
-          'openai/create-runtime-key.md',
-        ),
-        step(
-          '添加连接并选择范围',
-          '选择一个测试工作区。选择保存并连接，等待隧道就绪，再完成 ChatGPT 侧配置。',
-          '在 ChatGPT 中配置',
-          'openai/configure-chatgpt.md',
-        ),
-      ),
-      box(
-        'card dw-column',
-        h('h4', null, '在 Dot 中验证连接'),
-        h('p', null, '“请列出 DSH 中我可以使用的工作区，不修改任何文件。”'),
-        fine('在「诊断」核对新调用和通知投递。'),
-      ),
-    )
-  }
-  const list = tab === 'connections'
-  const page =
-    tab === 'guide'
-      ? guide()
-      : data
-        ? draft
-          ? form(draft, data)
-          : list
-            ? connections(data)
-            : h(Records, { key: tab, data, work: tab === 'work' })
-        : refreshError
-          ? null
-          : fine('正在读取连接…')
-  return managementPage(
-    React,
-    {
-      data,
-      tab,
-      busy: !!busy.action,
-      formTitle: draft ? (draft.id ? '编辑连接' : '添加连接') : undefined,
-      closeForm: () => edit(null),
-      select: (id) => {
-        clearMessages()
-        setConfirm('')
-        setTab(id)
+    ),
+    h(
+      'div',
+      {
+        className: 'dw-scroll',
+        ref: scrolling,
+        key: route,
+        role: current ? 'tabpanel' : undefined,
+        'aria-label': current ? text(current.name) : undefined,
+        id: 'dw-connection-panel',
       },
-      refresh: () => {
-        clearMessages()
-        void refresh()
-      },
-      add: () => edit(begin()),
-    },
-    message(refreshError, true),
-    !draft && message(error, true),
-    !draft && message(notice),
-    page,
+      box('panel', editing ? null : message(error, true), message(notice), content()),
+    ),
+    discard
+      ? h(
+          Dialog,
+          { title: '放弃未保存的设置？', onClose: () => setDiscard(undefined) },
+          fine('当前更改和本次输入的密钥将被清除。'),
+          spread(
+            button('stay', '继续编辑', () => setDiscard(undefined)),
+            button('leave', '放弃更改', discard.leave, 'danger'),
+          ),
+        )
+      : null,
   )
 }

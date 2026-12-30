@@ -8,7 +8,7 @@ export async function fixtureScenario({ endpoint, token, dshHome }: Data) {
   const client = await connect(endpoint, token)
   try {
     const { tools } = await client.listTools()
-    assert.equal(tools.length, 19)
+    assert.equal(tools.length, 24)
     const health = await client.callTool({ name: 'harness_status', arguments: {} })
     assert(!health.isError)
   } finally {

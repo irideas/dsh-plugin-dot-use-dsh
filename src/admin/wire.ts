@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
-export const namespace = 'dotWorkAdmin'
-const pkg = 'dot-work-with-dsh'
+export const namespace = 'dotUseDshAdmin'
+const pkg = 'dot-use-dsh'
 const request = z.strictObject({
   action: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_.:-]{0,63}$/),
   payload: z.record(z.string(), z.unknown()),
@@ -19,6 +19,7 @@ export const adminRPC = {
       namespace,
       service: namespace,
       method: 'call',
+      cancellation: { parameter: 'signal' },
       invocation: { kind: 'direct' },
       parameters: [
         {

@@ -38,12 +38,12 @@ export async function fixtureScenario({ ctx }: Data) {
       signal = new AbortController().signal,
     ) =>
       ctx.get('typertGateway').invoke({
-        namespace: 'dotWorkAdmin',
+        namespace: 'dotUseDshAdmin',
         method: 'call',
         args: { request: { action, payload } },
         peer: { principal: { kind }, signal },
       })
-    assert.deepEqual(await ctx.get('dotWorkAdmin').call({ action: 'save', payload: {} }), {
+    assert.deepEqual(await ctx.get('dotUseDshAdmin').call({ action: 'save', payload: {} }), {
       ok: false,
       code: 'SCOPE_DENIED',
     })
@@ -68,8 +68,8 @@ export async function fixtureScenario({ ctx }: Data) {
   } finally {
     await plugin.dispose()
   }
-  assert.equal(ctx.get('dotWorkAdmin'), undefined)
-  assert.equal(ctx.get('typert').local.get('dotWorkAdmin/call'), undefined)
+  assert.equal(ctx.get('dotUseDshAdmin'), undefined)
+  assert.equal(ctx.get('typert').local.get('dotUseDshAdmin/call'), undefined)
 }
 
 if (!new URL(import.meta.url).searchParams.has('host')) {

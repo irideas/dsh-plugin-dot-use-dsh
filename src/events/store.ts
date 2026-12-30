@@ -41,6 +41,12 @@ export class Ledger {
         cause TEXT NOT NULL, occurred INTEGER NOT NULL,
         UNIQUE(owner,workspace,work,job,revision,kind,fingerprint)
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS dw_receipts(
+        owner TEXT NOT NULL, event_id TEXT NOT NULL REFERENCES dw_events(id), job_id TEXT NOT NULL,
+        revision INTEGER NOT NULL, request_id TEXT NOT NULL, outcome TEXT NOT NULL, handled_at INTEGER NOT NULL,
+        PRIMARY KEY(owner,request_id)
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS dw_receipts_job ON dw_receipts(owner,job_id,handled_at DESC);
       CREATE TABLE IF NOT EXISTS dw_signals(
         owner TEXT, workspace TEXT, work TEXT, job TEXT, revision INTEGER NOT NULL,
         blocked TEXT NOT NULL, terminal INTEGER NOT NULL, PRIMARY KEY(owner,workspace,work,job)
@@ -246,7 +252,8 @@ export class Ledger {
       .prepare('SELECT * FROM dw_signals WHERE owner=? AND workspace=? AND work=? AND job=?')
       .get(...scope)
     const verification = name.startsWith('verification.')
-    if (current && (Number(current.revision) > revision || (current.terminal && !verification))) return
+    const afterTerminal = verification || name === 'artifact.ready'
+    if (current && (Number(current.revision) > revision || (current.terminal && !afterTerminal))) return
     const event = 'evt_' + randomUUID()
     const cause = digest(name, e.interactionId || e.reason || e.to)
     const key = digest(cause, e.sourceId)
@@ -306,7 +313,7 @@ export class Ledger {
         `SELECT * FROM dw_subscriptions WHERE owner=? AND workspace=? AND work=?
        AND (job='' OR job=?) AND kind=? AND expires>? AND (state='active' OR (state='finishing' AND ?))`,
       )
-      .all(...scope, name, now, Number(verification)) as Subscriber[]
+      .all(...scope, name, now, Number(afterTerminal)) as Subscriber[]
     for (const sub of subs) this.enqueue(sub, event, now, 'live')
     if (done) {
       this.db
@@ -349,7 +356,7 @@ export class Ledger {
     const scope = [owner, workspace, work, job]
     const end = this.db
       .prepare(
-        "SELECT kind,occurred FROM dw_events WHERE owner=? AND workspace=? AND work=? AND job=? AND kind IN ('work.completed','work.failed','work.cancelled') LIMIT 1",
+        "SELECT id,revision,kind,occurred FROM dw_events WHERE owner=? AND workspace=? AND work=? AND job=? AND kind IN ('work.completed','work.failed','work.cancelled') LIMIT 1",
       )
       .get(...scope)
     const rows = this.db
@@ -364,9 +371,27 @@ export class Ledger {
        ORDER BY o.queued_at DESC,s.expires DESC LIMIT 4`,
       )
       .all(...scope, ...scope, end?.kind ?? null, end?.kind ?? null)
+    const receipts = this.db
+      .prepare(
+        `SELECT r.event_id,r.revision,r.outcome,r.handled_at,e.kind
+      FROM dw_receipts r JOIN dw_events e ON e.id=r.event_id AND e.owner=r.owner
+      AND e.revision=r.revision AND e.job=r.job_id WHERE e.owner=? AND e.workspace=? AND e.work=? AND e.job=?
+      ORDER BY r.handled_at DESC,r.rowid DESC LIMIT 11`,
+      )
+      .all(...scope)
     const time = (n: unknown) => (typeof n === 'number' ? new Date(n).toISOString() : null)
     return {
       event: end?.kind ?? null,
+      event_id: end?.id ?? null,
+      revision: end?.revision ?? null,
+      receipts: receipts.slice(0, 10).map((r) => ({
+        event_id: r.event_id,
+        event: r.kind,
+        revision: r.revision,
+        outcome: r.outcome,
+        handled_at: time(r.handled_at),
+      })),
+      user_visible: 'unknown',
       occurred_at: time(end?.occurred),
       dot_trigger: 'unverified',
       deliveries: rows.slice(0, 3).map((r) => ({
@@ -385,7 +410,7 @@ export class Ledger {
         attempts: r.attempts ?? 0,
         last_error: r.last_error,
       })),
-      truncated: rows.length > 3,
+      truncated: rows.length > 3 || receipts.length > 10,
     }
   }
   due(now: number, owner?: string) {

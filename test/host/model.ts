@@ -9,7 +9,7 @@ export type WireRequest = {
   messages: { role: string; content?: string; tool_calls?: { function: { name: string } }[] }[]
   tools?: { function: { name: string } }[]
 }
-type Action = string | { name: string; args: Record<string, string> }
+type Action = string | { name: string; args: Record<string, unknown> }
 export function quiz(subject: string) {
   const example = '📘 情境与参考答案："并发协作"时，对照工作编号、会话和原始记录。\n'
   return [
@@ -31,6 +31,24 @@ export function plan(req: WireRequest): Action {
   const calls = req.messages
     .slice(from + 1)
     .flatMap((message) => message.tool_calls?.map((call) => call.function.name) ?? [])
+  if (from >= 0 && last.includes('DOT_CALC_ASK')) {
+    if (calls.length) return 'answer received'
+    return {
+      name: 'ask_user_question',
+      args: {
+        questions: [
+          { id: 'format', question: 'Choose a format', options: [{ label: 'HTML' }, { label: 'PDF' }] },
+          {
+            id: 'theme',
+            question: 'Pick a theme',
+            multi_select: true,
+            options: [{ label: 'Red' }, { label: 'Blue' }],
+          },
+          { id: 'note', question: 'Any more details?' },
+        ],
+      },
+    }
+  }
   if (from >= 0 && last.includes('DOT_CALC_DENY'))
     return (
       [

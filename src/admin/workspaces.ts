@@ -15,7 +15,7 @@ function within(root: string, path: string) {
 
 export function registry(ctx: Data, home: string, site?: Config): Workspace[] {
   const forbidden = [home, ...(site ? [site.stateDir] : [])]
-  if (process.env.DOT_WORK_CONFIG) forbidden.push(dirname(realpathSync(process.env.DOT_WORK_CONFIG)))
+  if (process.env.DOT_USE_DSH_CONFIG) forbidden.push(dirname(realpathSync(process.env.DOT_USE_DSH_CONFIG)))
   return ctx.workspaceRegistry.list().flatMap((w: Data) => {
     try {
       const path = w.path
@@ -93,7 +93,7 @@ export function runtimeConfig(c: Connection, list: Workspace[], stateDir: string
     enabled: true,
     admission: site?.admission ?? true,
     port: site?.port ?? 0,
-    credentialRef: 'DOT_WORK_TOKEN',
+    credentialRef: 'DOT_USE_DSH_TOKEN',
     stateDir,
     connectionId: c.id,
     workspaceBindings,

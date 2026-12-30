@@ -8,7 +8,7 @@ const sources = new Set(['file', 'env', 'project-env', 'user-env'])
 function recordKey(id: string) {
   if (typeof id !== 'string' || !/^[a-zA-Z0-9_-][a-zA-Z0-9_.:-]{0,255}$/.test(id))
     throw new Fault('CREDENTIAL_UNAVAILABLE')
-  return 'dot-work-with-dsh/tunnel-' + createHash('sha256').update(id).digest('hex')
+  return 'dot-use-dsh/tunnel-' + createHash('sha256').update(id).digest('hex')
 }
 
 function secret(value: unknown): string {
@@ -29,7 +29,7 @@ export async function openSettings(ctx: Data) {
   let domain: Data
   try {
     domain = await ctx.get('storageDomain').open({
-      name: 'dot_work_with_dsh',
+      name: 'dot_use_dsh',
       version: 1,
       tables: {},
       global: { schema: settingsSchema.optional(), initial: undefined },

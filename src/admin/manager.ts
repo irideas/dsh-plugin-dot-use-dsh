@@ -1,3 +1,4 @@
+import { readArtifact } from '../artifacts/index.ts'
 import { pluginVersion } from '../version.ts'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdirSync, realpathSync } from 'node:fs'
@@ -14,7 +15,9 @@ import { createNativeHost, listenNative } from '../dsh/index.ts'
 import { installGuard } from '../guard/index.ts'
 import { openRouter } from '../mcp/index.ts'
 import { statusPage } from '../web/status.ts'
-import { queryAudit } from '../audit/query.ts'
+import { activity, History } from './history.ts'
+import { delivery } from './delivery.ts'
+import type { ConnectionDetail, Summary } from './panel-types.ts'
 
 type Settings = Awaited<ReturnType<typeof openSettings>>
 type Router = Awaited<ReturnType<typeof openRouter>>
@@ -22,6 +25,8 @@ type Instance = {
   token: string
   client?: ManagedTunnel
   detach?: () => Promise<void>
+  revision: string
+  clientVerifiedAt?: string
   check?: Data
   pending?: Promise<void>
   status: Data
@@ -43,13 +48,13 @@ async function eventOptions(settings: Settings, site?: Config) {
     mode: 'probe' as const,
     key: Buffer.from(await settings.resolve(ref), 'hex'),
     callbackHosts: ['connectors.api.openai.com'],
-    proxy: process.env.DOT_WORK_TUNNEL_PROXY,
+    proxy: process.env.DOT_USE_DSH_TUNNEL_PROXY,
   }
 }
 
 export class Manager {
   private readonly home = harnessHome()
-  private readonly root = join(this.home, 'dot-work-with-dsh')
+  private readonly root = join(this.home, 'dot-use-dsh')
   private readonly stateDir: string
   private runDirectory!: ReturnType<typeof prepareRunDirectory>
   private configs: Connection[] = []
@@ -91,8 +96,8 @@ export class Manager {
     if (realpathSync(this.root) !== this.root) throw new Fault('CONFIG_UNSAFE')
     this.runDirectory = prepareRunDirectory(this.root)
     const saved = this.settings.get()
-    if (saved === undefined && this.site && process.env.DOT_WORK_TUNNEL_ID) {
-      await this.persist([fromDeployment(this.site, process.env.DOT_WORK_TUNNEL_ID)])
+    if (saved === undefined && this.site && process.env.DOT_USE_DSH_TUNNEL_ID) {
+      await this.persist([fromDeployment(this.site, process.env.DOT_USE_DSH_TUNNEL_ID)])
     } else this.configs = settingsSchema.parse(saved ?? { connections: [] }).connections
     this.pool = new RuntimePool(
       this.stateDir,
@@ -162,6 +167,7 @@ export class Manager {
   private load(c: Connection, start: boolean) {
     const entry: Instance = {
       token: randomBytes(32).toString('hex'),
+      revision: randomUUID(),
       status: { state: 'stopped' },
       retired: false,
     }
@@ -180,10 +186,12 @@ export class Manager {
   }
   private async client(c: Connection, entry: Instance) {
     if (entry.client) return entry.client
-    const proxy = c.proxy ?? process.env.DOT_WORK_TUNNEL_PROXY
+    const proxy = c.proxy ?? process.env.DOT_USE_DSH_TUNNEL_PROXY
     const existing =
       c.existing ??
-      (process.env.DOT_WORK_TUNNEL_CLIENT ? realpathSync(process.env.DOT_WORK_TUNNEL_CLIENT) : undefined)
+      (process.env.DOT_USE_DSH_TUNNEL_CLIENT
+        ? realpathSync(process.env.DOT_USE_DSH_TUNNEL_CLIENT)
+        : undefined)
     const checkLocation = () => {
       if (existing && this.list().some((w) => existing === w.path || existing.startsWith(w.path + sep)))
         throw new Fault('TUNNEL_CLIENT_UNSAFE_PATH')
@@ -196,6 +204,7 @@ export class Manager {
       onProgress: (stage) => (entry.status = { state: 'installing', stage }),
     })
     if (entry.retired || this.closing) throw new Fault('TUNNEL_CANCELLED')
+    entry.clientVerifiedAt = new Date().toISOString()
     entry.client = new ManagedTunnel(this.ctx, {
       runDirectory: this.runDirectory,
       getExecutable: async () => {
@@ -219,9 +228,10 @@ export class Manager {
       port: this.router.port,
       audit: rt.audit,
       tools: () => rt.tools(),
-      call: async (n, a) => {
+      readArtifact: (args) => readArtifact(rt, args),
+      call: async (n, a, signal?: AbortSignal) => {
         if (!entry.detach || entry.retired) throw new Fault('SCOPE_DENIED')
-        const out = await rt.call(n, a)
+        const out = await rt.call(n, a, signal)
         if (out.status === 'accepted' || out.status === 'cancel_requested') setImmediate(this.wake)
         return out
       },
@@ -263,11 +273,13 @@ export class Manager {
     return this.pool.journal.active().some((j) => j.connection_id === id)
   }
   private async save(payload: Data) {
-    const parsed = saveSchema.safeParse(payload)
+    const { revision, ...input } = payload
+    const parsed = saveSchema.safeParse(input)
     if (!parsed.success) throw new Fault('CONFIG_INVALID')
     const { id: requested, connect, key, ...fields } = parsed.data
     const old = this.configs.find((v) => v.id === requested)
     if (requested && !old) throw new Fault('NOT_FOUND')
+    if (old && this.live.get(old.id)?.revision !== revision) throw new Fault('REVISION_CHANGED')
     const id = requested ?? randomUUID()
     if (this.busy(id)) throw new Fault('BUSY')
     if (this.configs.some((v) => v.id !== id && v.tunnelId === fields.tunnelId))
@@ -302,12 +314,14 @@ export class Manager {
     if (old) await this.unload(id, false)
     this.load(connection, connect)
     if (old?.source === 'dedicated' && connection.source === 'dsh') await this.settings.erase(ref)
+    return { id }
   }
   private async change(action: string, p: Data) {
     if (action === 'save') return this.save(p)
     const c = this.configs.find((v) => v.id === p.id)
     const entry = c && this.live.get(c.id)
     if (!c || !entry) throw new Fault('NOT_FOUND')
+    if (p.revision !== entry.revision) throw new Fault('REVISION_CHANGED')
     if (action === 'delete') {
       if (this.busy(c.id)) throw new Fault('BUSY')
       await this.unload(c.id, true)
@@ -316,6 +330,7 @@ export class Manager {
     } else if (action === 'connect' || action === 'disconnect') {
       const enabled = action === 'connect'
       await this.persist(this.configs.map((v) => (v.id === c.id ? { ...v, enabled } : v)))
+      entry.revision = randomUUID()
       if (enabled) this.connect(c, entry)
       else await this.stop(entry)
     } else if (action === 'check') {
@@ -326,11 +341,52 @@ export class Manager {
         entry.check = { ok: false, doctor: false, readable: false, code: code(e) }
         if (!entry.client) entry.status = { state: 'error', code: code(e) }
       }
+      entry.check!.at = new Date().toISOString()
     } else throw new Fault('INVALID_ARGUMENT')
+    return { id: c.id }
   }
-  async call(action: string, payload: Data = {}) {
-    if (action !== 'get') await this.serialize(() => this.change(action, payload))
-    return this.snapshot()
+
+  async call(action: string, p: Data = {}, signal?: AbortSignal): Promise<Data> {
+    signal?.throwIfAborted()
+    if (action === 'connections.summary')
+      return { observedAt: new Date().toISOString(), connections: this.configs.map((c) => this.summary(c)) }
+    if (action === 'connection.detail') return this.detail(p)
+    if (
+      [
+        'connection.save',
+        'connection.delete',
+        'connection.connect',
+        'connection.disconnect',
+        'connection.check',
+      ].includes(action)
+    )
+      return this.serialize(() => this.change(action.slice('connection.'.length), p))
+    const current = () => {
+      const entry = this.live.get(p.id)
+      if (!entry || entry.retired) throw new Fault('NOT_FOUND')
+      if (entry.revision !== p.revision) throw new Fault('REVISION_CHANGED')
+      const rt = this.pool.get(p.id)
+      if (!rt?.current()) throw new Fault('BINDING_CHANGED')
+      return rt
+    }
+    const rt = current()
+    const history = () => new History(rt, action, p)
+    switch (action) {
+      case 'works.page':
+        return history().works()
+      case 'work.detail':
+        return history().detail()
+      case 'events.page':
+        return history().events()
+      case 'audit.page':
+        return history().audit()
+      default: {
+        const result = await delivery(rt, action, p, signal)
+        signal?.throwIfAborted()
+        if (current() !== rt) throw new Fault('REVISION_CHANGED')
+        return result
+      }
+    }
   }
   private health() {
     const states = [...this.live.values()]
@@ -341,104 +397,80 @@ export class Manager {
       ready: states.filter((e) => e.detach && e.client?.status().ready).length,
     }
   }
-  private async snapshot() {
-    const key = await this.settings.describe().catch(() => ({ configured: false }))
-    const connections = await Promise.all(
-      this.configs.map(async ({ pins: _pins, ...c }) => {
-        const rt = this.pool.get(c.id)
-        const entry = this.live.get(c.id)
-        const status: Data = { ...(entry?.client?.status() ?? entry?.status ?? { state: 'stopped' }) }
-        if (rt && !rt.current()) Object.assign(status, { state: 'error', code: 'BINDING_CHANGED' })
-        const hasKey =
-          c.source === 'dsh' ? key.configured : await this.settings.has(keyId(c.id)).catch(() => false)
-        const active = this.pool.journal.active().filter((j) => j.connection_id === c.id).length
-        const activity: Data[] = [],
-          recent: Data[] = []
-        let auditUnavailable = false
-        try {
-          for (const call of queryAudit(this.stateDir, { connection: c.id, limit: 12 }).calls)
-            activity.push({
-              tool: call.tool ?? call.method,
-              at: call.finished_at,
-              id: call.id,
-              status: call.status,
-              failed: !!call.is_error || Number(call.status) >= 400,
-              code: call.code,
-              rpcCode: call.rpc_code,
-              duration: call.duration_ms,
-              job: call.job_id,
-              session: call.session_id,
-              seq: call.message_seq,
-              start: call.start_byte,
-              end: call.end_byte,
-              total: call.total_bytes,
-              more: call.has_more,
-              truncated: call.truncated,
-            })
-        } catch {
-          auditUnavailable = this.site?.audit?.enabled !== false
-        }
-        if (rt?.current()) {
-          const jobs = rt.journal.list(rt.access, { limit: 8 }).items
-          for (const j of jobs) {
-            const n = rt.events.notifications(c.id, j.workspace_id, j.work_id, j.job_id)
-            recent.push({
-              title: j.title,
-              workspace: j.workspace_id,
-              created: j.created_at,
-              job_id: j.job_id,
-              work_id: j.work_id,
-              session_id: j.session_id,
-              status: j.status,
-              updated_at: j.updated_at,
-              acceptance: j.acceptance,
-              notifications: {
-                occurred: n.occurred_at,
-                truncated: n.truncated,
-                deliveries: (n.deliveries ?? []).map((d: Data) => ({
-                  event: d.event,
-                  status: d.status,
-                  subscription: d.subscription,
-                  activated: d.activated_at,
-                  queued: d.queued_at,
-                  sent: d.sent_at,
-                  received: d.acknowledged_at,
-                  attempts: d.attempts,
-                  catchUp: d.delivery_reason === 'catch_up',
-                  error:
-                    /^(?:http_[1-5]\d\d|no_longer_current|transport_error|timeout|proxy_failed|dns_failed|endpoint_rejected|queue_full)$/.test(
-                      d.last_error,
-                    )
-                      ? d.last_error
-                      : undefined,
-                })),
-              },
-            })
-          }
-        }
-        return {
-          ...c,
-          hasKey,
-          attached: !!entry?.detach,
-          auditUnavailable,
-          recordsUnavailable: !rt?.current(),
-          status,
-          active,
-          check: entry?.check,
-          recent,
-          activity,
-          tools: rt?.tools().length ?? 0,
-        }
-      }),
-    )
-    return {
+
+  private summary(c: Connection): Summary {
+    const rt = this.pool.get(c.id)
+    const entry = this.live.get(c.id)
+    const status = entry?.client?.status() ?? entry?.status ?? { state: 'stopped' }
+    const summary: Summary = {
+      id: c.id,
+      name: c.name,
+      order: this.configs.indexOf(c),
+      revision: entry?.revision ?? 'unknown',
+      scopeLabel: c.workspaceIds.length + ' 个工作区' + (c.includeFuture ? ' · 含未来新增' : ''),
+      status: {
+        state: status.state,
+        code: status.code,
+        stage: status.stage,
+        retry_in_ms: status.retry_in_ms,
+      },
+      workRevision: null,
+      attention: null,
+    }
+    if (rt?.current()) {
+      try {
+        Object.assign(summary, activity(rt))
+      } catch {}
+    } else if (rt) summary.status = { state: 'error', code: 'BINDING_CHANGED' }
+    return summary
+  }
+  private async detail(p: Data): Promise<ConnectionDetail> {
+    const c = this.configs.find((c) => c.id === p.id)
+    const entry = c && this.live.get(c.id)
+    if (p.id !== undefined && (!entry || entry.retired)) throw new Fault('NOT_FOUND')
+    if (entry && entry.revision !== p.revision) throw new Fault('REVISION_CHANGED')
+    const key = await this.settings.describe().catch(() => ({ configured: false, unavailable: true }))
+    const base: ConnectionDetail = {
+      workspaces: this.list(),
       version: pluginVersion,
       clientVersion,
-      auditDisabled: this.site?.audit?.enabled === false,
       platform: process.platform + '-' + process.arch,
-      connections,
-      workspaces: this.list(),
       key,
+      auditDisabled: this.site?.audit?.enabled === false,
+      observedAt: new Date().toISOString(),
+    }
+    if (!c || !entry) return base
+    let keyUnavailable = false
+    const hasKey =
+      c.source === 'dsh'
+        ? key.configured
+        : await this.settings.has(keyId(c.id)).catch(() => {
+            keyUnavailable = true
+            return false
+          })
+    if (entry.retired || entry.revision !== p.revision || entry !== this.live.get(c.id))
+      throw new Fault('REVISION_CHANGED')
+    const rt = this.pool.get(c.id)
+    const { pins: _pins, ...settings } = c
+    const attached = !!entry.detach
+    const state = rt?.current() ? new History(rt, 'connection.detail', p).diagnostics(attached) : undefined
+    const active = this.pool.journal
+      .active()
+      .filter((j) => j.connection_id === c.id && c.workspaceIds.includes(j.workspace_id)).length
+    return {
+      ...base,
+      connection: {
+        ...settings,
+        ...this.summary(c),
+        hasKey,
+        keyUnavailable,
+        active,
+        subscriptions: state?.subscriptions ?? 0,
+        attached,
+        tools: rt?.tools().length ?? 0,
+        check: entry.check as NonNullable<ConnectionDetail['connection']>['check'],
+      },
+      diagnostics: state ? { ...state.diagnostics, clientVerifiedAt: entry.clientVerifiedAt } : undefined,
     }
   }
   async close() {

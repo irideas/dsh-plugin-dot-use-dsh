@@ -65,7 +65,7 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests }) {
       .definitions(agent)
       .map((tool) => tool.name)
       .sort()
-    assert.deepEqual(exposed, ['edit', 'list', 'read', 'run_tests', 'write'])
+    assert.deepEqual(exposed, ['ask_user_question', 'edit', 'list', 'read', 'run_tests', 'write'])
     const later = await readFile(join(root, 'test.js'), 'utf8')
     const sibling = join(root, '../outside.js')
     await writeFile(join(root, '.hidden'), 'synthetic hidden text')

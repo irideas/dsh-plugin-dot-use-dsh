@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { closeSync, constants, lstatSync, openSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -82,7 +82,7 @@ function openLog(stateDir: string, retentionDays: number, maxRows: number) {
       try {
         clean()
       } catch {
-        console.error('[dot-work-with-dsh] MCP audit cleanup failed')
+        console.error('[dot-use-dsh] MCP audit cleanup failed')
       }
     }, 3600000).unref()
     return {
@@ -118,15 +118,23 @@ export class AuditPool {
   }
 }
 
+export function auditScope(ids: string[]) {
+  return createHash('sha256')
+    .update(JSON.stringify([...ids].sort()))
+    .digest('hex')
+}
+
 export function createAudit(
   stateDir: string,
   connectionId: string,
   options: AuditOptions = {},
   pool?: AuditPool,
+  workspaceIds?: string[],
 ): AuditRecorder | undefined {
   if (options.enabled === false) return
   const { retentionDays = 30, maxRows = 50000 } = options
   const key = randomBytes(32)
+  const scope = workspaceIds && auditScope(workspaceIds)
   const log = pool
     ? pool.acquire(stateDir, retentionDays, maxRows)
     : openLog(stateDir, retentionDays, maxRows)
@@ -142,6 +150,7 @@ export function createAudit(
           started_at: new Date(end - duration).toISOString(),
           duration_ms: duration,
           connection_id: redact(connectionId),
+          scope,
           source: 'unknown',
           auth_channel: channel,
           method: info.method,
@@ -160,7 +169,7 @@ export function createAudit(
         log.append(end, row)
         dropped = 0
       } catch {
-        if (++dropped === 1) console.error('[dot-work-with-dsh] MCP audit incomplete')
+        if (++dropped === 1) console.error('[dot-use-dsh] MCP audit incomplete')
       }
     },
     close() {

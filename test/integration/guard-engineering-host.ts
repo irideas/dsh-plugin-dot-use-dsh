@@ -50,7 +50,7 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests }) {
         .map((t) => t.name)
         .sort()
     const { agent, sessionId, requestId } = await create()
-    const expected = ['edit', 'list', 'read', 'run_tests', 'shell', 'write']
+    const expected = ['ask_user_question', 'edit', 'list', 'read', 'run_tests', 'shell', 'write']
     assert.deepEqual(names(agent), expected)
     const shell = tools.get('shell', agent)
     assert.deepEqual(shell.parameters.required, ['command'])

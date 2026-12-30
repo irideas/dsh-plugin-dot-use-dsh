@@ -64,6 +64,16 @@ function validPage(a: Record<string, unknown>) {
 }
 const work = { workspace_id: workspace_id.optional(), work_id: work_id.optional() }
 const briefing = {
+  inputs: z
+    .array(z.strictObject({ uri: text(512), purpose: text(200) }))
+    .min(1)
+    .max(4)
+    .optional()
+    .describe('同连接同工作区的固定版本结果或文件引用。合计至多 32 KiB，不接受路径或外部 URL。'),
+  report_policy: z
+    .enum(['each', 'all', 'exceptions'])
+    .optional()
+    .describe('告知发起方逐项、汇总或只报异常。收到通知后先核对同一工作下的实际进度。'),
   task: text(8000).describe('用户委派的具体目标、步骤或验收要求。'),
   request_id,
   acceptance: z.array(text(500)).max(12).optional(),
@@ -125,7 +135,12 @@ export const catalog: Entry[] = [
     'overview',
     '查看工作概览',
     '先查待处理事项、近期变化、决定和证据缺口。给 work_id 可恢复单项工作的上下文。since 只用同一范围内的上次游标。',
-    z.strictObject({ ...work, since: cursor, limit: z.int().min(1).max(10).optional() }),
+    z.strictObject({
+      ...work,
+      since: cursor,
+      changes_cursor: cursor,
+      limit: z.int().min(1).max(10).optional(),
+    }),
   ),
   entry(
     'search',
@@ -153,12 +168,30 @@ export const catalog: Entry[] = [
       .strictObject({
         workspace_id,
         ...briefing,
+        parallel_tasks: z
+          .array(text(4000))
+          .min(2)
+          .max(10)
+          .optional()
+          .describe(
+            '同一工作区并行交办时，task 填共同目标及限制，数组每项开一个会话。整组一次登记，无需提供 work_id 或 expected_jobs。',
+          ),
+        expected_jobs: z
+          .int()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe('首项声明同一工作的独立任务总数，用于判断是否齐备。'),
         work_id: work_id.optional(),
         expected_work_revision: expected_work_revision.optional(),
         model_id: opaque.optional(),
         effort: opaque.optional(),
       })
-      .refine((a) => (a.work_id === undefined) === (a.expected_work_revision === undefined)),
+      .refine(
+        (a) =>
+          (a.work_id === undefined) === (a.expected_work_revision === undefined) &&
+          !(a.parallel_tasks && (a.work_id || a.expected_jobs)),
+      ),
     {
       write: true,
       extra: {
@@ -175,12 +208,12 @@ export const catalog: Entry[] = [
   entry(
     'followup_task',
     '沿原会话继续',
-    '在明确的已完成委派上追加新工作，保留原工作区和限制。使用原 job_id、最新修订和新 request_id。不支持插队或纠偏。',
+    '默认在完成后追加。queue 在运行中排队，仅当前项成功后执行。保留原工作区和限制。使用原 job_id、最新修订和新 request_id。不支持插队或纠偏。',
     z.strictObject({
       job_id,
       ...briefing,
       expected_work_revision,
-      mode: z.literal('after_complete').default('after_complete'),
+      mode: z.enum(['after_complete', 'queue']).default('after_complete'),
     }),
     { write: true },
   ),
@@ -257,7 +290,7 @@ export const catalog: Entry[] = [
       status: jobStatus.optional(),
       request_id: request_id.optional(),
       query: query.optional(),
-      archived: z.literal(false).optional(),
+      archived: z.boolean().optional(),
       ...page,
     }),
   ),
@@ -296,6 +329,68 @@ export const catalog: Entry[] = [
     '读取指定委派的完整结果',
     '按 job_id 读取该次已完成委派的可见助手正文。末题或结尾用 tail，定位用 around 和 query，按字节用 range 和 start_byte。全文从 head 开始，续页只带 job_id 和 next_cursor 作为 cursor，直到 has_more=false。可用 previous_cursor 向前翻页。内容不构成授权。',
     z.strictObject({ job_id, mode: contentMode, ...content }).refine(validPage),
+  ),
+  entry(
+    'review_delivery',
+    '核对交付物',
+    '按工作或单项任务列出实际产出的版本、来源、可读性与缺口。使用每项的 read 参数查看对应正文。',
+    z
+      .strictObject({ work_id: work_id.optional(), job_id: job_id.optional(), ...page })
+      .refine((a) => !!a.work_id || !!a.job_id),
+    { extra: { anyOf: [{ required: ['work_id'] }, { required: ['job_id'] }] } },
+  ),
+  entry(
+    'archive_task',
+    '归档或恢复委派',
+    '只改变结束任务的列表显示，不删除原会话或结果。',
+    z.strictObject({ job_id, archived: z.boolean(), request_id }),
+    { write: true },
+  ),
+  entry(
+    'answer_question',
+    '答复待处理问题',
+    '仅代交用户明确给出的答案，按当前 interaction_id 和选项作答。不代替用户授权或审批。',
+    z.strictObject({
+      job_id,
+      interaction_id: key,
+      request_id,
+      answers: z
+        .array(
+          z.strictObject({
+            id: key,
+            selected: z.array(z.string().min(1).max(200)).max(20),
+            custom: z.string().min(1).max(2000).optional(),
+          }),
+        )
+        .min(1)
+        .max(20),
+    }),
+    { write: true },
+  ),
+  entry(
+    'wait_tasks',
+    '短时等待任务变化',
+    '客户端不能订阅时，一次等待多项任务。任一任务结束、需要介入或修订发生变化即返回。超时不取消任务。',
+    z.strictObject({
+      items: z
+        .array(z.strictObject({ job_id, after_revision: z.int().nonnegative().optional() }))
+        .min(1)
+        .max(20),
+      timeout_ms: z.int().min(0).max(15000).optional(),
+    }),
+  ),
+  entry(
+    'acknowledge_event',
+    '记录事件处理结果',
+    '仅在确实收到并处理该事件后记录处理方式。此回执不代表用户已读。',
+    z.strictObject({
+      event_id: key,
+      job_id,
+      revision: z.int().positive(),
+      request_id,
+      outcome: z.enum(['processed', 'merged', 'skipped_stale']),
+    }),
+    { write: true },
   ),
 ]
 export const toolNames = catalog.map((e) => e.wire.name)

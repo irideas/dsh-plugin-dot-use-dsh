@@ -25,7 +25,7 @@ function setup(t: any) {
     admission: true,
     stateDir: join(dir, 'private'),
     port: 0,
-    credentialRef: 'DOT_WORK_TOKEN',
+    credentialRef: 'DOT_USE_DSH_TOKEN',
     connectionId: 'test',
     workspaceBindings: roots.map((root, i) => ({
       id: 'w' + i,
@@ -214,7 +214,7 @@ test('A14 A16 A17 new chat recovery, ambiguous history, no guidance injection', 
     { code: 'REVISION_CHANGED' },
   )
   assert.equal(input.length, 1)
-  assert.equal(next.tools().length, 19)
+  assert.equal(next.tools().length, 24)
 })
 test('private configuration, symlink ancestors and overlapping roots', (t) => {
   const { cfg, dir, roots } = setup(t)
@@ -244,11 +244,11 @@ test('reject connection material under any readable or writable binding', async 
   const { credentialPath } = await import('../../src/policy/config.ts')
   const file = join(roots[2], 'random.txt')
   writeFileSync(file, 'fixture', { mode: 0o600 })
-  process.env.DOT_WORK_ISOLATED_TEST_REF = 'file:' + file
+  process.env.DOT_USE_DSH_ISOLATED_TEST_REF = 'file:' + file
   try {
-    assert.throws(() => credentialPath('DOT_WORK_ISOLATED_TEST_REF', cfg), { code: 'CONFIG_UNSAFE' })
+    assert.throws(() => credentialPath('DOT_USE_DSH_ISOLATED_TEST_REF', cfg), { code: 'CONFIG_UNSAFE' })
   } finally {
-    delete process.env.DOT_WORK_ISOLATED_TEST_REF
+    delete process.env.DOT_USE_DSH_ISOLATED_TEST_REF
   }
 })
 test('A15 even an unchanged dependency must still match after delivery', async (t) => {
@@ -316,4 +316,99 @@ test('read_result only serves a completed job, follows a bound cursor and drops 
   revoked = true
   await assert.rejects(call('read_result', { job_id }), { code: 'BINDING_CHANGED' })
   await assert.rejects(call('read_result', { job_id }), { code: 'SCOPE_DENIED' })
+})
+test('parallel work is all-or-none, idempotent, recoverable and has one wait per group', async (t) => {
+  const { rt, call, input, set, reopen } = setup(t)
+  const group = { ...start, parallel_tasks: ['Git', 'SQL', '接口测试'], report_policy: 'all' }
+  await assert.rejects(call('start_task', { ...group, parallel_tasks: ['Git', 'Git'] }), {
+    code: 'INVALID_ARGUMENT',
+  })
+  const emit = rt.journal.emit
+  let n = 0
+  rt.journal.emit = (e) => {
+    if (++n === 2) throw new Fault('STORE_UNAVAILABLE')
+    return emit(e)
+  }
+  await assert.rejects(call('start_task', group), { code: 'STORE_UNAVAILABLE' })
+  assert.equal((await call('list_tasks')).items.length, 0)
+  rt.journal.emit = emit
+  const ack = await call('start_task', group)
+  assert.equal(ack.items.length, 3)
+  assert.equal(ack.job_id, undefined)
+  const ids = ack.items.map((j: Data) => j.job_id)
+  assert.equal(new Set(ids).size, 3)
+  assert.equal((await call('list_tasks', { request_id: start.request_id })).items.length, 3)
+  const items = ids.map((job_id: string) => ({ job_id }))
+  assert.equal((await call('wait_tasks', { items, timeout_ms: 0 })).timed_out, true)
+  const abort = new AbortController()
+  const stopped = rt.call('harness_wait_tasks', { items }, abort.signal)
+  abort.abort()
+  await assert.rejects(stopped, { code: 'CANCELLED' })
+  const waiting = call('wait_tasks', { items, timeout_ms: 2000 })
+  await rt.tick()
+  assert.equal((await waiting).timed_out, false)
+  assert.equal(input.length, 3)
+  assert.equal(new Set(input.map((o) => o.job.session_id)).size, 3)
+  assert.deepEqual(input.map((o) => o.job.title).sort(), [...group.parallel_tasks].sort())
+  set({ status: 'completed', seq: 2, result: { text: 'ok' } })
+  await rt.tick()
+  const next = await reopen()
+  assert.equal((await call('overview', { work_id: ack.work_id })).group_finished, true)
+  assert.deepEqual((await call('start_task', group)).items, ack.items)
+  await assert.rejects(call('start_task', { ...group, parallel_tasks: ['a', 'b'] }), { code: 'ID_CONFLICT' })
+  await next.tick()
+  assert.equal(input.length, 3)
+})
+test('review, pin, reuse and invalidate only the exact version of a verified deliverable', async (t) => {
+  const { rt, host, call, set, roots, reopen } = setup(t)
+  const { contentMeta, contentPage } = await import('../../src/results/content.ts')
+  const { createHash } = await import('node:crypto')
+  const { readArtifact } = await import('../../src/artifacts/index.ts')
+  const content = '计算结果：四十二。'
+  const meta = contentMeta(content, 'turn:1')
+  host.readResult = async (_b, _j, args) => contentPage(content, 'turn:1', args)
+  const { job_id, work_id } = await call('start_task', start)
+  await rt.tick()
+  const file = join(roots[0], 'calc.md')
+  writeFileSync(file, content)
+  writeFileSync(join(roots[0], 'elsewhere.md'), 'other')
+  set({
+    status: 'completed',
+    seq: 2,
+    result: {
+      text: content,
+      total_bytes: meta.total_bytes,
+      content_revision: meta.revision,
+      tool_writes: [
+        { path: 'calc.md', turn: 1, seq: 1, sha256: createHash('sha256').update(content).digest('hex') },
+      ],
+    },
+  })
+  await rt.tick()
+  const next = await reopen()
+  const review = await call('review_delivery', { work_id })
+  assert.equal(review.items.length, 2)
+  const output = review.items.find((i: Data) => i.kind === 'result')
+  const doc = review.items.find((i: Data) => i.kind === 'file')
+  assert.equal(doc.name, 'calc.md')
+  assert.equal(doc.availability, 'available')
+  assert.equal((await next.call(doc.read.tool, doc.read.arguments)).content, content)
+  assert.equal((await next.call(output.read.tool, output.read.arguments)).text, content)
+  const params = { artifact_id: doc.artifact_id, revision: doc.revision, job_id }
+  assert.equal((await readArtifact(next, params)).text, content)
+  await assert.rejects(readArtifact(next, { ...params, job_id: 'another' }), { code: 'NOT_FOUND' })
+  await assert.rejects(call('review_delivery', { job_id, work_id: 'other' }), { code: 'NOT_FOUND' })
+  const reuse = {
+    ...start,
+    request_id: 'withinputs',
+    inputs: review.items.map((i: Data) => ({ purpose: 'recheck', uri: i.uri })),
+  }
+  await assert.rejects(call('start_task', { ...reuse, workspace_id: 'w1' }), { code: 'NOT_FOUND' })
+  const receipt = await call('start_task', reuse)
+  assert.match(next.journal.get(next.access, receipt.job_id).task, /四十二/)
+  writeFileSync(file, 'new content')
+  assert.equal((await call('start_task', reuse)).duplicate, true)
+  await assert.rejects(call('start_task', { ...reuse, request_id: 'new' }), { code: 'REVISION_CHANGED' })
+  await assert.rejects(readArtifact(next, params), { code: 'REVISION_CHANGED' })
+  assert.equal((await call('review_delivery', { job_id, offset: 1 })).items[0].availability, 'unavailable')
 })

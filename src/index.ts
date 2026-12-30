@@ -1,3 +1,4 @@
+import { readArtifact } from './artifacts/index.ts'
 import { installBridge } from './admin/bridge.ts'
 import { Manager } from './admin/manager.ts'
 import { statusPage } from './web/status.ts'
@@ -10,7 +11,7 @@ import { Runtime } from './host/runtime.ts'
 import { readConfig, credentialPath, secret } from './policy/config.ts'
 import { startMcp } from './mcp/index.ts'
 
-export const name = 'dot-work-with-dsh'
+export const name = 'dot-use-dsh'
 export const inject = [
   ...new Set([...services, 'storageDomain', 'subprocess', 'credentials', 'tools', 'agents', 'agentPresets']),
 ]
@@ -61,8 +62,9 @@ export async function launch(ctx: Data, path: string) {
       audit: rt.audit,
       token,
       tools: () => rt.tools(),
-      call: async (n, a) => {
-        const result = await rt.call(n, a)
+      readArtifact: (args) => readArtifact(rt, args),
+      call: async (n, a, signal) => {
+        const result = await rt.call(n, a, signal)
         if (result.status === 'accepted' || result.status === 'cancel_requested') setImmediate(wake)
         return result
       },
@@ -96,17 +98,17 @@ export async function launch(ctx: Data, path: string) {
   }
 }
 export function apply(ctx: Data) {
-  const path = process.env.DOT_WORK_CONFIG
-  const standalone = path && !process.env.DOT_WORK_TUNNEL_ID
+  const path = process.env.DOT_USE_DSH_CONFIG
+  const standalone = path && !process.env.DOT_USE_DSH_TUNNEL_ID
   let manager: Manager | undefined
   let failure: string | undefined
   let active: Promise<(() => Promise<void>) | undefined> | undefined
   let closing = false
   if (!standalone)
-    installBridge(ctx, async (action, payload) => {
+    installBridge(ctx, async (action, payload, signal) => {
       if (!manager && !closing) await active
       if (!manager || closing) throw new Fault(failure ?? 'HOST_UNAVAILABLE')
-      return manager.call(action, payload)
+      return manager.call(action, payload, signal)
     })
   async function open() {
     if (standalone && path) return launch(ctx, path)
@@ -119,7 +121,7 @@ export function apply(ctx: Data) {
     if (closing || active) return
     active = open().catch((err) => {
       failure = err instanceof Fault ? err.code : 'HOST_UNAVAILABLE'
-      console.error('[dot-work-with-dsh] startup refused', failure)
+      console.error('[dot-use-dsh] startup refused', failure)
       return undefined
     })
   }
@@ -133,5 +135,5 @@ export function apply(ctx: Data) {
       const dispose = await active
       await dispose?.()
     }
-  }, 'dot-work-with-dsh.dispose()')
+  }, 'dot-use-dsh.dispose()')
 }

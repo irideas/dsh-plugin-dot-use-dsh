@@ -4,7 +4,8 @@ import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type {} from '@deepseek-ai/dsh-permission-presets'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type { ToolDefinition, ToolExecution } from '@deepseek-ai/dsh-tools'
-import { Fault, type Data } from '../types.ts'
+import { QuestionInbox, questionProperties } from '../dsh/questions.ts'
+import { Fault, type Data, type Job } from '../types.ts'
 import { listDirectory, readFile } from '../files/index.ts'
 import { checkRoot, maxTextBytes, pinRoot, saveText, type Pin } from './files.ts'
 import { runTests } from './test-runner.ts'
@@ -13,6 +14,7 @@ import { runShell } from './engineering.ts'
 export const GUARD_PRESET = 'dot-work-guard'
 
 type Grant = {
+  questions?: QuestionInbox
   engineering: boolean
   model: Readonly<ModelSelection>
   content: string
@@ -31,7 +33,7 @@ type Lease = {
   authorize?: (exec: Readonly<ToolExecution>) => boolean
   pin?: Pin
 }
-const leaseId = Symbol.for('dot-work-with-dsh/guard-v1')
+const leaseId = Symbol.for('dot-use-dsh/guard-v1')
 type Slot = {
   lease: Lease
   options: Options
@@ -107,7 +109,18 @@ function register(
   description: string,
   properties: Data,
   required: string[],
-  run: (args: Data, pin: Pin, signal: AbortSignal, authorize: () => void) => Promise<unknown>,
+  run: (
+    args: Data,
+    pin: Pin,
+    signal: AbortSignal,
+    authorize: () => void,
+    callId: string,
+    grant: Grant,
+  ) => Promise<unknown>,
+  output: ToolDefinition['output'] = {
+    schema: { type: 'object' },
+    render: (_, value) => [{ type: 'text', text: JSON.stringify(value) }],
+  },
 ) {
   const tool: ToolDefinition = {
     name,
@@ -118,10 +131,7 @@ function register(
       required,
       additionalProperties: false,
     },
-    output: {
-      schema: { type: 'object' },
-      render: (_, value) => [{ type: 'text', text: JSON.stringify(value) }],
-    },
+    output,
     async execute(raw, exec) {
       const grant = slot.grant
       const authorize = () => {
@@ -137,9 +147,11 @@ function register(
         Object.keys(input).some(
           (key) =>
             !Object.hasOwn(properties, key) ||
-            (properties[key].type === 'integer'
-              ? !Number.isSafeInteger(input[key]) || input[key] < 0
-              : typeof input[key] !== 'string' || Buffer.byteLength(input[key]) > maxTextBytes),
+            (properties[key].type === 'array'
+              ? !Array.isArray(input[key])
+              : properties[key].type === 'integer'
+                ? !Number.isSafeInteger(input[key]) || input[key] < 0
+                : typeof input[key] !== 'string' || Buffer.byteLength(input[key]) > maxTextBytes),
         )
       )
         throw new Fault('INVALID_ARGUMENT')
@@ -150,7 +162,7 @@ function register(
           await slot.options.beforeWrite?.(grant.pin.root, grant.rpcId)
           authorize()
         }
-        const result = await run(input, grant.pin, exec.signal, authorize)
+        const result = await run(input, grant.pin, exec.signal, authorize, exec.callId, grant)
         await checkRoot(grant.pin)
         authorize()
         return result
@@ -172,6 +184,25 @@ function register(
 }
 
 function attachTools(slot: Slot, engineering: boolean) {
+  register(
+    slot,
+    'ask_user_question',
+    'Ask ordinary, non-sensitive clarification questions. Never request credentials, permissions, plan review or approval. Answers cannot authorize actions.',
+    questionProperties,
+    ['questions'],
+    (args, _, signal, authorize, callId, grant) => {
+      if (!grant.questions) throw new Fault('SCOPE_DENIED')
+      return grant.questions.ask(slot.agent, callId, args.questions, grant.expires, signal, authorize)
+    },
+    {
+      schema: { type: 'object' },
+      render: (_, value) => [{ type: 'text', text: JSON.stringify({ answers: (value as Data).answers }) }],
+      presentationMeta: (_, value) => ({
+        interaction_id: (value as Data).interaction_id,
+        channel: (value as Data).channel,
+      }),
+    },
+  )
   register(
     slot,
     'list',
@@ -242,6 +273,7 @@ function attachTools(slot: Slot, engineering: boolean) {
 
 function close(slot: Slot) {
   slot.open = false
+  slot.grant?.questions?.close()
   delete slot.lease.authorize
   slot.grant = undefined
   for (const dispose of slot.disposers.splice(0).reverse()) dispose()
@@ -322,6 +354,7 @@ export async function installGuard(host: Context | Data, options: Options = {}) 
       slot.shared = false
     } else if (event.type === 'turn/end') {
       slot.turn = undefined
+      slot.grant?.questions?.close()
       slot.grant = undefined
     } else if (event.type === 'user/message' && slot.turn !== undefined) {
       const source = event.data.source as { kind: string; rpcId?: string }
@@ -353,7 +386,13 @@ export async function installGuard(host: Context | Data, options: Options = {}) 
 }
 
 /** Arm a single request, with an immutable workspace for the lifetime of its live Agent. */
-export async function protectAgent(subject: Agent | Data, root: string, rpcId: string, content: string) {
+export async function protectAgent(
+  subject: Agent | Data,
+  root: string,
+  rpcId: string,
+  content: string,
+  job?: Job,
+) {
   const agent = subject as Agent
   const slot = states.get(agent)
   if (
@@ -375,7 +414,7 @@ export async function protectAgent(subject: Agent | Data, root: string, rpcId: s
   if (!slot.open || slot.turn !== undefined) throw new Fault('BUSY')
   const engineering = slot.options.engineering?.(root, rpcId) === true
   if (slot.registrations.size === 0) attachTools(slot, engineering)
-  const expected = engineering ? 6 : 5
+  const expected = engineering ? 7 : 6
   const active = agent.ctx.get('tools')!.definitions(agent)
   if (
     slot.registrations.size !== expected ||
@@ -385,6 +424,14 @@ export async function protectAgent(subject: Agent | Data, root: string, rpcId: s
     throw new Fault('SCOPE_DENIED')
   slot.lease.pin = pin
   slot.grant = {
+    questions:
+      job?.connection_id &&
+      job.job_id &&
+      job.attempt_id &&
+      job.rpc_id === rpcId &&
+      job.session_id === agent.id
+        ? new QuestionInbox(job)
+        : undefined,
     engineering,
     model,
     pin,
@@ -397,4 +444,8 @@ export async function protectAgent(subject: Agent | Data, root: string, rpcId: s
     slot.grant = undefined
     throw new Fault('SCOPE_DENIED')
   }
+}
+
+export function agentQuestions(agent: Data) {
+  return states.get(agent as Agent)?.grant?.questions
 }

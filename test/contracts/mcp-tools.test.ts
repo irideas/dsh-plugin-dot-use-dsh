@@ -35,6 +35,16 @@ const cases: Record<string, Data> = {
   read_diff: { job_id, change_id: 'edit_1', revision: 'r1' },
   list_models: { workspace_id },
   read_result: { job_id, mode: 'tail' },
+  review_delivery: { job_id },
+  archive_task: { job_id, archived: true, request_id },
+  answer_question: {
+    job_id,
+    interaction_id: 'question',
+    request_id,
+    answers: [{ id: 'q1', selected: ['yes'] }],
+  },
+  wait_tasks: { items: [{ job_id }] },
+  acknowledge_event: { event_id: 'evt_test', job_id, revision: 1, request_id, outcome: 'processed' },
 }
 
 const responseSchema = z.looseObject({
@@ -58,7 +68,7 @@ async function api(t: TestContext, opts: Partial<McpOptions> = {}, legacy = fals
   })
   t.after(service.close)
   const url = new URL('http://127.0.0.1:' + service.port + '/mcp')
-  const metadata = { name: 'dot-offline-test', version: '0.3.0' }
+  const metadata = { name: 'dot-offline-test', version: '0.5.0' }
   const client = legacy ? new Old(metadata) : new Client(metadata, { versionNegotiation: { mode: 'auto' } })
   t.after(() => client.close())
   const transport = legacy
@@ -73,21 +83,28 @@ async function api(t: TestContext, opts: Partial<McpOptions> = {}, legacy = fals
 
 for (const legacy of [false, true]) {
   test(
-    'A01 19 tools over ' +
+    'A01 24 tools over ' +
       (legacy ? 'SDK 1.32.3 initialize' : 'SDK 2.6.0 server/discover') +
       ' validate, dispatch and deny after scope changes',
     async (t) => {
       let allowed = [...toolNames]
       const { calls, client, call } = await api(t, { tools: () => allowed }, legacy)
       const { tools } = await client.listTools()
-      assert.equal(tools.length, 19)
+      assert.equal(tools.length, 24)
       assert.deepEqual(
         tools.map((item) => item.name),
         Object.keys(cases).map((n) => 'harness_' + n),
       )
       for (const item of tools) {
         const n = item.name.slice(8)
-        const write = ['start_task', 'followup_task', 'cancel_task'].includes(n)
+        const write = [
+          'start_task',
+          'followup_task',
+          'cancel_task',
+          'archive_task',
+          'answer_question',
+          'acknowledge_event',
+        ].includes(n)
         assert.equal(item.inputSchema.additionalProperties, false)
         assert.equal(item.annotations?.readOnlyHint, !write)
         assert.equal(item.annotations?.destructiveHint, write)
@@ -102,7 +119,7 @@ for (const legacy of [false, true]) {
       }
       const invalidMode = await call('start_task', { ...cases.start_task, mode: 'unknown' })
       assert.equal(invalidMode.structuredContent?.code, 'INVALID_ARGUMENT')
-      assert.equal(calls.length, 19)
+      assert.equal(calls.length, 24)
       assert.equal(Object.hasOwn(calls[3].args, 'mode'), false)
       assert.equal(calls[5].args.mode, 'after_complete')
       allowed = ['harness_status']
@@ -116,7 +133,7 @@ for (const legacy of [false, true]) {
         assert.equal(denied.isError, true, name)
         assert.equal(denied.structuredContent?.code, 'SCOPE_DENIED')
       }
-      assert.equal(calls.length, 19)
+      assert.equal(calls.length, 24)
       await assert.rejects(call('unsupported'), (e: any) => e.code === -32602)
     },
   )
@@ -142,13 +159,13 @@ test('A02 A14 A17 rejects ambiguous, oversized, unsafe and future-version argume
     followup_task: [
       { mode: 'steer' },
       { mode: 'unknown' },
-      { mode: 'queue' },
+      { mode: 'invalid' },
       { expected_work_revision: 0 },
       { expected_work_revision: undefined },
       { effort: 'new' },
     ],
     cancel_task: [{ request_id: undefined }, { job_id: 'not a key' }],
-    list_tasks: [{ status: 'unknown' }, { archived: true }, { offset: -1 }, { limit: 101 }, { offset: 1.1 }],
+    list_tasks: [{ status: 'unknown' }, { archived: 1 }, { offset: -1 }, { limit: 101 }, { offset: 1.1 }],
     read_session: [
       { session_id: 'new\tname' },
       { content_mode: 'tail' },
@@ -280,3 +297,66 @@ test('A09 a policy error never releases data or a private error message', async 
   }
   assert.equal(calls.length, 0)
 })
+for (const legacy of [true, false])
+  test('MCP context is scoped, passive and readable over ' + (legacy ? 'legacy' : 'modern'), async (t) => {
+    const { workUri, resultUri, changeUri, artifactUri } = await import('../../src/mcp/uri.ts')
+    const owner = 'current'
+    let on = true
+    const hits: string[] = []
+    const work = workUri(owner, 'work_1')
+    const { client } = await api(
+      t,
+      {
+        tools: () => (on ? toolNames : []),
+        call: async (n, a) => {
+          hits.push(n)
+          if (n === 'harness_status') return { connection_id: owner }
+          if (n === 'harness_overview')
+            return a.work_id ? { work_id: a.work_id } : { items: [{ uri: work, work_id: 'work_1' }] }
+          if (n === 'harness_review_delivery')
+            return { uri: work, items: [{ uri: resultUri(owner, 'job_5', 'r1') }] }
+          return { received: n }
+        },
+        readArtifact: async () => ({ text: 'document' }),
+      },
+      legacy,
+    )
+    assert.equal((await client.listPrompts()).prompts.length, 2)
+    const p = await client.getPrompt({ name: 'review_delivery', arguments: { work_id: 'work_1' } })
+    assert.equal(p.messages.length, 1)
+    assert.equal(hits.length, 0)
+    await assert.rejects(client.getPrompt({ name: 'review_delivery', arguments: { work_id: '../other' } }))
+    const resources = await client.listResources()
+    assert.equal(resources.resources[1].uri, work)
+    const card = await client.readResource({ uri: resources.resources[0].uri })
+    assert.match(String(card.contents[0].mimeType), /mcp-app/)
+    assert.equal((await client.listResourceTemplates()).resourceTemplates.length, 4)
+    for (const uri of [
+      work,
+      resultUri(owner, 'job_5', 'r1'),
+      artifactUri(owner, 'art_1', 'r1'),
+      changeUri(owner, 'job_5', 'chg_1', 'r1'),
+    ]) {
+      const { contents } = await client.readResource({ uri })
+      assert.equal(contents[0].uri, uri)
+      assert.equal(contents[0].mimeType, 'application/json')
+    }
+    for (const uri of [
+      workUri('other', 'work_1'),
+      work + '/..',
+      work.replace('work_1', '%2e%2e'),
+      work + '?x',
+      work + '#secret',
+      'file:///tmp/file',
+    ])
+      await assert.rejects(client.readResource({ uri }))
+    const response = await client.callTool({
+      name: 'harness_review_delivery',
+      arguments: { work_id: 'work_1' },
+    })
+    assert.equal(response.content.filter((i) => i.type === 'resource_link').length, 2)
+    on = false
+    assert.equal((await client.listResources()).resources.length, 0)
+    assert.equal((await client.listPrompts()).prompts.length, 0)
+    await assert.rejects(client.readResource({ uri: work }))
+  })

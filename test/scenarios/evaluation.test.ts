@@ -205,7 +205,7 @@ test('authenticated HTTP MCP trace excludes headers, arguments, plain identifier
   assert.equal(calls.length, 2)
   assert.ok(calls[0].work && calls[0].work === calls[1].work)
   assert.equal(calls[0].seq, 33)
-  assert.equal(records.find((r) => r.method === 'tools/list')?.tools, 19)
+  assert.equal(records.find((r) => r.method === 'tools/list')?.tools, 24)
   const row = extract(trace.file, 'open-direct-full-1', calls[0].index, calls[0].index)
   assert.equal(row.calls.length, 1)
   assert.equal(row.calls[0].tool, 'harness_overview')

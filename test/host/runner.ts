@@ -7,9 +7,7 @@ import { channel } from 'node:diagnostics_channel'
 import { startModel } from './model.ts'
 
 if (process.env.DOT_FIXTURE_EVENT_HOST)
-  channel('dot-work-with-dsh.events.rejected-host').subscribe((host) =>
-    process.send?.({ rejectedHost: host }),
-  )
+  channel('dot-use-dsh.events.rejected-host').subscribe((host) => process.send?.({ rejectedHost: host }))
 const [stage, scenario] = process.argv.slice(2)
 assert(
   process.send &&
@@ -23,7 +21,7 @@ assert(base === dirname(dshHome) && home === process.cwd() && base.includes('dot
 const root = join(home, 'calculator')
 const profile = join(dshHome, 'profiles/web')
 const binding = join(base, 'binding.json')
-const credentials = process.env.DOT_WORK_TOKEN!
+const credentials = process.env.DOT_USE_DSH_TOKEN!
 const bootModule = '@deepseek-ai/dsh/lib/profile-boot.js'
 const { runProfile }: typeof import('@deepseek-ai/dsh/lib/types/profile-boot.js') = await import(bootModule)
 const { loadLayeredEnv } = await import('@deepseek-ai/dsh-app-boot')
@@ -51,7 +49,7 @@ if (stage === 'register' || stage === 'bare') {
     const manifest = JSON.parse(await readFile(join(profile, 'package.json'), 'utf8'))
     const pkg = process.env.DOT_FIXTURE_PACKAGE
     const { name, version } = JSON.parse(await readFile(join(pkg, 'package.json'), 'utf8'))
-    assert.equal(name, 'dot-work-with-dsh')
+    assert.equal(name, 'dot-use-dsh')
     manifest.dependencies[name] = version
     manifest.dsh.profile.bundles.push(name)
     await mkdir(join(profile, 'node_modules'), { recursive: true })
@@ -67,14 +65,14 @@ if (stage === 'register' || stage === 'bare') {
               mode: 'probe',
               callbackHosts: process.env.DOT_FIXTURE_EVENT_HOST.split(','),
               ...(process.env.DOT_FIXTURE_EVENT_PROXY ? { proxy: process.env.DOT_FIXTURE_EVENT_PROXY } : {}),
-              keyRef: 'DOT_WORK_EVENT_KEY',
+              keyRef: 'DOT_USE_DSH_EVENT_KEY',
             },
           }
         : {}),
       admission: true,
       stateDir: join(base, 'state'),
       port,
-      credentialRef: 'DOT_WORK_TOKEN',
+      credentialRef: 'DOT_USE_DSH_TOKEN',
       connectionId: 'dot-test',
       workspaceBindings: [
         {
@@ -87,7 +85,7 @@ if (stage === 'register' || stage === 'bare') {
         },
       ],
     }
-    await writeFile(process.env.DOT_WORK_CONFIG!, JSON.stringify(cfg), { mode: 0o600 })
+    await writeFile(process.env.DOT_USE_DSH_CONFIG!, JSON.stringify(cfg), { mode: 0o600 })
   }
 }
 const modelPatch = join(base, 'models.yml')
@@ -143,7 +141,7 @@ try {
   }
   if (stage !== 'register') {
     if (stage === 'plugin' || stage === 'restart') {
-      assert(ctx.get('profileContext')?.startedBundles.includes('dot-work-with-dsh'))
+      assert(ctx.get('profileContext')?.startedBundles.includes('dot-use-dsh'))
 
       for (const name of [
         'sessionController',

@@ -71,7 +71,7 @@ const env = {
   npm_config_update_notifier: 'false',
 }
 const dsh = join(projectRoot, 'node_modules/.bin/dsh')
-const name = 'dot-work-with-dsh'
+const name = 'dot-use-dsh'
 const pkg = join(cwd, 'test-package.tgz')
 if (args.package) await copyFile(await realpath(args.package), pkg)
 else {

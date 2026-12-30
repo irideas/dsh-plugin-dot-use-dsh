@@ -1,3 +1,7 @@
+import { setTimeout as delay } from 'node:timers/promises'
+import { reviewDelivery, resolveInputs } from '../artifacts/index.ts'
+import { acknowledge, changesPage } from '../events/tracking.ts'
+import { workUri, changeUri, resultUri } from '../mcp/uri.ts'
 import { pluginVersion } from '../version.ts'
 import { createAudit, type AuditRecorder, type AuditPool } from '../audit/store.ts'
 import { Events, type EventOptions } from '../events/index.ts'
@@ -56,7 +60,13 @@ export class Runtime {
         this.pins.set(b.id, key)
         if (b.kind === 'workspace') this.journal.assertBinding(this.access, b.id, key)
       }
-      this.audit = createAudit(config.stateDir, config.connectionId, config.audit, shared?.audit)
+      this.audit = createAudit(
+        config.stateDir,
+        config.connectionId,
+        config.audit,
+        shared?.audit,
+        this.access.workspaceIds,
+      )
       this.events =
         shared?.events ??
         new Events(this.journal.db, {
@@ -164,7 +174,7 @@ export class Runtime {
       dot: 'unverified',
     }
   }
-  async call(name: string, input: Data): Promise<Data> {
+  async call(name: string, input: Data, signal?: AbortSignal): Promise<Data> {
     const allowed = this.tools()
     if (!this.current()) throw new Fault(this.config.enabled ? 'BINDING_CHANGED' : 'SCOPE_DENIED')
     if (!allowed.includes(name)) throw new Fault('SCOPE_DENIED')
@@ -172,8 +182,14 @@ export class Runtime {
     if (!parsed?.success) throw new Fault('INVALID_ARGUMENT')
     const args = parsed.data as Data
     try {
-      const value = await this.execute(name, args)
+      const value = await this.execute(name, args, signal)
       if (!this.current()) throw new Fault('BINDING_CHANGED')
+      if ((name === 'harness_start_task' || name === 'harness_followup_task') && value.work_id) {
+        value.uri = workUri(this.access.connectionId, value.work_id)
+        value.workspace_id =
+          value.workspace_id ?? args.workspace_id ?? this.journal.get(this.access, value.job_id).workspace_id
+        if (value.items) delete value.job_id
+      }
       return sanitize({ ...value, guidance: this.guide.for(name, args, value, allowed) })
     } catch (err) {
       const fault = err instanceof Fault ? err : new Fault('HOST_UNAVAILABLE')
@@ -183,7 +199,7 @@ export class Runtime {
       })
     }
   }
-  private async execute(name: string, args: Data): Promise<Data> {
+  private async execute(name: string, args: Data, signal?: AbortSignal): Promise<Data> {
     if (name === 'harness_status') return this.status()
     if (name === 'harness_list_workspaces') {
       const all = this.config.workspaceBindings
@@ -216,15 +232,41 @@ export class Runtime {
     if (!this.current()) throw new Fault('BINDING_CHANGED')
     const j = args.job_id ? this.journal.get(a, args.job_id) : undefined
     const b = j ? this.binding(j.workspace_id) : bindings[0]
+    if (j && j.binding_key !== this.pins.get(b.id)) throw new Fault('BINDING_CHANGED')
     switch (name) {
+      case 'harness_acknowledge_event':
+        return acknowledge(this, args)
+      case 'harness_review_delivery':
+        return reviewDelivery(this, args)
+      case 'harness_archive_task':
+        return this.journal.archive(a, { ...args, binding_key: this.pins.get(b.id) })
+      case 'harness_wait_tasks':
+        return this.wait(args, signal)
+      case 'harness_answer_question': {
+        if (!this.host.answerQuestion) throw new Fault('HOST_UNAVAILABLE')
+        const request = { ...args, binding_key: this.pins.get(b.id) }
+        if (this.paused || this.offline) throw new Fault('PAUSED')
+        const prior = this.journal.beginAnswer(a, request)
+        if (prior.duplicate) return prior
+        try {
+          const receipt = await this.host.answerQuestion(b, j!, args, () => this.current() && !this.paused)
+          return this.journal.finishAnswer(a, request, receipt)
+        } catch (err) {
+          this.journal.failAnswer(a, request, err)
+          throw err
+        }
+      }
       case 'harness_list_models':
         return this.host.listModels(b, args)
       case 'harness_list_sessions':
         return this.views.sessions(bindings, args)
       case 'harness_read_result':
-        if (j!.binding_key !== this.pins.get(b.id)) throw new Fault('BINDING_CHANGED')
         if (j!.status !== 'completed' || !this.host.readResult) throw new Fault('RESULT_UNAVAILABLE')
-        return this.host.readResult(b, j!, args)
+        {
+          const page = await this.host.readResult(b, j!, args)
+          if (page.revision) page.uri = resultUri(a.connectionId, j!.job_id, page.revision)
+          return page
+        }
       case 'harness_read_session':
         return this.views.readSession(bindings, args)
       case 'harness_search_messages':
@@ -237,8 +279,10 @@ export class Runtime {
         return list
       }
       case 'harness_overview': {
+        const changes = changesPage(this, args)
         const head = this.journal.overview(a, args)
         for (const item of head.items ?? (head.work_id ? [head] : [])) {
+          if (item.work_id) item.uri = workUri(a.connectionId, item.work_id)
           if (!item.delivery?.job_id) continue
           const job = this.journal.get(a, item.delivery.job_id)
           if (args.work_id) item.notifications = this.notifications(job)
@@ -251,13 +295,17 @@ export class Runtime {
             }
           }
         }
-        return head
+        return { ...head, ...changes }
       }
       case 'harness_get_task': {
         return { ...(await this.views.detail(b, j!)), notifications: this.notifications(j!) }
       }
-      case 'harness_list_changes':
-        return this.views.changeList(b, j!, args)
+      case 'harness_list_changes': {
+        const list = await this.views.changeList(b, j!, args)
+        for (const x of list.items)
+          if (x.diff_available) x.uri = changeUri(a.connectionId, j!.job_id, x.change_id, x.revision)
+        return list
+      }
       case 'harness_read_diff':
         return this.views.diff(b, j!, args)
       case 'harness_cancel_task':
@@ -278,13 +326,45 @@ export class Runtime {
         }
         if (this.paused || this.offline) throw new Fault('PAUSED')
         if (!this.current()) throw new Fault('BINDING_CHANGED')
-        return this.journal.submit(a, request)
+        const evidence = await resolveInputs(this, b, args.inputs)
+        if (!this.current() || this.paused || this.offline) throw new Fault('PAUSED')
+        return this.journal.submit(a, request, evidence)
       }
       default:
         throw new Fault('NOT_FOUND')
     }
   }
 
+  private async wait(args: Data, signal?: AbortSignal) {
+    const ids = args.items.map((i: Data) => i.job_id)
+    if (new Set(ids).size !== ids.length) throw new Fault('INVALID_ARGUMENT')
+    const baseline = new Map<string, number>()
+    const end = performance.now() + (args.timeout_ms ?? 5000)
+    const snapshot = this.journal.db.prepare(
+      `SELECT j.status,w.work_revision FROM jobs j JOIN works w USING(work_id) WHERE j.job_id=? AND w.connection_id=? AND w.workspace_id IN (SELECT value FROM json_each(?))`,
+    )
+    const scope = JSON.stringify(this.access.workspaceIds)
+    for (;;) {
+      if (signal?.aborted) throw new Fault('CANCELLED')
+      if (!this.current()) throw new Fault('BINDING_CHANGED')
+      const items = args.items.map(({ job_id, after_revision }: Data) => {
+        const row = snapshot.get(job_id, this.access.connectionId, scope)
+        if (!row) throw new Fault('NOT_FOUND')
+        if (!baseline.has(job_id)) baseline.set(job_id, after_revision ?? Number(row.work_revision))
+        return { job_id, ...row, changed: row.work_revision !== baseline.get(job_id) }
+      })
+      const ready = items.some(
+        (i: Data) =>
+          i.changed ||
+          ['completed', 'failed', 'cancelled', 'waiting_input', 'needs_check'].includes(i.status),
+      )
+      const remaining = end - performance.now()
+      if (ready || remaining <= 0) return { items, timed_out: !ready }
+      await delay(Math.min(250, remaining), undefined, { signal }).catch(() => {
+        throw new Fault('CANCELLED')
+      })
+    }
+  }
   tick() {
     this.running ??= this.advance().finally(() => {
       this.running = undefined

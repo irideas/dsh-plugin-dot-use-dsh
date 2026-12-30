@@ -1,3 +1,12 @@
+import type {
+  Connection,
+  ConnectionDetail,
+  Workspace,
+  Delivery as DeliveryRow,
+  Job as JobRow,
+} from '../src/admin/panel-types.ts'
+export type Delivery = Pick<DeliveryRow, 'subscription' | 'status' | 'attempts'> & { event: string }
+export type Job = Pick<JobRow, 'status' | 'acceptance'>
 export type Draft = {
   id?: string
   name: string
@@ -11,71 +20,14 @@ export type Draft = {
   proxy: string
   existing: string
 }
-export type Workspace = { id: string; name: string; path: string }
-export type Activity = {
-  id: number
-  tool: string
-  at: string
-  status: number
-  failed: boolean
-  duration: number
-  code?: string
-  rpcCode?: number
-  job?: string
-  session?: string
-  seq?: number
-  start?: number
-  end?: number
-  total?: number
-  more?: boolean
-  truncated?: boolean
-}
-export type Delivery = {
-  event: string
-  status: string
-  subscription: string
-  activated?: string
-  queued?: string
-  sent?: string
-  received?: string
-  attempts: number
-  catchUp?: boolean
-  error?: string
-}
-export type Job = {
-  workspace: string
-  created: string
-  title: string
-  job_id: string
-  work_id?: string
-  session_id?: string
-  status: string
-  updated_at: string
-  acceptance?: string
-  notifications: { occurred?: string; truncated: boolean; deliveries: Delivery[] }
-}
-export type Connection = Draft & {
-  attached: boolean
-  hasKey: boolean
-  status: { state: string; code?: string; retry_in_ms?: number }
-  check?: { ok: boolean; doctor: boolean; readable: boolean; code?: string }
-  tools: number
-  recent: Job[]
-  activity: Activity[]
-  recordsUnavailable?: boolean
-  auditUnavailable?: boolean
-  active: number
-}
-export type Snapshot = {
-  connections: Connection[]
-  workspaces: Workspace[]
-  key: { configured: boolean; source?: string }
-  clientVersion: string
-  auditDisabled: boolean
-  version: string
-  platform: string
-}
 const states: Record<string, string> = {
+  passed: '验收通过',
+  unverified: '待验证',
+  blocked: '受阻',
+  review: '待复核',
+  closed: '已收尾',
+  archived: '已归档',
+  attention: '待我处理',
   stopped: '已断开',
   ready: '已连接',
   connecting: '连接中',
@@ -98,7 +50,7 @@ const states: Record<string, string> = {
   waiting: '等待事件',
   not_queued: '未入队',
   received: '平台已接收',
-  delivered: '已送达',
+  delivered: '平台已接收',
   pending: '待处理',
   sent: '已发送',
   suppressed: '已抑制',
@@ -110,6 +62,15 @@ const states: Record<string, string> = {
   success: '成功',
 }
 const knownErrors: Record<string, string> = {
+  REVISION_CHANGED: '内容已更新。请重新读取最新版本后再操作。',
+  CURSOR_EXPIRED: '历史记录或授权范围已变化。请返回第一页重新读取。',
+  RESULT_UNAVAILABLE: '暂时无法读取这个版本的原文。请核对原会话及成果版本。',
+  HOST_UNAVAILABLE: '无法联系 DSH，请核对宿主状态后重新读取。',
+  STORE_UNAVAILABLE: '工作记录暂时无法读取，请检查 DSH 存储。',
+  EXECUTION_UNKNOWN: '执行状态尚未确认。请核对原会话，避免重复提交。',
+  INVALID_ARGUMENT: '请求不符合当前条件，请刷新后重新核对。',
+  INTERACTION_EXPIRED: '问题已失效，请刷新后核对最新决定。',
+
   CREDENTIAL_UNAVAILABLE: '无法读取密钥。请检查所选来源或更换密钥。',
   WORKSPACE_REQUIRED: '请至少选择一个可用工作区。',
   BINDING_CHANGED: '工作区已变化，请重新选择后再保存。',
@@ -118,7 +79,8 @@ const knownErrors: Record<string, string> = {
   TUNNEL_DUPLICATE: '该 Tunnel ID 已用于其他连接，请检查已有连接。',
   TUNNEL_KEY_UNAVAILABLE: '未能读取通道密钥，请核对密钥来源。',
   TUNNEL_KEY_INVALID: '密钥未通过验证，请检查有效期和所属项目。',
-  TUNNEL_ACCESS_DENIED: '无权访问隧道，请核对密钥所属组织、通道关联范围及 Tunnels 的 Read 和 Use 权限。',
+  TUNNEL_ACCESS_DENIED:
+    '无权访问隧道，请核对密钥所属组织、项目、关联的 ChatGPT 工作区及 Tunnels 的 Read 和 Use 权限。',
   TUNNEL_NOT_FOUND: '找不到隧道，请核对 Tunnel ID 和所属项目。',
   TUNNEL_RATE_LIMITED: '隧道请求过于频繁，请稍后重试。',
   TUNNEL_LOOKUP_FAILED: '无法读取隧道信息，请检查网络和代理。',
@@ -134,7 +96,8 @@ const knownErrors: Record<string, string> = {
   TUNNEL_SUBPROCESS_UNAVAILABLE: 'DSH 无法启动隧道客户端，请检查子进程支持。',
   TUNNEL_STOP_UNCONFIRMED: '无法确认客户端已退出，请联系管理员核对进程。',
   STORAGE_UNAVAILABLE: '无法读写连接配置，请检查 DSH 存储。',
-  LIMIT_EXCEEDED: '超出数量限制。最多可添加 32 个连接，每个连接最多选择 32 个工作区。',
+  LIMIT_EXCEEDED: '超出当前操作的数量或读取限制。每次最多配置 32 个连接，每个连接最多选择 32 个工作区。',
+  AUDIT_DISABLED: '此站点未启用调用审计。',
   CONFIG_INVALID: '配置无效，请检查连接信息、工作区和高级选项。',
   CLIENT_UNAVAILABLE: '未找到可用的隧道客户端，请检查安装路径或切换为自动安装。',
   SCOPE_DENIED: '当前账号没有此操作权限。',
@@ -217,20 +180,18 @@ export function chosen(draft: Draft, spaces: Workspace[]) {
   const ids = new Set(draft.workspaceIds)
   return spaces.filter((w) => (draft.scope === 'all' && draft.includeFuture) || ids.has(w.id))
 }
-export function engineeringAvailable(host: Snapshot) {
+export function engineeringAvailable(host: ConnectionDetail) {
   return host.platform === 'linux-x64'
 }
-export function prepare(draft: Draft, snap: Snapshot, connect: boolean, hasInput: boolean) {
+export function prepare(draft: Draft, snap: ConnectionDetail, connect: boolean, hasInput: boolean) {
   const id = draft.id
-  const previous = snap.connections.find((c) => c.id === id)
+  const previous = snap.connection?.id === id ? snap.connection : undefined
   if (id && !previous) throw Error('NOT_FOUND')
   const name = draft.name.trim(),
     tunnelId = draft.tunnelId.trim()
   if (!name) throw Error('EMPTY_NAME')
   if (name.length > 120) throw Error('CONFIG_INVALID')
-  if (!id && snap.connections.length >= 32) throw Error('LIMIT_EXCEEDED')
   if (!/^tunnel_[a-zA-Z0-9_-]{8,128}$/.test(tunnelId)) throw Error('INVALID_TUNNEL')
-  if (snap.connections.some((c) => c.id !== id && c.tunnelId === tunnelId)) throw Error('TUNNEL_DUPLICATE')
   if (
     draft.source === 'dsh'
       ? !snap.key.configured
@@ -251,7 +212,7 @@ export function prepare(draft: Draft, snap: Snapshot, connect: boolean, hasInput
     throw Error('INVALID_PROXY')
   if (existing && (!existing.startsWith('/') || /[\r\n\0]/.test(existing))) throw Error('INVALID_PATH')
   return {
-    ...(id ? { id } : {}),
+    ...(id ? { id, revision: previous!.revision } : {}),
     name,
     tunnelId,
     source: draft.source,

@@ -3,7 +3,7 @@ import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { Fault, type Data } from '../types.ts'
 import { adminRPC, namespace, type AdminRequest } from './wire.ts'
 
-type Dispatch = (action: string, payload?: Data) => Promise<Data>
+type Dispatch = (action: string, payload?: Data, signal?: AbortSignal) => Promise<Data>
 
 function responseData(data: Data, key: string) {
   const json = JSON.stringify(data, (field, value) => {
@@ -22,7 +22,7 @@ export function installBridge(ctx: Data, dispatch: Dispatch) {
       super(context, namespace)
     }
 
-    async call(request: AdminRequest) {
+    async call(request: AdminRequest, signal?: AbortSignal) {
       const invocation = this.ctx.invocation
       if (invocation?.peer.principal.kind !== 'owner' || invocation.peer.signal.aborted)
         return { ok: false, code: 'SCOPE_DENIED' }
@@ -30,7 +30,7 @@ export function installBridge(ctx: Data, dispatch: Dispatch) {
       try {
         if (Buffer.byteLength(JSON.stringify(request)) > 128 * 1024)
           return { ok: false, code: 'CONFIG_INVALID' }
-        const data = await dispatch(request.action, request.payload)
+        const data = await dispatch(request.action, request.payload, signal ?? invocation.peer.signal)
         return { ok: true, data: responseData(data, key) }
       } catch (error) {
         const code = error instanceof Fault ? error.code : undefined

@@ -36,6 +36,7 @@ export class Dispatch {
       const writes: Data[] = o.result?.tool_writes ?? []
       const delta = old ? changes(old, after) : []
       for (const file of delta) {
+        file.size = after.files.get(file.path)?.size
         const receipt = writes.findLast((v) => v.path === file.path)
         const text = after.files.get(file.path)?.text
         if (text !== undefined && receipt?.sha256 === createHash('sha256').update(text).digest('hex')) {
@@ -84,13 +85,13 @@ export class Dispatch {
 
   private async start(b: Binding, jobId: string, usable: () => boolean) {
     const j = this.store.claim(jobId)
+    if (j.status !== 'starting') return
     if (!j.parent_job_id) await this.host.create(b, j)
     if (!usable()) return
     await this.host.verify(b, true)
     if (!usable()) return
     const latest = this.store.get(this.access, jobId)
     if (latest.status !== 'starting') return
-    const parent = latest.parent_job_id ? this.store.get(this.access, latest.parent_job_id) : undefined
     const send = this.store.observe(jobId, { stage: 'sending' })
     if (send.status !== 'starting') return
     const content = [
@@ -100,12 +101,13 @@ export class Dispatch {
     ]
       .filter(Boolean)
       .join('\n\n')
-    await this.host.prompt(b, { ...latest, parent_rpc_id: parent?.rpc_id }, content)
+    await this.host.prompt(b, latest, content)
     this.store.observe(jobId, { stage: 'sent' })
   }
   async step(b: Binding, j: Job, usable: () => boolean) {
     const id = j.job_id
     try {
+      if (j.stage === 'queued' && !terminal(this.store.get(this.access, j.queued_after).status)) return
       await this.host.verify(b, true)
       if (!usable()) return
       if (j.status === 'accepted') {
@@ -114,7 +116,7 @@ export class Dispatch {
       }
       if (!usable()) return
       const latest = this.store.get(this.access, id)
-      if (terminal(latest.status)) return
+      if (terminal(latest.status) || latest.status === 'accepted') return
       let obs: Observation
       if (latest.status === 'cancel_requested' && !latest.cancel_attempted && latest.stage !== 'cancelling') {
         this.store.observe(id, { stage: 'cancelling' })
@@ -128,7 +130,11 @@ export class Dispatch {
         if (job.writing || obs.result?.tool_writes?.length || obs.checks?.some((c) => c.tool === 'run_tests'))
           obs = await this.attachEvidence(b, job, obs)
       }
-      if (obs.status && !terminal(obs.status) && Date.now() - Date.parse(latest.created_at) > this.timeout)
+      if (
+        obs.status &&
+        !terminal(obs.status) &&
+        Date.now() - Date.parse(latest.dispatched_at ?? latest.created_at) > this.timeout
+      )
         obs = { ...obs, status: 'needs_check', reason: 'TIME_LIMIT' }
       if (obs.seq !== undefined && obs.seq < 0) delete obs.seq
       this.store.observe(id, sanitize(obs))
@@ -136,7 +142,7 @@ export class Dispatch {
       if (err instanceof Fault && err.code === 'STORE_UNAVAILABLE') throw err
       const latest = this.store.get(this.access, id)
       if (terminal(latest.status)) return
-      if (latest.status === 'accepted') this.store.claim(id)
+      if (latest.status === 'accepted' && this.store.claim(id).status !== 'starting') return
       const reason = err instanceof Fault ? err.code : 'HOST_UNAVAILABLE'
       this.store.observe(id, { status: 'needs_check', reason, stage: 'reconcile' })
     } finally {

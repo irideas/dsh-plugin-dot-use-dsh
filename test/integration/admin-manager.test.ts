@@ -10,8 +10,8 @@ const secrets = ['offline-owner-fixture-a', 'offline-owner-fixture-b']
 export async function fixtureScenario({ ctx, workspaceId, root, stage, requests }: Data) {
   assert(['bare', 'resume'].includes(stage))
   assert.equal(dirname(root), process.env.HOME)
-  assert.equal(process.env.DOT_WORK_TUNNEL_ID, undefined)
-  delete process.env.DOT_WORK_CONFIG
+  assert.equal(process.env.DOT_USE_DSH_TUNNEL_ID, undefined)
+  delete process.env.DOT_USE_DSH_CONFIG
   const other = join(dirname(root), 'second')
   if (stage === 'bare') {
     await mkdir(other)
@@ -22,7 +22,7 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
   try {
     async function call(action: string, payload: Data = {}) {
       const response = await ctx.get('typertGateway').invoke({
-        namespace: 'dotWorkAdmin',
+        namespace: 'dotUseDshAdmin',
         method: 'call',
         args: { request: { action, payload } },
         peer: { principal: { kind: 'owner' }, signal: new AbortController().signal },
@@ -36,7 +36,11 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
       return result.data
     }
 
-    const snapshot = await ok('get')
+    const snapshot = await ok('connection.detail')
+    const summaries = async () => (await ok('connections.summary')).connections as Data[]
+    const fields = (c: Data) => ({ id: c.id, revision: c.revision })
+    const detail = async (c: Data) => await ok('connection.detail', fields(c))
+    assert.equal(snapshot.connections, undefined)
     assert(snapshot.workspaces.some((w: Data) => w.id === workspaceId && w.path === root))
     const second = snapshot.workspaces.find((w: Data) => w.path === other)?.id
     assert(second && second !== workspaceId)
@@ -59,7 +63,7 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
     }
     const idsFile = join(dirname(root), 'fixture-ids.json')
     if (stage === 'bare') {
-      assert.deepEqual(snapshot.connections, [])
+      assert.deepEqual(await summaries(), [])
       const first = { ...firstConnection, key: secrets[0] }
       for (const invalid of [
         { access: 'unknown' },
@@ -68,31 +72,54 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
         { workspaceIds: [second, second] },
         { includeFuture: true },
       ]) {
-        assert.deepEqual(await call('save', { ...first, ...invalid }), { ok: false, code: 'CONFIG_INVALID' })
+        assert.deepEqual(await call('connection.save', { ...first, ...invalid }), {
+          ok: false,
+          code: 'CONFIG_INVALID',
+        })
       }
-      assert.deepEqual(await call('save', { ...first, workspaceIds: ['unknown-workspace'] }), {
+      assert.deepEqual(await call('connection.save', { ...first, workspaceIds: ['unknown-workspace'] }), {
         ok: false,
         code: 'BINDING_CHANGED',
       })
-      assert.deepEqual((await ok('get')).connections, [])
-      const saved = await ok('save', first)
-      assert.equal(saved.connections.length, 1)
-      assert.deepEqual(await call('save', { ...first, name: '重复', key: secrets[1] }), {
+      assert.deepEqual(await summaries(), [])
+      const saved = await ok('connection.save', first)
+      assert.equal((await summaries()).length, 1)
+      assert.deepEqual(await call('connection.save', { ...first, name: '重复', key: secrets[1] }), {
         ok: false,
         code: 'TUNNEL_DUPLICATE',
       })
-      const both = await ok('save', { ...secondConnection, key: secrets[1] })
-      assert.equal(both.connections.length, 2)
-      assert.equal(both.connections[0].id, saved.connections[0].id)
-      await writeFile(idsFile, JSON.stringify(both.connections.map((c: Data) => c.id)))
+      await ok('connection.save', { ...secondConnection, key: secrets[1] })
+      const both = await summaries()
+      assert.equal(both.length, 2)
+      assert.equal(both[0].id, saved.id)
+      await writeFile(idsFile, JSON.stringify(both.map((c: Data) => c.id)))
     }
     const ids = JSON.parse(await readFile(idsFile, 'utf8'))
-    const current = await ok('get')
-    assert.equal(current.version, '0.3.0')
+    const list = await summaries()
+    assert.equal(list.length, 2)
+    for (const row of list) {
+      for (const key of [
+        'pins',
+        'tunnelId',
+        'workspaceIds',
+        'hasKey',
+        'activity',
+        'recent',
+        'key',
+        'workspaces',
+      ])
+        assert(!Object.hasOwn(row, key))
+      assert.equal(row.attention, 0)
+      for (const action of ['works.page', 'events.page', 'audit.page']) {
+        assert.deepEqual((await ok(action, fields(row))).items, [])
+        assert.equal((await call(action, { id: row.id, revision: 'wrong' })).code, 'REVISION_CHANGED')
+      }
+    }
+    const current = await detail(list[0])
+    assert.equal(current.version, '0.5.0')
     assert.equal(current.clientVersion, '0.0.23')
     assert.equal(current.auditDisabled, false)
-    assert.equal(current.connections.length, 2)
-    const [a, b] = current.connections
+    const [a, b] = [current.connection, (await detail(list[1])).connection]
     assert.notEqual(a.id, b.id)
     assert.deepEqual([a.id, b.id], ids)
     for (const c of [a, b]) {
@@ -106,27 +133,37 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
     }
     assert.deepEqual(a.workspaceIds, [workspaceId])
     assert.deepEqual(b.workspaceIds, [second])
-    assert.equal(a.tools, 19)
+    assert.equal(a.tools, 24)
     assert.equal(b.tools, a.tools)
     if (stage === 'resume') {
       assert.deepEqual(
-        await call('save', { ...firstConnection, id: a.id, tunnelId: 'tunnel_unplanned_change' }),
+        await call('connection.save', {
+          ...firstConnection,
+          ...fields(a),
+          tunnelId: 'tunnel_unplanned_change',
+        }),
         { ok: false, code: 'TUNNEL_IMMUTABLE' },
       )
-      const removed = await ok('delete', { id: a.id })
-      assert.deepEqual(removed.connections, [b])
-      assert.deepEqual(await call('delete', { id: a.id }), { ok: false, code: 'NOT_FOUND' })
-      const updated = await ok('save', {
-        ...secondConnection,
-        id: b.id,
-        name: '重命名并保留凭据',
-      })
-      assert.equal(updated.connections.length, 1)
-      const [remaining] = updated.connections
+      await ok('connection.delete', fields(a))
+      assert.deepEqual(
+        (await summaries()).map((c) => c.id),
+        [b.id],
+      )
+      assert.deepEqual(await call('connection.delete', fields(a)), { ok: false, code: 'NOT_FOUND' })
+      await ok('connection.save', { ...secondConnection, ...fields(b), name: '重命名并保留凭据' })
+      assert.equal((await call('connection.delete', fields(b))).code, 'REVISION_CHANGED')
+      assert.equal(
+        (await call('connection.save', { ...secondConnection, ...fields(b) })).code,
+        'REVISION_CHANGED',
+      )
+      const updated = await summaries()
+      assert.equal(updated.length, 1)
+      const remaining = (await detail(updated[0])).connection
       assert.equal(remaining.id, b.id)
       assert.equal(remaining.hasKey, true)
       assert.equal(remaining.tools, a.tools)
-      assert.deepEqual((await ok('delete', { id: b.id })).connections, [])
+      await ok('connection.delete', fields(remaining))
+      assert.deepEqual(await summaries(), [])
     }
     assert.deepEqual(requests, [])
   } finally {

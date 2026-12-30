@@ -3,8 +3,8 @@
   "admission": false,
   "audit": { "enabled": true, "retentionDays": 30, "maxRows": 50000 },
   "port": 19661,
-  "stateDir": "/var/lib/example/dot-work-with-dsh",
-  "credentialRef": "DOT_WORK_TOKEN",
+  "stateDir": "/var/lib/example/dot-use-dsh",
+  "credentialRef": "DOT_USE_DSH_TOKEN",
   "connectionId": "private-test",
   "workspaceBindings": [
     {

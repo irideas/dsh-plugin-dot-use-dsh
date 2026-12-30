@@ -44,7 +44,7 @@ const states = [
   'needs_check',
 ]
 const positive = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : undefined)
-const events = channel('dot-work-with-dsh.mcp.observation')
+const events = channel('dot-use-dsh.mcp.observation')
 
 export function capture(dir) {
   const path = realpathSync(dir)

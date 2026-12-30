@@ -93,7 +93,7 @@ const build = [
 ].join('\n')
 const check = [
   "const fs = require('node:fs')",
-  "const blocked = ['DOT_WORK_TOKEN', 'FIXTURE_API_KEY', 'DOT_WORK_CONFIG', 'DSH_HOME', 'DOT_WORK_BWRAP', 'DOT_WORK_BWRAP_SHA256']",
+  "const blocked = ['DOT_USE_DSH_TOKEN', 'FIXTURE_API_KEY', 'DOT_USE_DSH_CONFIG', 'DSH_HOME', 'DOT_USE_DSH_BWRAP', 'DOT_USE_DSH_BWRAP_SHA256']",
   "if (blocked.some(key => Object.hasOwn(process.env, key))) throw Error('inherited host environment')",
   "if (['.hidden', 'credentials.json', 'build-copy.txt', '.git'].some(p=>fs.existsSync(p))) throw Error('unexpected file')",
   "if (require('./calculator.js').add(4, 2) !== 6) throw Error('prior command escaped its copy')",
@@ -103,8 +103,8 @@ const check = [
 export async function fixtureScenario({ ctx, endpoint, token, workspaceId, root, requests }: Data) {
   assert.equal(process.platform, 'linux')
   assert.ok(
-    ['DOT_WORK_TOKEN', 'FIXTURE_API_KEY', 'DOT_WORK_CONFIG', 'DSH_HOME', 'DOT_WORK_BWRAP'].every((key) =>
-      Object.hasOwn(process.env, key),
+    ['DOT_USE_DSH_TOKEN', 'FIXTURE_API_KEY', 'DOT_USE_DSH_CONFIG', 'DSH_HOME', 'DOT_USE_DSH_BWRAP'].every(
+      (key) => Object.hasOwn(process.env, key),
     ),
   )
   await mkdir(join(root, 'checks'))
@@ -221,7 +221,7 @@ export async function fixtureScenario({ ctx, endpoint, token, workspaceId, root,
         .at(-1)
         .tools.map((t: Data) => t.function.name)
         .sort(),
-      ['edit', 'list', 'read', 'run_tests', 'shell', 'write'],
+      ['ask_user_question', 'edit', 'list', 'read', 'run_tests', 'shell', 'write'],
     )
   } finally {
     await client.close()
@@ -232,7 +232,7 @@ if (!new URL(import.meta.url).searchParams.has('engineering')) {
   test(
     'Linux DSH rc.5 engineering: persistent edit, temporary Node/npm/Git work and credential isolation',
     {
-      skip: process.platform !== 'linux' || process.env.DOT_WORK_TEST_ENGINEERING !== '1',
+      skip: process.platform !== 'linux' || process.env.DOT_USE_DSH_TEST_ENGINEERING !== '1',
       timeout: 235000,
     },
     async () => {

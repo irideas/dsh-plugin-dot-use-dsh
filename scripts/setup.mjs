@@ -35,7 +35,7 @@ const config = parseConfig({
   admission: false,
   port: Number(args.port),
   stateDir: join(dir, 'state'),
-  credentialRef: 'DOT_WORK_TOKEN',
+  credentialRef: 'DOT_USE_DSH_TOKEN',
   connectionId: 'local-' + randomBytes(8).toString('hex'),
   workspaceBindings: [{ id, name: basename(root), kind: 'workspace', root }],
   events: { mode: 'internal' },

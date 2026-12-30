@@ -30,7 +30,7 @@ async function readKey(file: string) {
   }
 }
 
-const tools = new Set(['list', 'read', 'edit', 'write', 'run_tests'])
+const tools = new Set(['ask_user_question', 'list', 'read', 'edit', 'write', 'run_tests'])
 export async function localModelGate(keyFile: string, model: string, maxCalls: number) {
   if (
     !/^gpt-[A-Za-z0-9.-]{1,70}$/.test(model) ||

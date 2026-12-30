@@ -17,7 +17,7 @@ function unavailable(reason: string): never {
 
 export function bwrapConfig(env: NodeJS.ProcessEnv, entry?: string) {
   const installed = entry?.match(/^(.*\/node_modules)\/(?:@deepseek-ai\/dsh\/lib\/bin\.js|\.bin\/dsh)$/)
-  const executable = env.DOT_WORK_BWRAP ?? (installed && installed[1] + '/.bin/bwrap')
+  const executable = env.DOT_USE_DSH_BWRAP ?? (installed && installed[1] + '/.bin/bwrap')
   if (
     !executable ||
     !isAbsolute(executable) ||
@@ -25,7 +25,7 @@ export function bwrapConfig(env: NodeJS.ProcessEnv, entry?: string) {
     /[\x00-\x1f\x7f]/.test(executable)
   )
     unavailable('BWRAP_PATH_INVALID')
-  const digest = env.DOT_WORK_BWRAP_SHA256 ?? pinnedDigest
+  const digest = env.DOT_USE_DSH_BWRAP_SHA256 ?? pinnedDigest
   if (!/^[a-f0-9]{64}$/i.test(digest)) unavailable('BWRAP_DIGEST_INVALID')
   return { executable, digest: digest.toLowerCase() }
 }
@@ -241,7 +241,7 @@ export async function runShell(
       realpath(join(dirname(process.execPath), 'npm')),
     ]).catch(() => unavailable('NODE_TOOLS_UNAVAILABLE'))
     const npm = npmRoot(cli)
-    const dir = await mkdtemp('/tmp/dot-work-engineering-')
+    const dir = await mkdtemp('/tmp/dot-use-dsh-engineering-')
     try {
       const snapshot = await stageSources(pin, cwd, dir, signal, authorize)
       await checkRoot(pin)

@@ -19,7 +19,7 @@
 1. 在同一 Platform 组织打开 [API keys](https://platform.openai.com/settings/organization/api-keys)，进入创建密钥窗口。按组织要求选择所属身份和项目，名称可用 `dsh-training-runtime`。
 2. 将 **Permissions** 设为 **Restricted**。在 **Tunnels** 一行只选择 **Read** 和 **Use**。其他无关权限保持关闭。这条连接不需要模型推理权限，也不需要 **Manage**。
 3. 创建后将密钥保存到获准的密码管理器。若页面没有 Tunnels 权限项，检查是否位于目标组织的运行密钥页，并联系管理员核对角色。不要改用 **All**、只读模板或 **Admin API key**。
-4. 在受信的 DSH Web 中进入 **Dot 连接 → 连接 → 添加连接**。在「通道凭据」选择 **独立 Key**，仅在密码框输入新密钥。填好其余字段后「保存并连接」。编辑已经配置独立 Key 的连接时，按界面提示留空可以保留原值。
+4. 在受信的 DSH Web 中进入 **Dot 连接 → ＋**。在「通道凭据」选择 **独立 Key**，仅在密码框输入新密钥。填好其余字段后「保存并连接」。编辑已经配置独立 Key 的连接时，按界面提示留空可以保留原值。
 
 Web 配置不要求自行定义 `CONTROL_PLANE_API_KEY` 或 `OPENAI_ADMIN_KEY`。前者是上游客户端文档中引用运行密钥的示例名称，后者用于特定管理命令。DSH 插件负责给客户端提供运行凭据。[v0.0.23 官方密钥说明](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md) · [客户端凭据引用规则](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md)
 

@@ -1,13 +1,13 @@
-import type { Snapshot } from './model.ts'
+import type { SummaryList } from '../src/admin/panel-types.ts'
 import { icon } from './icon.ts'
 import { panelStyle } from './style.ts'
 
-export function renderShortcut(React: any, call: (action: string) => Promise<Snapshot>, open: () => void) {
+export function renderShortcut(React: any, call: (action: string) => Promise<SummaryList>, open: () => void) {
   const h = React.createElement
   const [summary, setSummary] = React.useState('管理连接、工作记录与诊断')
   React.useEffect(() => {
     let active = true
-    void call('get').then(
+    void call('connections.summary').then(
       ({ connections }) => {
         if (!active) return
         const ready = connections.filter((c) => c.status.state === 'ready').length

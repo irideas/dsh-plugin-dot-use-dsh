@@ -73,6 +73,7 @@ export interface NativeHost {
   searchMessages(binding: Binding, args: Data): Promise<Data>
   create(binding: Binding, job: Job): Promise<void>
   prompt(binding: Binding, job: Job, content: string): Promise<void>
+  answerQuestion?(binding: Binding, job: Job, args: Data, usable: () => boolean): Promise<Data>
   observe(binding: Binding, job: Job): Promise<Observation>
   cancel(binding: Binding, job: Job): Promise<Observation>
 }

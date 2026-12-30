@@ -12,7 +12,7 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
   assert.equal(before.model, 'fixture-default')
   assert.equal(before.reasoningEffort, 'medium')
   const tools = await client.listTools()
-  assert.equal(tools.tools.length, 19)
+  assert.equal(tools.tools.length, 24)
   async function call(short: string, params: Data = {}, expectedError?: string): Promise<Data> {
     const name = 'harness_' + short
     const result = await client.callTool({ name, arguments: params })
@@ -55,7 +55,7 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
   }
   try {
     const status = await call('status')
-    assert.equal(status.tool_count, 19)
+    assert.equal(status.tool_count, 24)
     assert.equal(status.host_available, true)
     assert.equal((await call('list_workspaces')).items[0].workspace_id, workspaceId)
     const models = await call('list_models', workspace)
@@ -97,6 +97,21 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
       )
       await independent(first)
       assert.deepEqual(first.result.changed.sort(), ['calculator.js', 'test.js'])
+      const review = await call('review_delivery', { job_id })
+      assert.deepEqual(
+        review.items
+          .filter((v: Data) => v.kind === 'file')
+          .map((v: Data) => v.path)
+          .sort(),
+        ['calculator.js', 'test.js'],
+      )
+      assert.equal(review.items.filter((v: Data) => v.kind === 'result').length, 1)
+      for (const row of review.items) {
+        const resource = await client.readResource({ uri: row.uri })
+        const body = JSON.parse(String(resource.contents[0].text))
+        assert.equal(body.revision, row.revision)
+        assert.ok(body.text.length)
+      }
       const changes = (await call('list_changes', { job_id, turn: 1 })).items
       assert.equal(changes.length, 2)
       const { revision, change_id } = changes.find((v: Data) => v.path === 'calculator.js')
@@ -119,6 +134,7 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
         assert.equal(req.model, 'fixture-alt')
         assert.equal(req.reasoning_effort, 'high')
         assert.deepEqual(req.tools.map((tool: Data) => tool.function.name).sort(), [
+          'ask_user_question',
           'edit',
           'list',
           'read',
@@ -178,7 +194,7 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
           .at(-1)
           .tools.map((t: Data) => t.function.name)
           .sort(),
-        ['edit', 'list', 'read', 'run_tests', 'write'],
+        ['ask_user_question', 'edit', 'list', 'read', 'run_tests', 'write'],
       )
       const web = await ctx.get('sessionController').list({}, AbortSignal.timeout(5000))
       assert.deepEqual(

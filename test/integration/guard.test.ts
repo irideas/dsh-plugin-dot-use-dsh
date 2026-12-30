@@ -153,7 +153,7 @@ test('Engineering is opt-in per workspace and requires a DSH workspace', async (
       enabled: true,
       admission: true,
       connectionId: 'fixture',
-      credentialRef: 'DOT_WORK_TOKEN',
+      credentialRef: 'DOT_USE_DSH_TOKEN',
       stateDir: join(root, '../state'),
       port: 0,
       workspaceBindings: [

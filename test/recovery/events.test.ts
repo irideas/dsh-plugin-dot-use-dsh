@@ -78,6 +78,7 @@ test('internal events persist without a webhook or outbound capabilities', async
     'connection.recovered',
     'verification.failed',
     'verification.passed',
+    'artifact.ready',
     'work.completed',
     'work.failed',
     'work.cancelled',
@@ -85,7 +86,7 @@ test('internal events persist without a webhook or outbound capabilities', async
     events.record(event(name, n + 1, { jobId: 'job_' + n }))
   }
   await events.drain()
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM dw_events').get()!.n, 13)
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM dw_events').get()!.n, 14)
   assert.equal(db.prepare('SELECT COUNT(*) n FROM dw_outbox').get()!.n, 0)
   events.recovered(sender)
   assert.equal(
@@ -103,7 +104,7 @@ test('A18 100 ordinary updates, duplicate blocks, Web takeover and stale events'
   const { db, rpc, events, sent } = fixture()
   assert.deepEqual(rpc.capabilities, { events: {} })
   const list = await rpc.handle('events/list', {})
-  assert.equal((list.events as unknown[]).length, 9)
+  assert.equal((list.events as unknown[]).length, 10)
   for (const name of ['work.blocked', 'work.approval_required', 'work.completed']) {
     await rpc.handle('events/subscribe', params(name))
   }
@@ -681,7 +682,7 @@ test('A20 Streamable HTTP advertises discovery and authenticates event RPC on th
     clientInfo: { name: 'fixture', version: '1' },
   })
   assert.deepEqual(init.result.capabilities.events, {})
-  assert.equal((await call('events/list', {})).result.events.length, 9)
+  assert.equal((await call('events/list', {})).result.events.length, 10)
   assert.equal((await call('events/subscribe', params('work.progress'))).error.code, -32602)
   const response = await call('events/subscribe', params('work.completed'))
   assert.match(response.result.id, /^sub_/)
@@ -756,7 +757,7 @@ test('A19 a refresh completing after expiry cannot revive the previous pending q
 })
 
 test('A20 operator diagnostic reports only a rejected public provider hostname without granting access', async (t) => {
-  const bus = channel('dot-work-with-dsh.events.rejected-host')
+  const bus = channel('dot-use-dsh.events.rejected-host')
   const hosts: unknown[] = []
   const report = (value: unknown) => hosts.push(value)
   bus.subscribe(report)
@@ -901,5 +902,24 @@ test('bounded subscription history prunes old changes and keeps existing receipt
   assert.equal(db.prepare('SELECT COUNT(*) n FROM dw_subscription_history').get()!.n, 0)
   assert.equal(eventHistory(db, job, receiver.now).deliveries[0].status, 'received')
   events.close()
+  db.close()
+})
+
+test('E01 artifact events follow the terminal event, deduplicate each source and never reopen a job', async () => {
+  const { db, events, rpc, sent } = fixture()
+  for (const name of ['artifact.ready', 'work.completed'])
+    await rpc.handle('events/subscribe', params(name, job))
+  db.exec('BEGIN')
+  events.record(event('work.completed', 2))
+  for (const sourceId of ['v1', 'v1', 'v2']) events.record(event('artifact.ready', 2, { sourceId }))
+  db.exec('COMMIT')
+  events.record(event('work.blocked', 3))
+  await events.drain()
+  assert.deepEqual(
+    sent.map((e) => JSON.parse(e.body).name),
+    ['work.completed', 'artifact.ready', 'artifact.ready'],
+  )
+  assert.equal(db.prepare('SELECT count(*) n FROM dw_events').get()!.n, 3)
+  assert.equal(events.status(sender).state, 'not_subscribed')
   db.close()
 })

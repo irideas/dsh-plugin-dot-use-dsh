@@ -118,7 +118,7 @@ test(
     assert.deepEqual(await readdir(root), [])
   },
 )
-const existing = process.env.DOT_WORK_TEST_TUNNEL_CLIENT
+const existing = process.env.DOT_USE_DSH_TEST_TUNNEL_CLIENT
 test(
   'reuse of a release-pinned client and private cache works offline',
   { skip: !supported || !existing },
@@ -139,7 +139,7 @@ test(
 )
 test(
   'official release download verifies ZIP and installed program before atomic cache reuse',
-  { skip: !supported || process.env.DOT_WORK_TEST_TUNNEL_DOWNLOAD !== '1', timeout: 285000 },
+  { skip: !supported || process.env.DOT_USE_DSH_TEST_TUNNEL_DOWNLOAD !== '1', timeout: 285000 },
   async (t) => {
     const { root, executable } = await fixture(t)
     const states: string[] = []

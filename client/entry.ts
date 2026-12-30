@@ -1,7 +1,7 @@
 import { adminRPC, namespace } from '../src/admin/wire.ts'
 import { renderPanel } from './view.ts'
 import { renderShortcut } from './shortcut.ts'
-import { records, sessionAccess } from './records.ts'
+import { sessionAccess } from './records.ts'
 import { icon } from './icon.ts'
 
 // The Web client seeds React into its CommonJS module loader.
@@ -12,8 +12,8 @@ export async function apply(ctx: any) {
   const ui = ctx.inject(
     ['remote.' + namespace, 'slots', 'layout', 'uiWorkspace', 'sessions', 'workspaces'],
     (child: any) => {
-      async function call(action: string, payload: Record<string, unknown> = {}) {
-        const result = await child.remote[namespace].call({ action, payload })
+      async function call(action: string, payload: Record<string, unknown> = {}, signal?: AbortSignal) {
+        const result = await child.remote[namespace].call({ action, payload }, signal)
         if (result.ok && result.value.ok) return result.value.data
         const code = result.ok
           ? result.value.code
@@ -25,8 +25,7 @@ export async function apply(ctx: any) {
       const id = adminRPC.package
       const slots = child.slots
       const sessions = sessionAccess(child)
-      const Records = ({ data, work }: any) => records(React, data, sessions, work)
-      const Page = () => renderPanel(React, call, Records)
+      const Page = () => renderPanel(call, sessions)
       const Shortcut = () => renderShortcut(React, call, () => child.layout.selectPanel(id))
       const LinkIcon = ({ size }: { size: number }) => icon(React, 'link', size)
 

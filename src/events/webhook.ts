@@ -50,7 +50,7 @@ export function validSecret(secret: string) {
     raw = Buffer.from(value, 'base64')
   return raw.length >= 24 && raw.length <= 64 && raw.toString('base64') === value
 }
-const rejectedHost = channel('dot-work-with-dsh.events.rejected-host')
+const rejectedHost = channel('dot-use-dsh.events.rejected-host')
 export function targetURL(value: string, hosts: readonly string[]) {
   const url = URL.parse(value)
   if (

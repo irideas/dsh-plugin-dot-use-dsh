@@ -4,7 +4,9 @@ import { redact } from '../redact.ts'
 import { Fault, type Access, type Data, type Job, type SearchHit } from '../types.ts'
 import { atomic, openStore } from '../storage/database.ts'
 import { schemaSQL, viewSQL } from '../storage/schema.ts'
-import { digest, excerpt, taskSummary } from './helpers.ts'
+import { digest, excerpt, taskSummary, terminal } from './helpers.ts'
+import { workSchema } from './extension.ts'
+import { artifactSchema } from '../artifacts/index.ts'
 
 const authorized = 'w.connection_id=? AND w.workspace_id IN (SELECT value FROM json_each(?))'
 
@@ -33,6 +35,8 @@ export class WorkViews {
   constructor(stateDir: string) {
     try {
       this.db = openStore(stateDir, schemaSQL)
+      workSchema(this.db)
+      artifactSchema(this.db)
       this.cursorKey = this.db.prepare("SELECT value FROM metadata WHERE key='cursor'").get()!
         .value as Uint8Array
       if (!this.cursorKey?.length) throw new Error('Missing cursor metadata')
@@ -42,7 +46,7 @@ export class WorkViews {
           .prepare(
             `SELECT 1 FROM works w LEFT JOIN work_heads h USING(work_id)
         LEFT JOIN revisions r USING(stamp)
-        WHERE r.stamp IS NULL OR w.work_revision!=r.work_revision OR w.work_id!=r.work_id
+        WHERE r.stamp IS NULL OR h.payload->>'group_finished' IS NULL OR w.work_revision!=r.work_revision OR w.work_id!=r.work_id
         OR h.payload->>'work_id' IS NOT w.work_id OR h.payload->>'workspace_id' IS NOT w.workspace_id
         OR h.payload->>'work_revision' IS NOT w.work_revision LIMIT 1`,
           )
@@ -118,7 +122,10 @@ export class WorkViews {
   list(access: Access, args: Data = {}): Data {
     const conditions = [authorized]
     const params: (string | number)[] = scope(access, args.workspace_id)
-    if (args.archived) throw new Fault('SCOPE_DENIED')
+    if (args.archived !== undefined || !args.request_id) {
+      conditions.push("coalesce(j.data->>'archived',0)=?")
+      params.push(args.archived ? 1 : 0)
+    }
     if (args.work_id) {
       this.work(access, args.work_id)
       conditions.push('w.work_id=?')
@@ -129,12 +136,13 @@ export class WorkViews {
       params.push(args.status)
     }
     if (args.request_id) {
-      conditions.push('EXISTS (SELECT 1 FROM receipts r WHERE r.job_id=j.job_id AND r.request_id=?)')
+      conditions.push(`EXISTS (SELECT 1 FROM receipts r WHERE r.connection_id=w.connection_id AND r.request_id=?
+        AND (r.job_id=j.job_id OR (r.receipt->>'work_id'=j.work_id AND j.data->>'request_id'=r.request_id)))`)
       params.push(args.request_id)
     }
     if (args.query) {
       conditions.push(
-        "instr(lower((j.data->>'title')||' '||w.objective||' '||j.job_id||' '||w.work_id),lower(?))>0",
+        "instr(lower((j.data->>'title')||' '||w.objective||' '||j.job_id||' '||w.work_id||' '||coalesce(j.session_id,'')),lower(?))>0",
       )
       params.push(args.query)
     }
@@ -191,14 +199,19 @@ export class WorkViews {
   protected refresh(workId: string) {
     const work = this.db
       .prepare(
-        'SELECT w.*,r.stamp FROM works w JOIN revisions r USING(work_id,work_revision) WHERE work_id=?',
+        `SELECT w.*,r.stamp,p.report_policy,p.expected_jobs FROM works w JOIN revisions r USING(work_id,work_revision)
+          LEFT JOIN work_reports p USING(work_id) WHERE w.work_id=?`,
       )
       .get(workId)!
     const latest = this.db
       .prepare(
         `SELECT data FROM (
       SELECT data,seq,row_number() OVER (
-        PARTITION BY data->>'root_job_id' ORDER BY (data->>'stage'='withdrawn' AND data->>'parent_job_id' IS NOT NULL),seq DESC
+        PARTITION BY data->>'root_job_id' ORDER BY
+        CASE WHEN data->>'stage'='withdrawn' AND data->>'parent_job_id' IS NOT NULL THEN 3
+             WHEN status='accepted' AND data->>'stage'='queued' THEN 1
+             WHEN status IN ('completed','failed','cancelled') THEN 2 ELSE 0 END,
+        CASE WHEN data->>'stage'='queued' THEN rowid ELSE -rowid END
       ) AS rank FROM jobs WHERE work_id=?
     ) WHERE rank=1 ORDER BY seq DESC`,
       )
@@ -209,9 +222,15 @@ export class WorkViews {
         this.db.prepare('SELECT data FROM jobs WHERE work_id=? ORDER BY seq DESC LIMIT 1').get(workId)!.data,
       ),
     )
+    const archived = !this.db
+      .prepare("SELECT 1 FROM jobs WHERE work_id=? AND coalesce(data->>'archived',0)=0 LIMIT 1")
+      .get(workId)
+    const finished = latest.filter((j) => terminal(j.status)).length
+    const expected = work.expected_jobs == null ? undefined : Number(work.expected_jobs)
+    const complete = expected !== undefined && expected === latest.length && finished === latest.length
     const acceptance = latest.some((j) => j.acceptance === 'failed')
       ? 'failed'
-      : latest.every((j) => j.acceptance === 'passed')
+      : (expected === undefined || complete) && latest.every((j) => j.acceptance === 'passed')
         ? 'passed'
         : 'pending'
     const highest = latest.reduce((p, j) => Math.min(p, priority(j)), 5)
@@ -236,6 +255,8 @@ export class WorkViews {
     if (attention.result?.change_gap) gaps.unshift(excerpt(attention.result.change_gap))
     if (attention.status === 'completed' && attention.acceptance !== 'passed' && !gaps.length)
       gaps.push('本次执行结束，尚未确认验收')
+    if (expected !== undefined && expected !== latest.length)
+      gaps.unshift(`已登记 ${latest.length} 项，计划 ${expected} 项，请核对工作范围`)
     const head = {
       work_id: workId,
       workspace_id: work.workspace_id,
@@ -248,6 +269,12 @@ export class WorkViews {
       latest_job: { job_id: current.job_id, status: current.status },
       attention_job: attention.job_id,
       acceptance,
+      archived,
+      report_policy: work.report_policy ?? undefined,
+      expected_jobs: expected,
+      completed: latest.filter((j) => j.status === 'completed').length,
+      finished,
+      group_finished: complete,
       root_count: latest.length,
       roots: latest
         .slice(0, 5)
@@ -258,7 +285,11 @@ export class WorkViews {
       decisions: decisions.slice(0, 4).map((row) => ({ ...row, text: excerpt(String(row.text)) })),
       interactions: (attention.interactions ?? [])
         .slice(0, 2)
-        .map((v: Data) => ({ kind: v.kind, channel: 'dsh-web' })),
+        .map((v: Data) =>
+          v.kind === 'question' && v.channel === 'dot'
+            ? { kind: v.kind, channel: v.channel, interaction_id: v.interaction_id, expires_at: v.expires_at }
+            : { kind: v.kind, channel: 'dsh-web' },
+        ),
       delivery: {
         job_id: attention.job_id,
         revision: attention.result?.revision,

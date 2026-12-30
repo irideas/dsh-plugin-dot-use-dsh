@@ -1,4 +1,4 @@
-# 0.3 验收方法
+# 0.5 验收方法
 
 以下为可复现的检查步骤。环境、执行时间、制品摘要和实际结果由安装者另记。真实工作编号、私有环境路径和对话内容不得放进公共示例。
 
@@ -17,14 +17,14 @@ npm run test:long
 
 `npm test` 会先构建。默认使用隔离模型，核对 HTTP MCP、会话、工作区范围、任务、重启、事件及审计。`test:tls` 使用本机 TLS 测试端点。验包脚本从锁定并已安装的依赖准备临时包，在空缓存下离线安装，再用真实 bundle 重跑 DSH Web。长任务测试包含持续两分钟以上的客户端断线场景。
 
-在安装了匹配的 Chromium 的环境执行 `npm run test:ui -- --package /absolute/plugin.tgz --output /absolute/new-directory`，可追加 `--chromium /absolute/browser`。脚本在独立 Web profile 验证安装、侧栏与「更多」、详情跳转、工作区选择、保存、重载、停用、恢复、移除和凭据不回显。工作记录和诊断分支使用两条连接的模拟快照，检查同名任务筛选、刷新后保持展开、窄屏、HTTP 200 携带工具错误和通知状态。
+在安装了匹配的 Chromium 的环境执行 `npm run test:ui -- --package /absolute/plugin.tgz --output /absolute/new-directory`，可追加 `--chromium /absolute/browser`。脚本在独立 Web profile 验证安装、侧栏与「更多」、详情跳转、工作区选择、保存、重载、停用、恢复、移除和凭据不回显。隔离数据库中写入示例历史，核对 3 条连接切换与 12 个标签查找、迟到回复、长文翻页、窄屏、HTTP 200 携带工具错误和通知状态。
 
 实际验收时另用普通 Codex 会话和独立客户端经不同授权连接读同一份历史样例。对照真实工作记录和审计区间，确认没有把共享的原生会话当作另一连接的委派。打开对应的原生会话，核对标题和正文。
 
 ## 扩展环境
 
-- 按[隧道指南](tunnel.md)设置 `DOT_WORK_TEST_TUNNEL_CLIENT`，才能运行官方客户端的离线验证。
-- 在满足[工程环境要求](operation.md#linux-工程命令与目录保护)的 Linux 主机设置 `DOT_WORK_TEST_ENGINEERING=1` 和 `DOT_WORK_BWRAP`。工程隔离未通过时保持禁用。
+- 按[隧道指南](tunnel.md)设置 `DOT_USE_DSH_TEST_TUNNEL_CLIENT`，才能运行官方客户端的离线验证。
+- 在满足[工程环境要求](operation.md#linux-工程命令与目录保护)的 Linux 主机设置 `DOT_USE_DSH_TEST_ENGINEERING=1` 和 `DOT_USE_DSH_BWRAP`。工程隔离未通过时保持禁用。
 - 明确记录跳过的用例。受控模型、独立客户端、真实 Dot、用户实际收到通知是四种不同证据。外部联调前确认数据和费用授权。
 
 ## 长结果与工具记录

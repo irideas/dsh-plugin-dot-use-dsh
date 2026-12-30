@@ -1,4 +1,9 @@
 const paths = {
+  down: 'm6 9 6 6 6-6',
+  close: 'm6 6 12 12M6 18 18 6',
+  search: 'M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2.3 5.7L22 22',
+  copy: 'M9 9h11v12H9zM5 15H3V3h11v2',
+  info: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v5M12 8v.1',
   chevron: 'm9 6 6 6-6 6',
   plus: 'M12 5v14M5 12h14',
   back: 'm11 5-7 7 7 7M4 12h16',

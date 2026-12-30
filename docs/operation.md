@@ -1,8 +1,8 @@
-# 0.3 安装与运维
+# 0.5 安装与运维
 
 [图文接入](getting-started.md) · [通道和通知排障](tunnel.md) · [验收](acceptance.md)
 
-版本组合为 `dot-work-with-dsh 0.3.0`、DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、ARM64。已有经核验的 tgz 可直接从第 2 节开始。
+版本组合为 `dot-use-dsh 0.5.0`、DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、ARM64。已有经核验的 tgz 可直接从第 2 节开始。
 
 ## 1. 构建与验包
 
@@ -14,7 +14,7 @@ npm run check
 npm test
 OUT="$(mktemp -d)"
 npm pack --pack-destination "$OUT"
-PKG="$OUT/dot-work-with-dsh-0.3.0.tgz"
+PKG="$OUT/dot-use-dsh-0.5.0.tgz"
 node scripts/fixture-package.ts "$PKG"
 ```
 
@@ -41,7 +41,7 @@ node --input-type=module <<'JS'
 import { readFileSync } from 'node:fs'
 const file = process.env.DSH_HOME + '/profiles/web/package.json'
 const p = JSON.parse(readFileSync(file, 'utf8'))
-const name = 'dot-work-with-dsh'
+const name = 'dot-use-dsh'
 if (!p.dependencies?.[name] || p.dsh?.profile?.bundles?.filter(x => x === name).length !== 1)
   throw Error('Web profile 未正确登记插件')
 console.log('Web profile 已登记插件')
@@ -52,7 +52,7 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 
 ## 3. 配置和授权
 
-**常规安装不需要设置环境变量。** 未导入站点配置时，插件首次加载尚未连接。到 DSH Web 的「Dot 连接 → 连接」添加连接。新建时「保存连接」仅保存，「保存并连接」会发起连接。自动连接另由「DSH 启动时自动连接」控制。DSH 的 `storageDomain` 保存连接清单（`dot_work_with_dsh`），`credentials` 管理独立 Key 或解析明确选用的 `OPENAI_API_KEY`。模型和模型凭据由 DSH 管理。配置、凭据和通道状态的核验方法见[通道指南](tunnel.md)。
+**常规安装不需要设置环境变量。** 未导入站点配置时，插件首次加载尚未连接。到 DSH Web 的「Dot 连接 → ＋」添加连接。新建时「保存连接」仅保存，「保存并连接」会发起连接。自动连接另由「DSH 启动时自动连接」控制。DSH 的 `storageDomain` 保存连接清单（`dot_use_dsh`），`credentials` 管理独立 Key 或解析明确选用的 `OPENAI_API_KEY`。模型和模型凭据由 DSH 管理。配置、凭据和通道状态的核验方法见[通道指南](tunnel.md)。
 
 最多保存 32 条连接，每条可选 1 至 32 个已登记工作区。工作区根要使用真实路径，不能是用户主目录、文件系统根目录，也不能与 `DSH_HOME`、站点状态目录或站点配置所在目录相互包含。若界面缺少工作区，先检查这些条件。「全部当前工作区」固定保存时的集合，只有再勾选「自动包含未来新增的工作区」才会自动扩大范围。先用不含敏感信息的副本，确认允许会话、文件、差异和工具结果发送给 Dot 及模型。
 
@@ -69,8 +69,8 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 - 如有站点预配置，用 `excludedNames` 指定工作区根下须屏蔽的一级名称。必须排除宿主实际加载的插件目录、调试记录及含私有资料的目录。此规则保护文件访问和工程快照，无法抹掉已有会话中的引用。新增链接或发布源目录时先复核保护范围。
 - `shell` 的 cwd 为相对目录，默认取工作区根。复制合法可见文本，忽略隐藏项、软硬链接、敏感内容、会触发脱敏的文件（包括含 URL 的清单）、node_modules 和大于 2 MiB 的文件。累计达到 1000 个文件或 32 MiB 时拒绝。选子项目只复制该子树。
 - 使用经校验的 Linux x64 bubblewrap 和无凭据的环境。通过 `/bin/sh -c` 在临时副本中执行命令文本。隔离由文件挂载、进程与网络命名空间提供，不按命令名称筛选。禁用外网，30 秒墙钟上限，单进程 CPU 15 秒，累计输出超过 128 KiB 中止。仅适用本机已有工具和不需要安装外部依赖的项目。Git 可在副本内初始化并检查，原仓库历史、索引与远程凭据均不进入副本。命令产生的变更在退出后丢弃。要保存源码仍用 write、edit。
-- 验证命令为 `DOT_WORK_TEST_ENGINEERING=1 DOT_WORK_BWRAP="$BWRAP" node --test test/integration/engineering-host.test.ts`。更换 DSH 安装树、系统工具或 bwrap 时复核程序来源、摘要和运行权限。验证失败时关闭工程命令，不得回退到宿主机直接执行。shell 退出码单独留证，不证明交付版本通过验收。
-- 工程执行要求非 root 用户、Linux 用户命名空间、`/usr/bin/prlimit`、`/usr/bin/ps`、Git、Node 和同目录的 npm。默认从 DSH CLI 安装树查找 `.bin/bwrap`，也可用 `DOT_WORK_BWRAP` 指定绝对路径，测试宿主须显式指定。默认校验内置摘要，其他发行构建须先独立审查并通过 `DOT_WORK_BWRAP_SHA256` 固定其 SHA-256。任何前置不满足时拒绝执行。
+- 验证命令为 `DOT_USE_DSH_TEST_ENGINEERING=1 DOT_USE_DSH_BWRAP="$BWRAP" node --test test/integration/engineering-host.test.ts`。更换 DSH 安装树、系统工具或 bwrap 时复核程序来源、摘要和运行权限。验证失败时关闭工程命令，不得回退到宿主机直接执行。shell 退出码单独留证，不证明交付版本通过验收。
+- 工程执行要求非 root 用户、Linux 用户命名空间、`/usr/bin/prlimit`、`/usr/bin/ps`、Git、Node 和同目录的 npm。默认从 DSH CLI 安装树查找 `.bin/bwrap`，也可用 `DOT_USE_DSH_BWRAP` 指定绝对路径，测试宿主须显式指定。默认校验内置摘要，其他发行构建须先独立审查并通过 `DOT_USE_DSH_BWRAP_SHA256` 固定其 SHA-256。任何前置不满足时拒绝执行。
 
 ### 可选的站点预配置
 
@@ -78,10 +78,10 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 
 | 变量 | 用途 |
 |---|---|
-| `DOT_WORK_CONFIG` | 指向私有 JSON 的绝对路径。按需固定本机入口、状态目录、凭据引用、排除规则和模型约束。[示例](../config/example.json)默认关闭，路径、模型和 ID 仅为占位符 |
-| `DOT_WORK_TUNNEL_ID` | 配合站点配置引导首次导入。导入后连接清单和工作区范围由 DSH 页面管理，不通过反复修改该变量更新 |
-| `DOT_WORK_TUNNEL_CLIENT` | 可选站点默认的可信官方可执行文件绝对路径。未指定时可自动准备 |
-| `DOT_WORK_TUNNEL_PROXY` | 可选站点默认的回环 HTTP 代理。也用于原生模式的事件出站。单条连接上的代理只管该隧道客户端 |
+| `DOT_USE_DSH_CONFIG` | 指向私有 JSON 的绝对路径。按需固定本机入口、状态目录、凭据引用、排除规则和模型约束。[示例](../config/example.json)默认关闭，路径、模型和 ID 仅为占位符 |
+| `DOT_USE_DSH_TUNNEL_ID` | 配合站点配置引导首次导入。导入后连接清单和工作区范围由 DSH 页面管理，不通过反复修改该变量更新 |
+| `DOT_USE_DSH_TUNNEL_CLIENT` | 可选站点默认的可信官方可执行文件绝对路径。未指定时可自动准备 |
+| `DOT_USE_DSH_TUNNEL_PROXY` | 可选站点默认的回环 HTTP 代理。也用于原生模式的事件出站。单条连接上的代理只管该隧道客户端 |
 
 - 私有目录放在仓库和工作区之外，权限 `0700`。配置与凭据文件由运行用户持有，单链接、权限 `0600`。`credentialRef` 指向本机 MCP 的令牌引用名，不能填 Web 登录令牌、模型或通道 Key。固定端口选空闲回环端口。`stateDir` 只允许一个宿主写入。
 - 导入时 `workspaceBindings` 只接受 `workspace`，按 DSH 登记 ID 和真实路径双重核对。同一导入连接的工程命令设置须一致。导入连接使用 DSH 的 `OPENAI_API_KEY`，须预先验证运行权限。`allowedModels` 建议写完整 `provider/model`。用 `harness_list_models` 确认可见目录，实际可调用性要用单独的获准任务验证。
@@ -102,13 +102,13 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 
 ## 5. 完成通知
 
-原生模式默认支持向官方回调地址投递事件。请在 Dot 中明确要求「完成后在这里通知我」。只有 Dot 建立并验证订阅后才会投递。按 `job_id` 对照「工作记录」、`harness_get_task` 的 `notifications` 和 Dot 实际回复。详见[回调与延迟排查](tunnel.md#完成通知)。
+原生模式默认支持向官方回调地址投递事件。请在 Dot 中明确要求「完成后在这里通知我」。客户端须建立并验证订阅。按 `job_id` 对照「工作」、`harness_get_task` 的 `notifications` 和 Dot 实际回复。详见[回调与延迟排查](tunnel.md#完成通知)。
 
 ## 6. 维护、停用和恢复
 
 1. **维护前**确认没有新委派，核对在途任务、未决交互和订阅。维护单条连接时在界面断开该连接。断开通道无法撤销已送入 DSH 的操作。删除本地连接不会删除 OpenAI 的 Tunnel，弃用时另行撤销平台授权。
 2. **备份**在宿主停稳后保存 Web profile 登记与锁文件、制品、StorageDomain 配置、完整插件状态目录、原生会话和工作区。凭据另行受控保管。不要只复制运行中的 SQLite 主文件。站点模式另存配置和引用。重启可能刷新 DSH Web 登录链接。
-3. **卸载**停机后按第 2 节运行身份执行 `"$DSH" plugin --profile web remove dot-work-with-dsh`，核对登记、其他插件和适用的站点变量，启动 Web 并确认本插件入口及托管客户端均已退出。
+3. **卸载**停机后按第 2 节运行身份执行 `"$DSH" plugin --profile web remove dot-use-dsh`，核对登记、其他插件和适用的站点变量，启动 Web 并确认本插件入口及托管客户端均已退出。
 4. **恢复**先隔离外发和新请求，再恢复匹配的制品与一致快照。核对当前授权、连接归属、目录身份、原生会话、待核回执和订阅。版本、路径或身份变化时停止并保留副本，不绕过绑定校验、不覆盖整个 DSH_HOME。逐项核实 `needs_check`，禁止自动重派。
 
 ## 7. 长结果与调用审计
@@ -132,7 +132,7 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 日常从[工作记录和诊断](getting-started.md#records)查看近期活动。核验长文是否逐段读取时，用实例运行用户在同版源码或安装包根目录执行下列命令。`CONNECTION_ID` 为插件内部连接 ID，区别于 Tunnel ID。`JOB` 填完整任务号，`SINCE` 填带时区的 ISO 时间。以下使用默认状态目录，站点模式改用配置的 `stateDir`。
 
 ```bash
-STATE="$DSH_HOME/dot-work-with-dsh/state"
+STATE="$DSH_HOME/dot-use-dsh/state"
 node scripts/audit.mjs --state "$STATE" --connection "$CONNECTION_ID" --job "$JOB" --since "$SINCE" --coverage --limit 500
 node scripts/audit.mjs --state "$STATE" --connection "$CONNECTION_ID" --tool harness_read_result --limit 20
 ```

@@ -39,7 +39,7 @@ console.log('SHA-256', createHash('sha256').update(bytes).digest('hex'))
 const pkg = JSON.parse(execFileSync('tar', ['-xOzf', tgz, 'package/package.json'], { encoding: 'utf8' }))
 const lock = JSON.parse(await readFile(join(projectRoot, 'package-lock.json'), 'utf8'))
 assert.equal(lock.lockfileVersion, 3)
-assert.equal(pkg.name, 'dot-work-with-dsh')
+assert.equal(pkg.name, 'dot-use-dsh')
 assert.equal(pkg.version, lock.packages[''].version)
 assert.deepEqual(pkg.dependencies, lock.packages[''].dependencies)
 const manifest = { private: true, fixture, dependencies: { [pkg.name]: 'file:fixture.tgz' } }
@@ -97,6 +97,6 @@ execFileSync('npm', ['ci', '--offline', '--no-audit', '--no-fund', '--omit=dev',
 if (existsSync(join(cwd, 'node_modules/@deepseek-ai/dsh'))) throw Error('DSH was bundled')
 execFileSync(process.execPath, ['--test', 'test/host/web.test.ts', 'test/integration/long-result.test.ts'], {
   cwd: projectRoot,
-  env: { ...process.env, DOT_TEST_PACKAGE_DIR: join(cwd, 'node_modules/dot-work-with-dsh') },
+  env: { ...process.env, DOT_TEST_PACKAGE_DIR: join(cwd, 'node_modules/dot-use-dsh') },
   stdio: 'inherit',
 })

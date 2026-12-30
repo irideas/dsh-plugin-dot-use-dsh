@@ -51,7 +51,7 @@ const configSchema = z.strictObject({
   admission: z.boolean(),
   stateDir: absolute,
   port: z.number().int().min(0).max(65535),
-  credentialRef: z.string().regex(/^DOT_WORK_[A-Z0-9_]+$/),
+  credentialRef: z.string().regex(/^DOT_USE_DSH_[A-Z0-9_]+$/),
   connectionId: identifier,
   workspaceBindings: z.array(bindingSchema).min(1).max(32),
   timeoutMs: z.number().int().min(1000).max(86400000).optional(),
@@ -68,7 +68,7 @@ const configSchema = z.strictObject({
       callbackHosts: z.array(z.string().min(1)).max(6).optional(),
       keyRef: z
         .string()
-        .regex(/^DOT_WORK_[A-Z0-9_]+$/)
+        .regex(/^DOT_USE_DSH_[A-Z0-9_]+$/)
         .optional(),
       proxy: z.string().optional(),
       dns: z.literal('google-doh').optional(),

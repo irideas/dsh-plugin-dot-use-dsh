@@ -29,21 +29,21 @@ test('sandbox defaults are pinned to the launching CLI installation, never PATH 
 
 test('operator overrides must select a normalized absolute executable and a pinned SHA-256', () => {
   assert.deepEqual(
-    bwrapConfig({ DOT_WORK_BWRAP: '/usr/bin/bwrap', DOT_WORK_BWRAP_SHA256: 'A'.repeat(64) }, entry),
+    bwrapConfig({ DOT_USE_DSH_BWRAP: '/usr/bin/bwrap', DOT_USE_DSH_BWRAP_SHA256: 'A'.repeat(64) }, entry),
     {
       executable: '/usr/bin/bwrap',
       digest: 'a'.repeat(64),
     },
   )
-  assert.equal(bwrapConfig({ DOT_WORK_BWRAP: '/usr/bin/bwrap' }).digest, pin)
+  assert.equal(bwrapConfig({ DOT_USE_DSH_BWRAP: '/usr/bin/bwrap' }).digest, pin)
   for (const path of ['', 'bwrap', './bwrap', '../bin/bwrap', '/test/../bin/bwrap', '/test/bin/bwrap\n']) {
-    assert.throws(() => bwrapConfig({ DOT_WORK_BWRAP: path }, entry), {
+    assert.throws(() => bwrapConfig({ DOT_USE_DSH_BWRAP: path }, entry), {
       code: 'HOST_UNAVAILABLE',
       message: 'BWRAP_PATH_INVALID',
     })
   }
   for (const value of ['', 'abcd', 'Z'.repeat(64), pin + '0']) {
-    assert.throws(() => bwrapConfig({ DOT_WORK_BWRAP_SHA256: value }, entry), {
+    assert.throws(() => bwrapConfig({ DOT_USE_DSH_BWRAP_SHA256: value }, entry), {
       code: 'HOST_UNAVAILABLE',
       message: 'BWRAP_DIGEST_INVALID',
     })

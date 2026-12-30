@@ -1,6 +1,6 @@
 import { realpath, stat } from 'node:fs/promises'
 import { Fault, type Binding, type Data, type Job, type NativeHost, type Observation } from '../types.ts'
-import { GUARD_PRESET, protectAgent } from '../guard/index.ts'
+import { agentQuestions, GUARD_PRESET, protectAgent } from '../guard/index.ts'
 import { assertHeader, member, nativeHistory, workspace } from './history.ts'
 import { assertSelected, listModels, selectRoute } from './models.ts'
 import { ReceiptFold, type Event } from './observation.ts'
@@ -17,6 +17,7 @@ export const inject = [
   'typert',
   'typertGateway',
   'workingDirectory',
+  'userQuestions',
 ]
 const permission = 'workspace-write'
 
@@ -167,7 +168,7 @@ export function createNativeHost(ctx: Data): NativeHost {
     if (!j.parent_job_id && pinnedSeq === undefined) throw new Fault('EXECUTION_UNKNOWN')
     assertPrior(j, cut.events, b.root, pinnedSeq)
     assertSelected(b, agent, j)
-    await protectAgent(agent, b.root, j.rpc_id, content)
+    await protectAgent(agent, b.root, j.rpc_id, content, j)
     if (checkedAgent(b, id) !== agent) throw new Fault('BINDING_CHANGED')
     assertIdle(agent, cut.events)
     assertSelected(b, agent, j)
@@ -223,12 +224,37 @@ export function createNativeHost(ctx: Data): NativeHost {
         )
     }
     const view = fold.view(true, pending)
+    if (view.status === 'waiting_input' || view.status === 'running') {
+      const question = agentQuestions(agent)?.interaction(j, (id) => fold.questionOpen(id))
+      if (question) {
+        view.status = 'waiting_input'
+        view.stage = 'question'
+        const others = view.interactions ?? []
+        const index = others.findIndex((i) => i.kind === 'question')
+        if (index >= 0) others.splice(index, 1)
+        view.interactions = [question, ...others]
+      }
+    }
     if (view.persisted === false) {
       await flush(session)
       member(ctx, b, id)
       view.persisted = true
     }
     return view
+  }
+
+  async function answerQuestion(b: Binding, j: Job, args: Data, usable: () => boolean) {
+    await verify(b, true)
+    const id = sessionId(b, j)
+    member(ctx, b, id)
+    using cut = await readCut(id)
+    const agent = checkedAgent(b, id)
+    assertSelected(b, agent, j)
+    const fold = liveFold(b, agent.session, j.rpc_id, cut)
+    const inbox = agentQuestions(agent)
+    if (!inbox || fold.view(true).status !== 'running' || agent.status !== 'running')
+      throw new Fault('INTERACTION_EXPIRED')
+    return inbox.answer(j, args, usable, (call) => fold.questionOpen(call))
   }
 
   async function cancel(b: Binding, j: Job): Promise<Observation> {
@@ -268,6 +294,7 @@ export function createNativeHost(ctx: Data): NativeHost {
     verify,
     create,
     prompt,
+    answerQuestion,
     observe,
     cancel,
     async listModels(b, args) {
@@ -310,6 +337,7 @@ export function listenNative(ctx: Data, onSessionId: (id: string) => void): () =
         'turn/end',
         'user/message',
         'agent/inbox/spliced',
+        'tool/call',
         'tool/result',
         'approval/asked',
         'approval/decided',

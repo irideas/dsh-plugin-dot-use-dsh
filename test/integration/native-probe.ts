@@ -109,6 +109,7 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests, stage,
     assert.equal(infer.model, 'fixture-alt')
     assert.equal(infer.reasoning_effort, 'high')
     assert.deepEqual(infer.tools.map((t: Data) => t.function.name).sort(), [
+      'ask_user_question',
       'edit',
       'list',
       'read',
@@ -198,6 +199,118 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests, stage,
     const devHistory = await host.readSession(b, development.session_id, {})
     assert.ok(devHistory.items.some((item) => item.tool === 'run_tests'))
     assert.ok(notified.has(job.session_id!))
+    const ask = async () => {
+      const current = {
+        ...job,
+        session_id: 'session-' + randomUUID(),
+        connection_id: 'fixture',
+        job_id: randomUUID(),
+        attempt_id: randomUUID(),
+        rpc_id: randomUUID(),
+      }
+      await host.create(b, current)
+      await host.prompt(b, current, 'DOT_CALC_ASK')
+      const observed = await finished(current)
+      assert.equal(observed.status, 'waiting_input', JSON.stringify(observed))
+      assert.equal(observed.interactions?.length, 1)
+      const question = observed.interactions![0]
+      assert.equal(question.channel, 'dot')
+      assert.ok(Date.parse(question.expires_at) > Date.now())
+      assert.deepEqual(
+        question.questions.map((q: Data) => q.id),
+        ['format', 'theme', 'note'],
+      )
+      assert.equal(question.questions[1].multiSelect, true)
+      const args = {
+        job_id: current.job_id,
+        interaction_id: question.interaction_id,
+        answers: [
+          { id: 'format', selected: ['PDF'] },
+          { id: 'theme', selected: ['Blue', 'Red'] },
+          { id: 'note', selected: [], custom: 'Include table' },
+        ],
+      }
+      return { current, args }
+    }
+    const [left, right] = await Promise.all([ask(), ask()])
+    const answerQuestion = (j: Job, args: Data, allowed = true) =>
+      host.answerQuestion!(b, j, args, () => allowed)
+    assert.notEqual(left.args.interaction_id, right.args.interaction_id)
+    assert.ok(
+      ctx.typertGateway
+        .getPendingRemoteEvents()
+        .some((e: Data) => e.agentId === left.current.session_id && e.event === 'user-questions/request'),
+    )
+    await assert.rejects(answerQuestion(left.current, { ...right.args, job_id: left.current.job_id }), {
+      code: 'INTERACTION_EXPIRED',
+    })
+    for (const key of ['attempt_id', 'connection_id'])
+      await assert.rejects(answerQuestion({ ...left.current, [key]: randomUUID() }, left.args), {
+        code: 'INTERACTION_EXPIRED',
+      })
+    await assert.rejects(answerQuestion(left.current, left.args, false), { code: 'SCOPE_DENIED' })
+    const [format, theme, note] = left.args.answers
+    for (const answers of [
+      [format, theme],
+      [format, theme, format],
+      [format, theme, { ...note, custom: ' ' }],
+      [{ ...format, selected: ['DOCX'] }, theme, note],
+      [{ ...format, selected: ['HTML', 'PDF'] }, theme, note],
+      [format, { ...theme, selected: ['Red', 'Red'] }, note],
+      [format, theme, { ...note, intent: 'approval' }],
+    ])
+      await assert.rejects(answerQuestion(left.current, { ...left.args, answers }), {
+        code: 'INVALID_ARGUMENT',
+      })
+    assert.deepEqual(await answerQuestion(left.current, left.args), {
+      interaction_id: left.args.interaction_id,
+      accepted: true,
+      applied: false,
+    })
+    assert.equal((await host.observe(b, right.current)).status, 'waiting_input')
+    const done = await finished(left.current)
+    assert.equal(done.status, 'completed', JSON.stringify(done))
+    assert.deepEqual(done.turns, [1])
+    assert.equal(
+      done.result?.question_receipts?.[0]?.interaction_id,
+      left.args.interaction_id,
+      JSON.stringify(done),
+    )
+    assert.equal(done.result?.question_receipts?.[0]?.channel, 'dot')
+    assert.equal(done.result?.question_receipts?.[0]?.applied, true)
+    assert.ok(
+      requests.some((r: Data) =>
+        r.messages.some(
+          (m: Data) =>
+            m.role === 'tool' &&
+            m.content?.includes('Include table') &&
+            !m.content.includes(left.args.interaction_id),
+        ),
+      ),
+    )
+    await assert.rejects(answerQuestion(left.current, left.args), { code: 'INTERACTION_EXPIRED' })
+    await host.cancel(b, right.current)
+    for (let n = 0; n < 100 && ctx.agents.get(right.current.session_id).status !== 'idle'; n++) await wait(10)
+    assert.equal((await host.observe(b, right.current)).status, 'cancelled')
+    await assert.rejects(answerQuestion(right.current, right.args), { code: 'INTERACTION_EXPIRED' })
+    assert.equal(
+      ctx.typertGateway
+        .getPendingRemoteEvents()
+        .some((e: Data) => [left.current.session_id, right.current.session_id].includes(e.agentId)),
+      false,
+    )
+    const webAnswer = Promise.withResolvers<Data>()
+    const stopWeb = ctx.on('user-questions/request', () => webAnswer.promise, { prepend: true })
+    try {
+      const web = await ask()
+      webAnswer.resolve({ answers: web.args.answers })
+      await ctx.agents.get(web.current.session_id).whenIdle()
+      const status = await host.observe(b, web.current)
+      assert.equal(status.result?.question_receipts?.[0]?.channel, 'dsh-web', JSON.stringify(status))
+      await assert.rejects(answerQuestion(web.current, web.args), { code: 'INTERACTION_EXPIRED' })
+    } finally {
+      stopWeb()
+    }
     const tamper = {
       ...job,
       model_id: undefined,

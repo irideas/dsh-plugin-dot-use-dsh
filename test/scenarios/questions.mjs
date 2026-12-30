@@ -7,7 +7,14 @@ const search = [
   'search_messages',
   'read_session',
 ]
-const writes = ['start_task', 'followup_task', 'cancel_task']
+const writes = [
+  'start_task',
+  'followup_task',
+  'cancel_task',
+  'archive_task',
+  'answer_question',
+  'acknowledge_event',
+]
 const visible = [
   'status',
   'overview',
@@ -25,6 +32,8 @@ const visible = [
   'read_diff',
   'list_models',
   'read_result',
+  'review_delivery',
+  'wait_tasks',
   ...writes,
 ]
 export const tools = visible.map((name) => 'harness_' + name)

@@ -5,13 +5,18 @@ import { published } from '../events/protocol.ts'
 import { toolNames } from './catalog.ts'
 import type { Data } from '../types.ts'
 
-const trace = channel('dot-work-with-dsh.mcp.observation')
+const trace = channel('dot-use-dsh.mcp.observation')
 const methods = new Set([
   'server/discover',
   'initialize',
   'notifications/initialized',
   'tools/list',
   'tools/call',
+  'resources/list',
+  'resources/read',
+  'resources/templates/list',
+  'prompts/list',
+  'prompts/get',
   'events/list',
   'events/subscribe',
   'events/unsubscribe',
@@ -27,6 +32,8 @@ const codes = new Set([
   'ID_CONFLICT',
   'INTERNAL_ERROR',
   'INVALID_ARGUMENT',
+  'INTERACTION_EXPIRED',
+  'CANCELLED',
   'LIMIT_EXCEEDED',
   'MODEL_UNAVAILABLE',
   'NOT_FOUND',

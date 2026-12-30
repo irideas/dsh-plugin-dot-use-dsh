@@ -1,161 +1,317 @@
 import assert from 'node:assert/strict'
+import { dirname, join, sep } from 'node:path'
+import { realpath, writeFile } from 'node:fs/promises'
+import { Journal } from '../../src/work/index.ts'
+import { Events } from '../../src/events/index.ts'
+import { pin } from '../../src/policy/config.ts'
+import { changes, snapshot } from '../../src/files/changes.ts'
+import { createAudit } from '../../src/audit/store.ts'
 
-export async function exerciseRecords(page: any, panel: any, capture: (s: string) => Promise<void>) {
-  const routePath = '**/api/dotWorkAdmin/call'
-  const at = '2026-01-26T07:15:42Z'
-  let received = false
-  const serve = async (route: any) => {
-    const req = route.request().postDataJSON()
-    assert.equal(req.payload.args.request.action, 'get')
-    const job = {
-      job_id: 'job_a',
-      work_id: 'work_sample',
-      session_id: 'session-offline',
-      title: '订单对账检查',
-      workspace: 'demo',
-      created: at,
-      updated_at: at,
-      status: 'completed',
-      acceptance: 'pending',
-    }
-    const d = {
-      event: 'work.completed',
-      subscription: 'active',
-      activated: '2026-01-26T07:12:11Z',
-      queued: at,
-      sent: at,
-      attempts: 1,
-    }
-    const first = {
-      id: 'a',
-      name: '研发协作',
-      attached: true,
-      recent: [
-        {
-          ...job,
-          notifications: {
-            occurred: at,
-            deliveries: [
-              {
-                ...d,
-                status: received ? 'received' : 'pending',
-                received: received ? '2026-01-26T07:15:43Z' : undefined,
-              },
-            ],
-          },
-        },
-        {
-          ...job,
-          title: '确认发布范围',
-          job_id: 'job_c',
-          status: 'waiting_input',
-          notifications: { deliveries: [] },
-        },
-        { ...job, title: '回归测试', job_id: 'job_d', status: 'running', notifications: { deliveries: [] } },
-      ],
-      activity: [
-        {
-          id: 1,
-          tool: 'harness_read_result',
-          at,
-          status: 200,
-          duration: 12,
-          failed: true,
-          code: 'SCOPE_DENIED',
-        },
-        { id: 2, tool: 'harness_list_sessions', at, status: 200, duration: 32, failed: false },
-      ],
-      status: { state: 'ready' },
-    }
-    const second = {
-      id: 'b',
-      name: '测试协作',
-      attached: true,
-      recent: [
-        {
-          ...job,
-          job_id: 'job_b',
-          notifications: { occurred: at, deliveries: [{ ...d, status: 'failed', error: 'timeout' }] },
-        },
-      ],
-      activity: [],
-      status: { state: 'ready' },
-    }
-    const data = {
-      version: '0.3.0',
-      clientVersion: '0.0.23',
-      platform: 'linux-x64',
-      connections: [first, second],
-      workspaces: [{ id: 'demo', name: '培训样例' }],
-      key: { configured: false },
-    }
-    await route.fulfill({
-      json: { type: 'server-response', rpcId: req.rpcId, result: { ok: true, value: { ok: true, data } } },
-    })
-  }
-  const click = (name: string) => panel.getByRole('button', { name, exact: true }).click()
-  const record = panel.locator('.dw-record')
-  const find = (s: string) => panel.getByText(s, { exact: true }).first().waitFor()
-  const search = panel.getByRole('searchbox')
-  await page.route(routePath, serve)
+const content =
+  Array.from(
+    { length: 95 },
+    (_, i) =>
+      '第 ' +
+      (i + 1) +
+      ' 题 · 如何验证订单同步？\n请覆盖有效请求、重复提交与网络重试，说明如何确认每笔交易只处理一次。\n',
+  ).join('\n') + '末题校验 · 完成'
+async function examples(home: string, root: string, workspace: string, ids: string[]) {
+  const stateDir = join(home, 'dot-use-dsh/state')
+  const dir = dirname(home)
+  assert(dir.split(sep).at(-1)?.startsWith('dot-ui-'))
+  assert.equal(await realpath(root), root)
+  assert.ok(root.startsWith(dir + sep), 'Must use a disposable DSH workspace')
+  const before = await snapshot(root)
+
+  const path = '接口测试.md'
+  await writeFile(join(root, path), content, { flag: 'wx' })
+  const after = await snapshot(root)
+  const diff = changes(before, after).find((c) => c.path === path)
+  assert(diff?.sha256)
+  const journal = new Journal(stateDir)
+  const events = new Events(journal.db)
+  journal.emit = (e) => events.record(e)
+  const args = { workspace_id: workspace, binding_key: pin(root) }
+  const db = journal.db
   try {
-    await click('工作记录')
-    await click('刷新')
-    await find('确认发布范围')
-    await click('待处理')
-    assert.equal(await record.count(), 1)
-    await click('进行中')
-    await find('回归测试')
-    await click('全部')
-    await search.fill('订单')
-    assert.equal(await record.count(), 2)
-    await panel.getByLabel('筛选连接').selectOption('a')
-    assert.equal(await record.count(), 1)
-    await record.getByRole('button').click()
-    await find('等待重试')
-    assert.ok(await panel.getByRole('button', { name: '会话不可用' }).isDisabled())
-    received = true
-    await click('刷新')
-    await find('平台已接收')
-    await find('验收 · 待复核')
-    assert.equal(await search.inputValue(), '订单')
-    await panel.getByLabel('筛选连接').selectOption('')
-    await search.fill('')
-    await record.first().getByRole('button').click()
-    await capture('07-work')
-    await search.fill('job_b')
-    await record.getByRole('button').click()
-    assert.match(await record.innerText(), /回调超时/)
-    await click('诊断')
-    await click('异常')
-    assert.equal(await record.count(), 1)
-    await record.getByRole('button').click()
-    await find('200')
-    await find('权限不足')
-    await capture('10-calls')
-    assert.match(await record.innerText(), /SCOPE_DENIED/)
-    await click('通知投递')
-    await click('异常')
-    assert.equal(await record.count(), 1)
-    await record.getByRole('button').click()
-    assert.match(await record.innerText(), /job_b/)
-    await click('全部')
-    await record.first().getByRole('button').click()
-    await capture('08-delivery')
-    await page.setViewportSize({ width: 375, height: 740 })
-    await page.emulateMedia({ colorScheme: 'dark' })
-    await capture('09-delivery-mobile')
-    assert.ok(
-      await panel.locator('.dw-scroll').evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1),
-    )
-    await page.setViewportSize({ width: 1440, height: 1000 })
-    await page.emulateMedia({ colorScheme: 'light' })
+    for (const [i, connectionId] of ids.entries()) {
+      const owner = { connectionId, workspaceIds: [workspace] }
+      const tasks =
+        i === 0
+          ? ['接口测试', 'SQL 查询', 'Git 协作']
+          : i === 1
+            ? ['测试通道 · 复核数据库版本']
+            : ['协作组 · 校对术语']
+      if (!i)
+        for (const task of ['发布前检查', '结算异常复盘']) {
+          const job = journal.submit(owner, { ...args, task, request_id: task })
+          journal.claim(job.job_id)
+          journal.observe(job.job_id, {
+            status: 'completed',
+            stage: 'turn_end',
+            seq: 5,
+            result: { text: '复核完成' },
+          })
+        }
+      let work = {}
+      for (const task of tasks) {
+        const j = journal.submit(owner, {
+          ...args,
+          task,
+          request_id: task,
+          ...(Object.keys(work).length
+            ? work
+            : {
+                context_update: { objective: '新人培训题库' },
+                report_policy: 'all',
+                expected_jobs: tasks.length,
+              }),
+        })
+        journal.claim(j.job_id)
+        const failed = task === 'SQL 查询' || i === 2
+        const file = task === '接口测试'
+        const observed = journal.observe(j.job_id, {
+          status: failed ? 'failed' : 'completed',
+          stage: 'turn_end',
+          seq: 6,
+          reason: failed
+            ? i
+              ? '工作区写入冲突，稍后重试'
+              : '未指定目标数据库。请确认版本后继续。'
+            : undefined,
+          changes: file ? [{ ...diff, attributed: true }] : [],
+          result: failed ? undefined : { text: '题目已整理，请核对原始交付物。', revision: after.revision },
+        })
+        work = { work_id: j.work_id, expected_work_revision: observed.work_revision }
+        if (!file) continue
+        const event = db
+          .prepare("SELECT id,revision,occurred FROM dw_events WHERE job=? AND kind='work.completed'")
+          .get(j.job_id)!
+        const t = Number(event.occurred)
+        db.prepare(
+          "INSERT INTO dw_subscriptions(id,owner,workspace,work,job,kind,destination,expires,state,verified_at,activated_at) VALUES('example',?,?,?,?,'work.completed','example',?,'ended',?,?)",
+        ).run(connectionId, workspace, j.work_id, j.job_id, t + 1000, t - 60000, t - 50000)
+        db.prepare(
+          "INSERT INTO dw_outbox(subscription,event,status,attempts,nextAttempt,queued_at,sent_at,acknowledged_at,delivery_reason) VALUES('example',?,'received',1,0,?,?,?,'live')",
+        ).run(event.id, t, t + 1, t + 2)
+        db.prepare(
+          "INSERT INTO dw_receipts(owner,event_id,job_id,revision,request_id,outcome,handled_at) VALUES(?,?,?,?,'example','processed',?)",
+        ).run(connectionId, event.id, j.job_id, event.revision, t + 3)
+      }
+    }
+    const audit = createAudit(stateDir, ids[0], {}, undefined, [workspace])!
+    try {
+      for (const tool of ['harness_list_sessions', 'harness_read_result'])
+        audit.record(
+          {
+            tool,
+            method: 'tools/call',
+            started: performance.now() - 20,
+            status: 200,
+            isError: tool === 'harness_read_result',
+            code: tool === 'harness_read_result' ? 'SCOPE_DENIED' : undefined,
+          },
+          {},
+          {},
+          'internal',
+        )
+    } finally {
+      audit.close()
+    }
   } finally {
-    await page.unroute(routePath, serve)
+    events.close()
+    journal.close()
   }
-  await click('刷新')
-  await find('没有匹配的结束通知订阅记录。')
+}
+
+export async function exerciseRecords(
+  page: any,
+  panel: any,
+  capture: (s: string) => Promise<void>,
+  home: string,
+  key: string,
+  restart: (seed: () => Promise<void>) => Promise<void>,
+) {
+  const control = (action: string) => panel.locator('[data-action="' + action + '"]')
+  const input = (name: string) => panel.locator('[name="' + name + '"]')
+  const rows = panel.locator('[data-connection]')
+  const add = async (i: number, name: string) => {
+    await control('add').click()
+    await input('name').fill(name)
+    await input('tunnelId').fill('tunnel_fixture_secondary_' + i)
+    await input('key').fill(key + '-' + i)
+    await input('workspace').first().check()
+    await control('save').click()
+    await rows.nth(i).waitFor()
+  }
+  await add(1, '团队 · 测试通道')
+  await add(2, '协作组 · 主通道')
+  const ids = await rows.evaluateAll((buttons: HTMLElement[]) => buttons.map((b) => b.dataset.connection))
+  await control('tab-settings').click()
+  await control('edit').click()
+  const workspace = await input('workspace').first().inputValue()
+  const root = await panel.locator('.dw-list .dw-row .dw-fine').first().innerText()
+  await input('key').fill(key + '-not-saved')
+  await rows.first().click()
+  await control('stay').click()
+  await rows.first().click()
+  await control('leave').click()
+  await restart(() => examples(home, root, workspace, ids))
+  await rows.first().click()
+  const find = (s: string) => panel.getByText(s, { exact: true }).first().waitFor()
+  await find('SQL 查询')
+  await capture('07-work')
+  assert.ok(
+    await rows.evaluateAll((buttons: HTMLElement[]) =>
+      buttons.every((b) => {
+        const label = b.querySelector('strong')!
+        return label.scrollWidth <= label.clientWidth
+      }),
+    ),
+  )
+  await page.setViewportSize({ width: 1440, height: 710 })
+  const workSearch = panel.getByLabel('搜索工作')
+  await workSearch.fill('培训')
+  await find('Git 协作')
+  await control('job').first().click()
+  await find('会话不可用')
+  const scroll = panel.locator('.dw-scroll')
+  await scroll.evaluate((el: HTMLElement) => {
+    el.scrollTop = 120
+  })
+  await page.waitForFunction(() => document.querySelector('.dw-scroll')!.scrollTop >= 119)
+  await rows.nth(1).click()
+  await find('测试通道 · 复核数据库版本')
+  assert.equal(await panel.getByText('SQL 查询', { exact: true }).count(), 0)
+  await control('tab-events').click()
+  await rows.first().click()
+  await find('会话不可用')
+  assert.equal(await workSearch.inputValue(), '培训')
+  await page.waitForFunction(() => document.querySelector('.dw-scroll')!.scrollTop >= 119)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await rows.nth(1).click()
+  assert.equal(await control('tab-events').getAttribute('aria-pressed'), 'true')
+  await rows.first().click()
+  const rpc = '**/api/dotUseDshAdmin/call'
+  const late = Promise.withResolvers<void>()
+  const sent = Promise.withResolvers<void>()
+  const done = Promise.withResolvers<void>()
+  let held = false
+  const delay = async (route: any) => {
+    const request = route.request().postDataJSON().payload.args.request
+    if (held || request.action !== 'work.detail' || request.payload.id !== ids[0]) return route.continue()
+    held = true
+    const response = await route.fetch()
+    const json = await response.json()
+    json.result.value.data.work.title = '不应出现的旧工作详情'
+    sent.resolve()
+    await late.promise
+    try {
+      await route.fulfill({ json })
+    } catch {
+    } finally {
+      done.resolve()
+    }
+  }
+  await page.route(rpc, delay)
+  try {
+    await control('refresh').click()
+    await sent.promise
+    await rows.nth(1).click()
+    await rows.first().click()
+    await find('会话不可用')
+    late.resolve()
+    await done.promise
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    assert.equal(await panel.getByText('不应出现的旧工作详情').count(), 0)
+    await find('SQL 查询')
+  } finally {
+    late.resolve()
+    await page.unroute(rpc, delay)
+  }
+  await control('tab-artifacts').click()
+  await control('versions').last().click()
+  await control('read-artifact').first().click()
+  await panel.locator('pre').waitFor()
+  const pageOne = await panel.locator('pre').textContent()
+  await capture('11-artifact')
+  await panel.locator('dialog [data-action=next]').click()
+  await panel
+    .locator('pre')
+    .getByText(/末题校验/)
+    .waitFor()
+  const whole = pageOne + (await panel.locator('pre').textContent())
+  assert.equal(whole, content)
+  await page.keyboard.press('Escape')
+  await control('tab-events').click()
+  await panel.getByLabel('搜索通知').fill('work.completed')
+  await panel.locator('.dw-record-head').filter({ hasText: '接口测试' }).click()
+  await find('调用方确认处理')
+  await capture('08-delivery')
+  await page.setViewportSize({ width: 390, height: 820 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await capture('09-delivery-mobile')
+  assert.ok(
+    await panel.locator('.dw-scroll').evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1),
+  )
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await control('tab-diagnostics').click()
+  await panel.locator('.dw-record-head').filter({ hasText: 'harness_read_result' }).click()
+  await find('SCOPE_DENIED')
+  await panel.locator('.dw-scroll').evaluate((el: HTMLElement) => {
+    el.scrollTop = el.scrollHeight
+  })
+  await capture('10-calls')
+  for (let i = 3; i < 12; i++)
+    await add(
+      i,
+      [
+        '运营排期',
+        '培训复核',
+        '业务验收',
+        '文档维护',
+        '市场活动',
+        '反馈整理',
+        '帮助中心',
+        '研发回归',
+        '研发预发布 · 工作区范围和连接名称都很长的中文标签示例',
+      ][i - 3],
+    )
+  await rows.last().press('Home')
+  await rows.first().press('End')
+  assert.equal(await rows.last().getAttribute('aria-selected'), 'true')
+  await capture('12-tabs')
+  await page.setViewportSize({ width: 390, height: 820 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await control('find').click()
+  const search = panel.getByRole('combobox', { name: '搜索连接名称或范围' })
+  await search.fill('研发')
+  await search.press('ArrowDown')
+  await capture('13-finder-mobile')
+  await search.press('Enter')
+  await panel.locator('dialog').waitFor({ state: 'detached' })
+  assert.equal(await rows.last().getAttribute('aria-selected'), 'true')
+  assert.ok(
+    await rows.last().evaluate((el: HTMLElement) => {
+      const r = el.getBoundingClientRect(),
+        parent = el.parentElement!.getBoundingClientRect()
+      return r.left >= parent.left - 1 && r.right <= parent.right + 1
+    }),
+  )
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  for (let i = 11; i > 0; i--) {
+    await rows.nth(i).click()
+    await control('tab-settings').click()
+    await control('remove').click()
+    await control('confirm-remove').click()
+    await rows.nth(i).waitFor({ state: 'detached' })
+  }
+  await rows.first().click()
   console.log(
-    'UI synthetic snapshots: status, connection, matching titles, refresh, delivery timeline, HTTP 200 tool failure',
+    'UI isolated histories: 3 and 12 connections, per-tab state, exact artifact pages, event receipts, tool errors, mobile finder',
   )
 }

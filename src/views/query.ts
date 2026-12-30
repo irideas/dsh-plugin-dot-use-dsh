@@ -192,6 +192,7 @@ export class Views {
       preview_truncated: previewTruncated,
       availability: reference ? 'verify_on_read' : 'unavailable',
       read_more: reference,
+      question_receipts: result.question_receipts,
       message_seq: result.message_seq,
       content_revision: result.content_revision,
       total_bytes: result.total_bytes,

@@ -8,11 +8,11 @@ DSH Web 中的「保存并连接」会让插件在 **DSH 所在主机** 准备�
 
 离线部署可在「高级选项 → 已安装的客户端路径」填写该版本对应平台的官方可执行文件绝对路径。文件及父目录须由运行用户或 root 持有，不允许组或其他人写入。不要使用链接、重打包程序或未核验的其他版本。安装路径应在授权工作区之外。即使已从本地安装，使用通道仍需连接 OpenAI。
 
-运行时临时材料保存在 `$DSH_HOME/dot-work-with-dsh/run/` 的私有子目录，按进程清理。该目录限运行账号访问，不应纳入备份、版本控制或工作区。
+运行时临时材料保存在 `$DSH_HOME/dot-use-dsh/run/` 的私有子目录，按进程清理。该目录限运行账号访问，不应纳入备份、版本控制或工作区。
 
 - **一条连接一个客户端**。DSH 通过 `ctx.subprocess` 分别托管进程。各进程持有独立的临时配置、运行凭据引用和内部认证材料。客户端主动连接 OpenAI，把对应通道请求转给同一个回环 MCP 入口。内部令牌用于确认连接身份，独立于 DSH 登录和模型 Key。
 - **每个 Tunnel 只使用一个管理方**。切换到托管方式前，停用原先独立启动的同一 Tunnel 客户端。可以同时启用多个不同 Tunnel。断开其中一条连接时，只回收对应客户端。不要用进程名批量停止。
-- **分别核对三条网络路径**。单条连接的「隧道 HTTP 代理」只处理客户端相关流量，支持 `http://127.0.0.1:端口`。站点可用 `DOT_WORK_TUNNEL_PROXY` 设置默认代理和官方事件出站代理。模型流量由 DSH 自行配置。不要为联通测试暴露 MCP 端口或分享 DSH 登录链接。
+- **分别核对三条网络路径**。单条连接的「隧道 HTTP 代理」只处理客户端相关流量，支持 `http://127.0.0.1:端口`。站点可用 `DOT_USE_DSH_TUNNEL_PROXY` 设置默认代理和官方事件出站代理。模型流量由 DSH 自行配置。不要为联通测试暴露 MCP 端口或分享 DSH 登录链接。
 
 ## 按顺序定位失败位置
 
@@ -56,8 +56,8 @@ npm run fixture
 CLIENT_DIR="$(mktemp -d)/client"
 node scripts/tunnel-download.mjs "$CLIENT_DIR"
 CLIENT="$CLIENT_DIR/tunnel-client"
-DOT_WORK_TEST_TUNNEL_CLIENT="$CLIENT" node --test test/integration/{tunnel,installer,managed-tunnel}.test.ts
+DOT_USE_DSH_TEST_TUNNEL_CLIENT="$CLIENT" node --test test/integration/{tunnel,installer,managed-tunnel}.test.ts
 node scripts/tunnel.mjs probe "$CLIENT" "$PORT" "$MCP_TOKEN_FILE"
 ```
 
-`probe` 使用客户端 `dev proxy` 和本机 Unix socket 验证 `initialize`、`tools/list`、`harness_status`，可用时检查 `events/list`。`hosted: false` 代表本机试验。未提供 `DOT_WORK_TEST_TUNNEL_CLIENT` 时涉及真实客户端的测试可能跳过。安装器的联网下载测试须额外设置 `DOT_WORK_TEST_TUNNEL_DOWNLOAD=1`。本机测试不能代替真实 Dot、模型或主动通知验收。
+`probe` 使用客户端 `dev proxy` 和本机 Unix socket 验证 `initialize`、`tools/list`、`harness_status`，可用时检查 `events/list`。`hosted: false` 代表本机试验。未提供 `DOT_USE_DSH_TEST_TUNNEL_CLIENT` 时涉及真实客户端的测试可能跳过。安装器的联网下载测试须额外设置 `DOT_USE_DSH_TEST_TUNNEL_DOWNLOAD=1`。本机测试不能代替真实 Dot、模型或主动通知验收。

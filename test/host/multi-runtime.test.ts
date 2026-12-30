@@ -28,7 +28,7 @@ function fixture(t: TestContext) {
     enabled: true,
     admission: true,
     port: 0,
-    credentialRef: 'DOT_WORK_TEST',
+    credentialRef: 'DOT_USE_DSH_TEST',
     workspaceBindings: [
       {
         id: 'w',

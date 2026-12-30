@@ -29,7 +29,7 @@ flowchart TB
   D --> B["ChatGPT 插件 · 培训"]
   A --> TA["Tunnel A"]
   B --> TBX["Tunnel B"]
-  subgraph Host["同一个 DSH Web · 只安装一份 dot-work-with-dsh"]
+  subgraph Host["同一个 DSH Web · 只安装一份 dot-use-dsh"]
     TA --> CA["官方客户端 A"]
     TBX --> CB["官方客户端 B"]
     CA -->|内部凭据 A| M["同一个本机 MCP 入口"]
@@ -49,7 +49,7 @@ flowchart TB
 
 一个 Web profile 内注册一次服务端插件。客户端在 `sidebar.panellist` 和 `main` 以包名作为同一面板标识。固定、折叠与导航由 DSH 布局管理。`plugins.bundle.config` 只显示摘要并通过 `layout.selectPanel` 打开主页面。槽位随客户端插件卸载统一释放。
 
-管理页仅调用宿主授权的 `dotWorkAdmin.call`。可见时每六秒刷新，手动刷新复用同一请求逻辑。卸载清除轮询与未保存密钥，旧响应不得覆盖更新后的内容。`sessions.list`、`workspaces.list` 提供会话可用性和归档状态，点击时再次核对后调用 `uiWorkspace.openSession`。配置、凭据及诊断管理不进入 MCP 工具目录。关闭页面不影响后台委派及通知。
+管理页仅调用宿主授权的 `dotUseDshAdmin.call`。可见时每六秒刷新，手动刷新复用同一请求逻辑。卸载清除轮询与未保存密钥，旧响应不得覆盖更新后的内容。`sessions.list`、`workspaces.list` 提供会话可用性和归档状态，点击时再次核对后调用 `uiWorkspace.openSession`。配置、凭据及诊断管理不进入 MCP 工具目录。关闭页面不影响后台委派及通知。
 
 | 数据或进程 | 责任边界 | 多连接保障 |
 |---|---|---|
@@ -126,7 +126,7 @@ flowchart LR
 5. **结束。** 终态入库时冻结该 Job 的临时订阅，不再收新事件。保留已进入 outbox 的最终通知直至成功、到期或明确放弃。用户主动退订、到期或撤权应立即拦截未送数据。长期工作订阅单独授权，不随单个 Job 自动扩大范围。
 6. **迟到订阅。** 在验证回调并重新检查权限后，以单次事务保存订阅并核对已持久化的终态。按任务号精确匹配，未指定任务号时以最近受理的委派为准。首次派发与续做都无需等待订阅。回调验证期间结束的任务沿用同一流程。
 
-基线对外发布 9 类事件，另有 4 类内部记录。真实 Dot 联调和隔离接收端分别验收。详见[事件契约](03-contracts.md)和[交付门槛](04-delivery.md)。
+基线对外发布 10 类事件，另有 4 类内部记录。真实 Dot 联调和隔离接收端分别验收。详见[事件契约](03-contracts.md)和[交付门槛](04-delivery.md)。
 
 ## 四、怎样复用 DSH
 

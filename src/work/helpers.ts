@@ -38,7 +38,19 @@ export function requireRevision(row: Data, expected: unknown) {
 
 export function brief(job: Job) {
   const { work_id, work_revision, job_id, parent_job_id, root_job_id, session_id, request_id, status } = job
-  return { work_id, work_revision, job_id, parent_job_id, root_job_id, session_id, request_id, status }
+  return {
+    work_id,
+    work_revision,
+    job_id,
+    parent_job_id,
+    root_job_id,
+    session_id,
+    request_id,
+    status,
+    archived: job.archived ?? false,
+    ...(job.mode ? { mode: job.mode } : {}),
+    ...(job.mode === 'queue' ? { stage: job.stage, queued_after: job.queued_after } : {}),
+  }
 }
 
 export function taskSummary(job: Job) {

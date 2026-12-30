@@ -26,7 +26,7 @@ test('DoH requires an explicit loopback proxy, exact domain and probe mode', (t)
     mode: 'probe',
     callbackHosts: [host],
     proxy: 'http://127.0.0.1:3030',
-    keyRef: 'DOT_WORK_EVENTS',
+    keyRef: 'DOT_USE_DSH_EVENTS',
     dns: 'google-doh',
   }
   const config = {
@@ -35,7 +35,7 @@ test('DoH requires an explicit loopback proxy, exact domain and probe mode', (t)
     stateDir: join(root, 'state'),
     port: 0,
     connectionId: 'private',
-    credentialRef: 'DOT_WORK_MCP',
+    credentialRef: 'DOT_USE_DSH_MCP',
     workspaceBindings: [{ id: 'ws', root: join(root, 'workspace'), name: 'fixture', kind: 'context' }],
   }
   assert.deepEqual(parseConfig({ ...config, events }).events, events)

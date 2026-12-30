@@ -2,7 +2,9 @@
 
 [接入总览](../getting-started.md) · [1 创建通道](create-tunnel.md) → [2 配置运行密钥](create-runtime-key.md) → **3 连接 ChatGPT**
 
-先打开 DSH Web，在 **Dot 连接 → 连接** 确认目标连接显示「已连接」。如果还没有，请先[添加 DSH 连接](../getting-started.md#dsh)。这一页以只选了「培训样例」工作区的连接为例。
+[如何选择 Dot、ChatGPT 云端工作会话或本地 Codex，并验证主动通知](clients.md)
+
+先打开 DSH Web，在 **Dot 连接 → 目标连接** 确认目标连接显示「已连接」。如果还没有，请先[添加 DSH 连接](../getting-started.md#dsh)。这一页以只选了「培训样例」工作区的连接为例。
 
 ![配置与验收示意图。ChatGPT 选择同一通道，安装插件，Dot 发起委派。原生任务、回调接收和实际对话汇报需要分别核对。](../images/configure-chatgpt.svg)
 

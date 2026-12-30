@@ -26,6 +26,7 @@ type Turn = {
   reason?: string
   errorCode?: string
   calls: Map<string, string>
+  questions: Data[]
   writes: Data[]
   checks: Data[]
   toolErrors: number
@@ -38,6 +39,7 @@ function newTurn(number: number): Turn {
     users: new Set(),
     rpcIds: new Set(),
     calls: new Map(),
+    questions: [],
     writes: [],
     checks: [],
     toolErrors: 0,
@@ -72,6 +74,18 @@ function toolResult(turn: Turn, event: Event) {
   const msg = event.data.message
   const name = turn.calls.get(msg.toolCallId)
   if (msg.isError) turn.toolErrors++
+  if (name === 'ask_user_question') {
+    turn.calls.delete(msg.toolCallId)
+    const { interaction_id, channel } = event.data.meta ?? {}
+    if (
+      !msg.isError &&
+      typeof interaction_id === 'string' &&
+      /^q_[0-9a-f-]{36}$/.test(interaction_id) &&
+      (channel === 'dot' || channel === 'dsh-web')
+    )
+      turn.questions.push({ interaction_id, channel, applied: true, seq: event.seq, turn: turn.number })
+    return
+  }
   if (name !== 'write' && name !== 'edit' && name !== 'run_tests' && name !== 'shell') return
   let value: Data
   try {
@@ -161,6 +175,14 @@ export class ReceiptFold {
   }
   get targetTurn() {
     return this.turn?.number
+  }
+  questionOpen(callId: string) {
+    return (
+      !!this.turn &&
+      this.turn === this.current &&
+      !this.turn.reason &&
+      this.turn.calls.get(callId) === 'ask_user_question'
+    )
   }
   get hasPending() {
     return [...this.queues.values()].some((items) => items.length > 0)
@@ -287,6 +309,7 @@ export class ReceiptFold {
         model_id: t.model,
         tool_writes: structuredClone(t.writes),
         tool_errors: t.toolErrors,
+        ...(t.questions.length ? { question_receipts: structuredClone(t.questions) } : {}),
       },
     }
     switch (t.reason) {

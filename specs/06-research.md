@@ -45,13 +45,13 @@
 | 配置持久化 | `dsh-storage-domain/src/index.ts`、`dsh-schedule/src/index.ts` | 宿主按 domain 名路由存储后端，`ctx.storageDomain.open` 打开结构化配置。避免按每条连接重复打开同一 domain |
 | 秘密材料 | `dsh-credentials/src/index.ts` | `describe` 查询引用状态，`resolve` 用于按需解析。凭据记录按所属插件与标识寻址。取到值不证明有权连接指定 Tunnel |
 | 子进程 | `dsh-subprocess/src/index.ts` | `ctx.subprocess.spawn` 提供受管进程句柄。用实际退出状态及宿主的终止、等待机制管理生命周期。就绪须独立探测 |
-| 通道 | [官方发行物](https://github.com/openai/tunnel-client/releases/tag/v0.0.23)、[权限](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md)、[配置](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md) | 0.3 固定官方客户端 0.0.23。创建、关联、运行和入口认证分别核验，不将管理权限作为客户端常驻运行要求 |
+| 通道 | [官方发行物](https://github.com/openai/tunnel-client/releases/tag/v0.0.23)、[权限](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md)、[配置](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md) | 0.5 固定官方客户端 0.0.23。创建、关联、运行和入口认证分别核验，不将管理权限作为客户端常驻运行要求 |
 
 ### 复用的两层工具
 
-**面向 Dot 的 19 项工具**用于跨入口协调和查证，按连接绑定的工作区提供。将这些动作放在 MCP 层，让使用者能指定对象、查进度、纠正方向和判断是否验收。查询类操作尽量不产生模型调用。
+**面向 Dot 的 24 项工具**用于跨入口协调和查证，按连接绑定的工作区提供。将这些动作放在 MCP 层，让使用者能指定对象、查进度、纠正方向和判断是否验收。查询类操作尽量不产生模型调用。
 
-**在 DSH 内部执行**的能力由真实 Agent 预设和运行策略决定。代码读取、搜索与补丁、受控终端、测试、工作目录、计划、待办、技能执行、对话压缩、子代理派活、团队任务分配及已批准的其他 MCP 工具继续走 DSH 的工具循环。Dot 无需再连接一个通用 Shell，也不取得任意进程、原始事件、全局 MCP 配置或系统管理权限。浏览器、桌面控制、联网搜索、实验性 worktree 和工作流须分别查平台和依赖，安装包存在不保证当前 Linux Web 可用。
+**在 DSH 内部执行**的委派通过受控预设使用 list、read、edit、write、run_tests、ask_user_question，Linux 的隔离工程命令由连接显式开启。DSH 宿主的其他工具不自动成为这组委派的能力。
 
 ## 三、从 OpenWorker 采纳什么
 
@@ -67,17 +67,23 @@
 
 ## 四、Agent 交互设计依据与取舍
 
-yan5xu 的[《从 CLI 回到 MCP》原文](https://x.com/yan5xu/article/2134976432480944478)及[同编号全文镜像](https://teapaw.org/yan5xu/article/2134976432480944478)提出由工具侧负责业务动作、长期记录、动态引导和主动事件。以下为结合 DSH 约束作出的工程选择。
+yan5xu 的[《从 CLI 回到 MCP》原文](https://x.com/yan5xu/article/2134976432480944478)及[同编号全文镜像](https://teapaw.org/yan5xu/article/2134976432480944478)提出由工具侧负责业务动作、长期记录、动态引导和主动事件。0.5 用一次培训交办检验这套设计。
+
+- **做**　Dot 拆分工作，插件在一次调用中登记整组。失败不留半组，重试不重复执行。只在遇到具体问题时给出带可用参数的下一步。
+- **存**　用工作号保留目标和委派关系，保留原生会话和可回查的版本。换一个对话也能恢复，读末题不必把整套题塞入上下文。
+- **推**　按需订阅重要变化。工具提供证据和漏报补查，Dot 决定何时解释、合并或追问。对话是否显示不能由平台回执推断。
+
+这些是结合 DSH 做出的工程取舍。
 
 | 参考观点 | 本插件的选择 | 如何证实 |
 |---|---|---|
-| 使用者希望直接知道当前情况 | `harness_overview` 聚合工作、决定和待办，`harness_search` 统一定位，Backlog 的 B11 用 `harness_review_delivery` 对照指定成果版本 | A14、A16、B11 |
+| 使用者希望直接知道当前情况 | `harness_overview` 聚合工作、决定和待办，`harness_search` 统一定位，用 `harness_review_delivery` 对照指定成果版本 | A14、A16 与交付回归 |
 | 长期记录可以跨对话使用 | 保留工作事实及权威来源。DSH、Git 和制品存储各管其原件，插件记录必要的有限证据 | A14、A15 |
-| 状态概览应包含意图 | 程序刷新客观事实，有来源的说明补足业务意图。没有调用方的回合结束钩子也能恢复 | A15、B11 |
+| 状态概览应包含意图 | 程序刷新客观事实，有来源的说明补足业务意图。没有调用方的回合结束钩子也能恢复 | A15 |
 | 操作失败应帮助下一步决策 | guidance 依据当前状态和授权生成，外部文本不进入控制字段，冲突时先读后写 | A16、A17 |
-| 关键变化主动通知 | 内部事件从基线交付。回调接收、真实触发和用户实际处理分别核验 | A18–A20、B12、C12–C13 |
+| 关键变化主动通知 | 内部事件从基线交付。回调接收、真实触发和用户实际处理分别核验 | A18–A20 |
 
-[Atlassian 的 Jira MCP 工程案例](https://www.atlassian.com/blog/how-we-build/jira-depth-on-demand)将高频工作与专业能力分开，服务端协调多项 API。本项目采用七个基线高频入口，交付审阅列入 Backlog。实际加载方式取决于目标客户端。通过 A01、B13、C11 和[问法对照评测](04-delivery.md)校验效果，不把第三方的性能收益当作本项目结果。
+[Atlassian 的 Jira MCP 工程案例](https://www.atlassian.com/blog/how-we-build/jira-depth-on-demand)将高频工作与专业能力分开，服务端协调多项 API。本项目采用七个基线高频入口，交付复核用清单与固定版本引用。实际加载方式取决于目标客户端。通过 A01 和[问法对照评测](04-delivery.md)校验效果，不把第三方的性能收益当作本项目结果。
 
 [OpenAI 自定义 MCP 说明](https://developers.openai.com/api/docs/guides/custom-mcp-server)描述了连接级发现与工具设置。[提示缓存说明](https://developers.openai.com/api/docs/guides/prompt-caching)解释了共享前缀的作用。保持工具结构稳定，避免用工具定义反复传入变化状态。不得从服务端清单直接推算模型实际加载工具的数量、缓存命中和费用。
 

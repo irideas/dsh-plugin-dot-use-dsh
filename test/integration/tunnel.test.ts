@@ -91,7 +91,7 @@ test('unsafe paths, ambiguous authority, URL injection and public proxies are re
   assert.throws(() => profileFor(props))
 })
 
-const client = process.env.DOT_WORK_TEST_TUNNEL_CLIENT
+const client = process.env.DOT_USE_DSH_TEST_TUNNEL_CLIENT
 test(
   'A01 local transport only: official doctor and offline tunnel-client proxy reach the MCP service',
   { skip: !client, timeout: 60000 },
@@ -115,7 +115,7 @@ test(
     })
     assert.deepEqual(await cli(['probe', ...params]), {
       mode: 'offline',
-      tools: 19,
+      tools: 24,
       harness_status: 'ok',
       events_advertised: false,
       events_listed: 0,
@@ -185,7 +185,7 @@ test(
     if (outcome.status === 'rejected') throw outcome.reason
     assert.deepEqual(outcome.value, {
       mode: 'offline',
-      tools: 19,
+      tools: 24,
       harness_status: 'ok',
       events_advertised: false,
       events_listed: 0,
@@ -237,7 +237,7 @@ test('portable health location rejects non-private paths and never removes pre-e
   function deny(value: string) {
     const r = spawnSync(process.execPath, command('/usr/bin/true'), {
       encoding: 'utf8',
-      env: { DOT_WORK_TUNNEL_HEALTH_FILE: value },
+      env: { DOT_USE_DSH_TUNNEL_HEALTH_FILE: value },
     })
     assert.equal(r.status, 1)
     assert.match(r.stderr, /health|runtime directory/)
@@ -293,7 +293,7 @@ for (const disposition of ['owned', 'changed', 'replaced'])
       )
       const cache = join(run, 'unrelated')
       writeFileSync(cache, 'keep', { mode: 0o600 })
-      const proc = spawn(process.execPath, command(stub), { env: { DOT_WORK_TUNNEL_HEALTH_FILE: path } })
+      const proc = spawn(process.execPath, command(stub), { env: { DOT_USE_DSH_TUNNEL_HEALTH_FILE: path } })
       t.after(() => {
         if (proc.exitCode === null) proc.kill()
       })

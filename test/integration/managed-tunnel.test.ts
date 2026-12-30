@@ -30,7 +30,7 @@ import { ManagedTunnel, prepareRunDirectory, type ManagedTunnelOptions } from '.
 import { verified } from '../../src/tunnel/installer.ts'
 import { startMcp } from '../../src/mcp/index.ts'
 
-const binary = process.env.DOT_WORK_TEST_TUNNEL_CLIENT
+const binary = process.env.DOT_USE_DSH_TEST_TUNNEL_CLIENT
 const root = mkdtempSync(join(realpathSync(tmpdir()), 'dwt-fixture-'))
 const runDirectory = prepareRunDirectory(root)
 after(() => rmSync(root, { recursive: true, force: true }))

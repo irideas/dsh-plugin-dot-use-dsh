@@ -54,17 +54,17 @@ export async function runFixture(scenario: URL, options: FixtureOptions = {}) {
         PATH: [dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter),
         ...(scenario.searchParams.get('engineering') === '1'
           ? {
-              DOT_WORK_BWRAP: process.env.DOT_WORK_BWRAP,
-              DOT_WORK_BWRAP_SHA256: process.env.DOT_WORK_BWRAP_SHA256,
+              DOT_USE_DSH_BWRAP: process.env.DOT_USE_DSH_BWRAP,
+              DOT_USE_DSH_BWRAP_SHA256: process.env.DOT_USE_DSH_BWRAP_SHA256,
             }
           : {}),
-        DOT_WORK_CONFIG: join(dir, 'dot.json'),
-        DOT_WORK_TOKEN: randomBytes(32).toString('hex'),
+        DOT_USE_DSH_CONFIG: join(dir, 'dot.json'),
+        DOT_USE_DSH_TOKEN: randomBytes(32).toString('hex'),
         ...(options.eventProbeHost && stage === 'plugin'
           ? {
               DOT_FIXTURE_EVENT_HOST: options.eventProbeHost,
               ...(options.eventProbeProxy ? { DOT_FIXTURE_EVENT_PROXY: options.eventProbeProxy } : {}),
-              DOT_WORK_EVENT_KEY: randomBytes(32).toString('hex'),
+              DOT_USE_DSH_EVENT_KEY: randomBytes(32).toString('hex'),
             }
           : {}),
         DOT_FIXTURE_PACKAGE: resolve(options.packageDir ?? projectRoot),

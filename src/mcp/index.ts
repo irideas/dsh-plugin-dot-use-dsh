@@ -129,7 +129,8 @@ export async function openRouter(listenPort: number, health?: () => object) {
     const events = options.events
     const handler = makeHandler({
       tools: () => (stopping || detached ? [] : options.tools()),
-      call: (name, args) => run(() => options.call(name, args)),
+      call: (name, args, signal) => run(() => options.call(name, args, signal)),
+      readArtifact: options.readArtifact ? (args) => run(() => options.readArtifact!(args)) : undefined,
       events: events && {
         capabilities: events.capabilities,
         handle: (m, p) => run(() => events.handle(m, p)),
