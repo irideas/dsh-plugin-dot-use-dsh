@@ -1,6 +1,6 @@
 # dot-use-dsh
 
-[![CI](https://github.com/irideas/dsh-plugin-dot-use-dsh/actions/workflows/ci.yml/badge.svg)](https://github.com/irideas/dsh-plugin-dot-use-dsh/actions/workflows/ci.yml) · [MIT](LICENSE) · [安装](docs/getting-started.md) · [客户端差异](docs/openai/clients.md) · [排障](docs/tunnel.md) · [贡献](CONTRIBUTING.md)
+[![CI](https://github.com/irideas/dsh-plugin-dot-use-dsh/actions/workflows/ci.yml/badge.svg)](https://github.com/irideas/dsh-plugin-dot-use-dsh/actions/workflows/ci.yml) · [MIT](LICENSE) · [安装](docs/getting-started.md) · [客户端差异](docs/openai/clients.md) · [排障](docs/tunnel.md) · [更新日志](CHANGELOG.md) · [贡献](CONTRIBUTING.md)
 
 **让 ChatGPT Dots 把工作交给你自己的 DeepSeek Harness（DSH），完成后回到原对话汇报。** 插件装在 DSH Web 上。你的 Dot 负责理解和分工，DSH 用已经配置好的模型在指定工作区执行。你随时可以打开 DSH，查看每项任务的会话、文件变化和结果原文。
 
