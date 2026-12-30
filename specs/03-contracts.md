@@ -247,5 +247,5 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 3. 同一事件重试保留 eventId。按连接、订阅及 eventId 去重，以 work_revision 防止旧状态覆盖新状态。游标断档、无法回放或接收顺序未知时，用 overview 和 get_task 恢复当前事实，再决定是否提醒。禁止从旧事件自动重发用户要求。
 4. 内部 Job 与 MCP Tasks 的 taskId 分开。仅在双方明确协商扩展时映射异步任务和 input_required。常规回执始终保留 work_id、job_id 或其可查询映射。MCP Tasks 状态变化不能代替已确认的独立通知。
 5. 回传通知状态时区分 unavailable、not_subscribed、active、finishing、expired、revoked。对单次投递分别记录 pending、received、failed、suppressed。received 仅指回调接收，不能宣称已唤醒 Dot、已读或已作出决定。
-6. 允许迟到的 work.completed、work.failed、work.cancelled 订阅补发匹配终态。按工作订阅时只找最近受理的委派，按 job_id 订阅时只找指定委派。补发使用原事件编号、修订及发生时间。对同一连接内的同一回调目标和事件，已有待发或确认记录时不重复入队。不同合法目标独立投递。服务启动不会主动补扫旧订阅，已持久化的待发项仍按原策略恢复。
+6. 允许迟到的 work.completed、work.failed、work.cancelled 订阅补发匹配终态。合法订阅先核验授权与回调。委派已结束时，未发生的分支正常结束，不投递，也不影响同批其他订阅。按工作订阅时只找最近受理的委派，按 job_id 订阅时只找指定委派。补发使用原事件编号、修订及发生时间。对同一连接内的同一回调目标和事件，已有待发或确认记录时不重复入队。不同合法目标独立投递。服务启动不会主动补扫旧订阅，已持久化的待发项仍按原策略恢复。
 7. 查询 harness_get_task、单项 harness_overview 或按 request_id 查询 harness_list_tasks 时，notifications 返回终态事件、发生时间和最多三条相关订阅与投递信息。无匹配订阅为 deliveries 空数组。waiting 表示尚未产生终态，not_queued 表示存在匹配订阅但没有该订阅对应的投递记录。delivery_reason 为 live 或 catch_up。回调地址、签名材料和原始错误不得进入结果。

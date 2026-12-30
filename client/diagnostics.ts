@@ -56,7 +56,7 @@ function Calls({ n }: { n: Nav }) {
                   onClick: () => n.change({ selected: open ? undefined : id }),
                 },
                 group(
-                  h('strong', null, text(a.tool)),
+                  h('strong', null, text(a.tool), a.event ? ' · ' + text(a.event) : ''),
                   fine(timestamp(a.at), ' · HTTP ', a.status, ' · ', a.duration, ' ms'),
                 ),
                 badge(a.failed ? 'failed' : 'success', a.failed ? (issue?.[0] ?? '调用异常') : '成功'),

@@ -136,6 +136,11 @@ export class Ledger {
     this.atomic(() => {
       const scope = [row.owner, row.workspace, row.work]
       const missed = this.outcome(row)
+      const finished =
+        row.job &&
+        this.db
+          .prepare('SELECT terminal FROM dw_signals WHERE owner=? AND workspace=? AND work=? AND job=?')
+          .get(...scope, row.job)?.terminal
       const action = this.db
         .prepare(
           `INSERT INTO dw_subscriptions(id,owner,workspace,work,job,kind,destination,expires,target,state,
@@ -156,12 +161,13 @@ export class Ledger {
           row.destination,
           row.expires,
           row.target,
-          row.job && missed ? 'finishing' : row.state,
+          finished ? 'finishing' : row.state,
           requested,
           verified,
           now,
         )
       track(this.db, row.id, action?.renewed_at == null ? 'activated' : 'renewed', now)
+      if (finished && !missed) this.finishIfIdle(row.id, now)
       if (missed) {
         this.enqueue(row, String(missed.id), now, 'catch_up')
         if (row.kind === 'work.completed')
@@ -227,14 +233,15 @@ export class Ledger {
       if (!included(s, now)) continue
       if (s.expires <= now) this.stop(s.id, 'expired', now)
       else if (!authorized(s)) this.stop(s.id, 'revoked', now)
-      else if (
-        s.state === 'finishing' &&
-        !this.db
-          .prepare("SELECT 1 FROM dw_outbox WHERE subscription=? AND status='pending' LIMIT 1")
-          .get(s.id)
-      )
-        this.stop(s.id, 'ended', now)
+      else if (s.state === 'finishing') this.finishIfIdle(s.id, now)
     }
+  }
+
+  private finishIfIdle(sub: string, now: number) {
+    if (
+      !this.db.prepare("SELECT 1 FROM dw_outbox WHERE subscription=? AND status='pending' LIMIT 1").get(sub)
+    )
+      this.stop(sub, 'ended', now)
   }
 
   record(e: WorkEvent, now: number, probe: boolean) {

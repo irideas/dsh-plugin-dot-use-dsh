@@ -116,6 +116,23 @@ test('owner history is scoped, searchable, stable across inserts, and expires on
   assert.equal(history('audit.page', { filter: 'samples' }).audit().items.length, 2)
   assert.equal(history('audit.page', { filter: 'failed' }).audit().items[0].status, 200)
   assert.equal(history('audit.page', { jobId: other.job_id }).audit().items.length, 0)
+  a.audit!.record(
+    {
+      method: 'events/subscribe',
+      event: 'work.failed',
+      status: 200,
+      started: performance.now(),
+      isError: false,
+    },
+    { job_id: first.job_id },
+    {},
+    'internal',
+  )
+  const request = history('audit.page', { query: 'work.failed' }).audit().items
+  assert.equal(request.length, 1)
+  assert.equal(request[0].tool, 'events/subscribe')
+  assert.equal(request[0].event, 'work.failed')
+  assert.equal(history('audit.page', { query: 'work.failed' }, b).audit().items.length, 0)
   const jump = { jobId: first.job_id, sessionId: first.session_id, workspaceId: first.workspace_id }
   assert.equal((await delivery(a, 'session.check', jump)).sessionId, first.session_id)
   await assert.rejects(delivery(b, 'session.check', jump), { code: 'NOT_FOUND' })

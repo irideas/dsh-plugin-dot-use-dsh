@@ -21,7 +21,6 @@ import {
   parse,
   published,
   schemas,
-  terminal,
   urgent,
   type EventRpc,
   type Identity,
@@ -231,16 +230,7 @@ export class Events {
   async #subscribe(owner: string, args: Subscription) {
     const requested = this.#now()
     const { sub, url, destination, workspace, work, job } = this.#identity(owner, args)
-    const allowed = () => {
-      if (!this.#allowed(owner, workspace, work, job)) return false
-      if (!job) return true
-      const outcome = this.#store.db
-        .prepare(
-          "SELECT kind FROM dw_events WHERE owner=? AND workspace=? AND work=? AND job=? AND kind IN ('work.completed','work.cancelled','work.failed') LIMIT 1",
-        )
-        .get(owner, workspace, work, job)
-      return !outcome || (terminal.includes(args.name) && outcome.kind === args.name)
-    }
+    const allowed = () => this.#allowed(owner, workspace, work, job)
     if (!allowed()) throw invalid()
     this.#sweep(owner)
     if (this.#pending.size >= 8 || this.#pending.has(sub)) throw endpointError('busy')

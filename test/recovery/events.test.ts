@@ -153,9 +153,46 @@ test('A18 completion reports failed verification once and freezes job-only subsc
     await rpc.handle('events/subscribe', params('work.completed', job))
     await events.drain()
     assert.equal(sent.length, 1)
-    await assert.rejects(rpc.handle('events/subscribe', params('work.blocked', job)))
+    await rpc.handle('events/subscribe', params('work.blocked', job))
+    assert.equal(events.status(sender).state, 'not_subscribed')
     db.close()
   }
+})
+
+test('A19 a late multi-event subscription batch keeps both completed jobs without inventing failures', async () => {
+  const { events, db, rpc, sent } = fixture({
+    authorize: (c, w, k, j) => c === sender && w === workspace && k === work && (j === job || j === 'job_2'),
+  })
+  events.record(event('work.completed', 2))
+  events.record(event('work.failed', 3, { jobId: 'job_2' }))
+  for (const j of [job, 'job_2']) {
+    for (const kind of ['work.completed', 'work.failed', 'work.cancelled', 'work.input_required']) {
+      const reply = await rpc.handle('events/subscribe', params(kind, j))
+      assert.ok(reply.id)
+    }
+  }
+  await assert.rejects(rpc.handle('events/subscribe', params('work.failed', 'other')), { code: -32602 })
+  assert.equal(
+    db.prepare("SELECT count(*) n FROM dw_subscriptions WHERE state='ended' AND target IS NULL").get()!.n,
+    6,
+  )
+  await events.drain()
+  assert.deepEqual(
+    sent
+      .map((s) => {
+        const msg = JSON.parse(s.body)
+        return [msg.data.job_id, msg.name]
+      })
+      .sort(),
+    [
+      [job, 'work.completed'],
+      ['job_2', 'work.failed'],
+    ],
+  )
+  await events.drain()
+  assert.equal(sent.length, 2)
+  events.close()
+  db.close()
 })
 
 test('A19 quick terminal before subscription is delivered once for both work and job', async () => {
@@ -379,7 +416,8 @@ test('A19 catch-up cannot outlive expiry or authorization or select an unrelated
     let active = true
     const { events, db, sent, rpc, receiver } = fixture({ authorize: () => active })
     events.record(event('work.failed', 2))
-    await assert.rejects(rpc.handle('events/subscribe', params('work.completed', job)), { code: -32602 })
+    await rpc.handle('events/subscribe', params('work.completed', job))
+    assert.equal(db.prepare('SELECT state FROM dw_subscriptions').get()!.state, 'ended')
     await rpc.handle('events/subscribe', {
       ...params(mode === 'mismatch' ? 'work.completed' : 'work.failed'),
       ttlMs: 3000,

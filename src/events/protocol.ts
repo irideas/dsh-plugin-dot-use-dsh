@@ -83,7 +83,7 @@ export function definitions() {
     description:
       description +
       '。按 workspace_id 和 work_id 订阅，可附 job_id 限定一次委派。' +
-      (terminal.includes(name) ? '订阅晚于执行结束时会补发匹配的终态，省略 job_id 时只核对最新委派。' : ''),
+      (terminal.includes(name) ? '订阅晚于执行结束时会补发匹配的终态，已结束的委派只补发真实结果，其他订阅正常结束。每项都要收到通知时请逐项指定 job_id，省略时只核对最新委派。' : ''),
     delivery: ['webhook'],
     inputSchema,
     payloadSchema,

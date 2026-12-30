@@ -176,6 +176,7 @@ export type Audit = {
   failed: boolean
   duration: number
   code?: string
+  event?: string
   rpcCode?: number
   jobId?: string
   workId?: string

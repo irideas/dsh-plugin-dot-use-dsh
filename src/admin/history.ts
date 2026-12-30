@@ -312,7 +312,7 @@ export class History {
         .prepare(
           `SELECT id AS pos,finished_at,record FROM mcp_calls WHERE ${owned} AND id<? AND ${where}
         AND (? IS NULL OR record->>'work_id'=?) AND (? IS NULL OR record->>'job_id'=?)
-        AND (?='' OR instr(lower(coalesce(record->>'tool',record->>'method','')||' '||coalesce(record->>'code','')||' '||coalesce(record->>'work_id','')||' '||coalesce(record->>'job_id','')||' '||coalesce(record->>'session_id','')||' '||id),lower(?)))
+        AND (?='' OR instr(lower(coalesce(record->>'tool',record->>'method','')||' '||coalesce(record->>'event','')||' '||coalesce(record->>'code','')||' '||coalesce(record->>'work_id','')||' '||coalesce(record->>'job_id','')||' '||coalesce(record->>'session_id','')||' '||id),lower(?)))
         ORDER BY id DESC LIMIT ?`,
         )
         .all(
@@ -333,6 +333,7 @@ export class History {
           id: r.pos,
           at: r.finished_at,
           tool: c.tool ?? c.method,
+          event: c.event,
           channel: c.auth_channel,
           status: c.status,
           failed: !!c.is_error || Number(c.status) >= 400,
