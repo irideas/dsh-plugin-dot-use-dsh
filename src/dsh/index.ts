@@ -1,13 +1,5 @@
 import { realpath, stat } from 'node:fs/promises'
-import {
-  Fault,
-  type Binding,
-  type Data,
-  type Job,
-  type Mode,
-  type NativeHost,
-  type Observation,
-} from '../types.ts'
+import { Fault, type Binding, type Data, type Job, type NativeHost, type Observation } from '../types.ts'
 import { GUARD_PRESET, protectAgent } from '../guard/index.ts'
 import { assertHeader, member, nativeHistory, workspace } from './history.ts'
 import { assertSelected, listModels, selectRoute } from './models.ts'
@@ -72,15 +64,14 @@ export function createNativeHost(ctx: Data): NativeHost {
   const folds = new WeakMap<object, ReceiptFold>()
   const created = new WeakMap<object, number>()
 
-  async function verify(b: Binding, mode?: Mode) {
-    if (!mode && b.kind === 'context') return
+  async function verify(b: Binding, dispatch = false) {
+    if (!dispatch && b.kind === 'context') return
     workspace(ctx, b)
     if ((await realpath(b.root)) !== b.root || !(await stat(b.root)).isDirectory())
       throw new Fault('BINDING_CHANGED')
-    if (!mode) return
+    if (!dispatch) return
     if (
       b.kind !== 'workspace' ||
-      !b.scopes.includes(mode) ||
       (b.agentPreset && b.agentPreset !== GUARD_PRESET) ||
       (b.permissionPreset && b.permissionPreset !== permission)
     )
@@ -122,7 +113,7 @@ export function createNativeHost(ctx: Data): NativeHost {
     ctx.sessionQuery.observeSession(id, { projectionMode: 'none', signal: AbortSignal.timeout(15000) })
 
   async function create(b: Binding, j: Job) {
-    await verify(b, j.mode)
+    await verify(b, true)
     const id = sessionId(b, j)
     const selected = await selectRoute(ctx, b, j)
     if (workspace(ctx, b).sessionIds.includes(id) || ctx.sessions.get(id) || j.parent_job_id)
@@ -147,7 +138,7 @@ export function createNativeHost(ctx: Data): NativeHost {
 
   async function prompt(b: Binding, j: Job, content: string) {
     if (!content.trim()) throw new Fault('INVALID_ARGUMENT')
-    await verify(b, j.mode)
+    await verify(b, true)
     const id = sessionId(b, j)
     member(ctx, b, id)
     if (!ctx.agents.get(id)) {
@@ -176,7 +167,7 @@ export function createNativeHost(ctx: Data): NativeHost {
     if (!j.parent_job_id && pinnedSeq === undefined) throw new Fault('EXECUTION_UNKNOWN')
     assertPrior(j, cut.events, b.root, pinnedSeq)
     assertSelected(b, agent, j)
-    await protectAgent(agent, b.root, j.mode, j.rpc_id, content)
+    await protectAgent(agent, b.root, j.rpc_id, content)
     if (checkedAgent(b, id) !== agent) throw new Fault('BINDING_CHANGED')
     assertIdle(agent, cut.events)
     assertSelected(b, agent, j)
@@ -270,7 +261,7 @@ export function createNativeHost(ctx: Data): NativeHost {
   }
 
   function canRead(b: Binding) {
-    if (b.kind !== 'workspace' || !b.scopes.includes('history')) throw new Fault('SCOPE_DENIED')
+    if (b.kind !== 'workspace') throw new Fault('SCOPE_DENIED')
   }
 
   return {

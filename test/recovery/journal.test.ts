@@ -17,7 +17,6 @@ const input = {
   binding_key: 'binding-1',
   task: '修复回车重复计算',
   request_id: 'fix-enter',
-  mode: 'develop',
   acceptance: ['单元测试', '浏览器实测'],
   context_update: { objective: '计算器', constraints: ['暂不发布'], rationale: '需要复核' },
 }
@@ -131,7 +130,7 @@ test('A05/A14 three jobs, two sessions, immutable receipts and inherited decisio
   assert.equal(j2.session_id, j1.session_id)
   assert.equal(j2.parent_rpc_id, j1.rpc_id)
   assert.notEqual(j2.rpc_id, j1.rpc_id)
-  assert.equal(j2.mode, 'develop')
+  assert.ok(!('mode' in j2))
   assert.deepEqual(j2.constraints, ['暂不发布'])
   const done2 = j.observe(j2.job_id, {
     status: 'completed',
@@ -147,7 +146,6 @@ test('A05/A14 three jobs, two sessions, immutable receipts and inherited decisio
   const j3 = j.claim(
     j.submit(owner, {
       ...input,
-      mode: 'analysis',
       request_id: 'investigate',
       work_id: j1.work_id,
       expected_work_revision: done2.work_revision,
@@ -207,9 +205,11 @@ test('A08/A15 reconstruct heads; stale event, gap, busy guard and monotonic term
   assert.equal(a.work_revision, b.work_revision)
   j.observe(row.job_id, { status: 'completed', seq: 2 })
   assert.equal(read(j).phase, 'running')
+  j.claimWriter(owner, row.rpc_id)
   j.observe(row.job_id, { gap: true, status: 'completed', seq: 3 })
   assert.equal(read(j).stale, true)
-  assert.throws(() => j.submit(owner, { ...input, request_id: 'different' }), code('BUSY'))
+  const concurrent = j.claim(j.submit(owner, { ...input, request_id: 'different' }).job_id)
+  assert.throws(() => j.claimWriter(owner, concurrent.rpc_id), code('BUSY'))
   const final = j.observe(row.job_id, {
     ...done,
     turns: [1],
@@ -238,7 +238,7 @@ test('A08/A15 reconstruct heads; stale event, gap, busy guard and monotonic term
 test('A16 authorization applies before history, search, replays and overview cursor pagination', (t) => {
   const j = create(t)
   const jobs = []
-  for (let i = 0; i < 5; i++) jobs.push(j.submit(owner, { ...input, mode: 'analysis', request_id: 'id' + i }))
+  for (let i = 0; i < 5; i++) jobs.push(j.submit(owner, { ...input, request_id: 'id' + i }))
   const first = jobs[0]
   for (const who of [readless, foreign]) {
     assert.throws(() => j.get(who, first.job_id), code('NOT_FOUND'))
@@ -247,10 +247,7 @@ test('A16 authorization applies before history, search, replays and overview cur
     assert.equal(j.list(who, {}).items.length, 0)
     assert.equal(j.search(who, { query: '暂不' }).length, 0)
   }
-  assert.throws(
-    () => j.submit(readless, { ...input, mode: 'analysis', request_id: 'id0' }),
-    code('NOT_FOUND'),
-  )
+  assert.throws(() => j.submit(readless, { ...input, request_id: 'id0' }), code('NOT_FOUND'))
   assert.throws(() => j.assertBinding(owner, 'calc', 'other'), code('BINDING_CHANGED'))
   const a = j.overview(owner, { limit: 2 })
   assert.equal(a.items.length, 2)
@@ -324,7 +321,7 @@ test('A19 transactional rollback keeps facts, receipts, heads, observations and 
   j.emit = emit
   j.db.exec('PRAGMA query_only=ON')
   assert.throws(
-    () => j.submit(owner, { ...input, request_id: 'new-work', workspace_id: 'test', mode: 'analysis' }),
+    () => j.submit(owner, { ...input, request_id: 'new-work', workspace_id: 'test' }),
     code('STORE_UNAVAILABLE'),
   )
 })
@@ -476,7 +473,6 @@ test('A14 independent investigations retain the original open acceptance and cap
   for (let n = 1; n <= 5; n++) {
     const receipt = j.submit(owner, {
       ...input,
-      mode: 'analysis',
       request_id: 'probe-' + n,
       work_id: first.work_id,
       expected_work_revision: job.work_revision,
@@ -500,17 +496,29 @@ test('A14 independent investigations retain the original open acceptance and cap
   }
 })
 
-test('A03 a test observed in flight and matched to the delivered snapshot is one native run',t=>{
-  const j=create(t),row=j.claim(j.submit(owner,input).job_id)
-  const evidence={tool:'run_tests',source:'tool',seq:13,turn:1,revision:'test-files',status:'passed',exit_code:0}
-  const before=j.observe(row.job_id,{status:'running',seq:15,checks:[evidence]})
-  const after=j.observe(row.job_id,{status:'completed',seq:22,result:{revision:'tree'},checks:[
-    {...evidence,source_revision:'test-files',revision:'tree',matches_delivery:true}
-  ]})
-  assert.equal(after.checks.filter((c:Data)=>c.tool==='run_tests').length,1)
-  assert.equal(after.checks[0].id,before.checks[0].id)
-  assert.equal(after.checks[0].source_revision,'test-files')
-  assert.equal(after.checks[0].revision,'tree')
-  assert.equal(after.checks[0].matches_delivery,true)
-  assert.equal(after.acceptance,'pending')
+test('A03 a test observed in flight and matched to the delivered snapshot is one native run', (t) => {
+  const j = create(t),
+    row = j.claim(j.submit(owner, input).job_id)
+  const evidence = {
+    tool: 'run_tests',
+    source: 'tool',
+    seq: 13,
+    turn: 1,
+    revision: 'test-files',
+    status: 'passed',
+    exit_code: 0,
+  }
+  const before = j.observe(row.job_id, { status: 'running', seq: 15, checks: [evidence] })
+  const after = j.observe(row.job_id, {
+    status: 'completed',
+    seq: 22,
+    result: { revision: 'tree' },
+    checks: [{ ...evidence, source_revision: 'test-files', revision: 'tree', matches_delivery: true }],
+  })
+  assert.equal(after.checks.filter((c: Data) => c.tool === 'run_tests').length, 1)
+  assert.equal(after.checks[0].id, before.checks[0].id)
+  assert.equal(after.checks[0].source_revision, 'test-files')
+  assert.equal(after.checks[0].revision, 'tree')
+  assert.equal(after.checks[0].matches_delivery, true)
+  assert.equal(after.acceptance, 'pending')
 })

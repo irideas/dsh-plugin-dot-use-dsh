@@ -15,9 +15,9 @@ node scripts/fixture-package.ts
 npm run test:long
 ```
 
-`npm test` 会先构建。默认使用隔离模型，核对 HTTP MCP、会话、权限、任务、重启、事件及审计。`test:tls` 使用本机 TLS 测试端点。验包脚本从锁定并已安装的依赖准备临时包，在空缓存下离线安装，再用真实 bundle 重跑 DSH Web。长任务测试包含持续两分钟以上的客户端断线场景。
+`npm test` 会先构建。默认使用隔离模型，核对 HTTP MCP、会话、工作区范围、任务、重启、事件及审计。`test:tls` 使用本机 TLS 测试端点。验包脚本从锁定并已安装的依赖准备临时包，在空缓存下离线安装，再用真实 bundle 重跑 DSH Web。长任务测试包含持续两分钟以上的客户端断线场景。
 
-在安装了匹配的 Chromium 的环境执行 `npm run test:ui -- --package /absolute/plugin.tgz --output /absolute/new-directory`，可追加 `--chromium /absolute/browser`。脚本在独立 Web profile 验证安装、侧栏与「更多」、详情跳转、权限、保存、重载、停用、恢复、移除和凭据不回显。工作记录和诊断分支使用两条连接的模拟快照，检查同名任务筛选、刷新后保持展开、窄屏、HTTP 200 携带工具错误和通知状态。
+在安装了匹配的 Chromium 的环境执行 `npm run test:ui -- --package /absolute/plugin.tgz --output /absolute/new-directory`，可追加 `--chromium /absolute/browser`。脚本在独立 Web profile 验证安装、侧栏与「更多」、详情跳转、工作区选择、保存、重载、停用、恢复、移除和凭据不回显。工作记录和诊断分支使用两条连接的模拟快照，检查同名任务筛选、刷新后保持展开、窄屏、HTTP 200 携带工具错误和通知状态。
 
 实际验收时另用普通 Codex 会话和独立客户端经不同授权连接读同一份历史样例。对照真实工作记录和审计区间，确认没有把共享的原生会话当作另一连接的委派。打开对应的原生会话，核对标题和正文。
 

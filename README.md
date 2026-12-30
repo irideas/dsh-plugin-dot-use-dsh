@@ -12,22 +12,22 @@
 
 1. [构建或安装插件包](docs/operation.md#2-安装到-web-profile)，在 DSH Web 登记一个不含敏感信息的测试工作区。
 2. 在 OpenAI 平台[创建 Tunnel](docs/openai/create-tunnel.md) 并关联目标 ChatGPT 工作区。[配置运行密钥](docs/openai/create-runtime-key.md)，建议仅授予 Tunnels Read 和 Use。
-3. 在 DSH 左侧打开 **Dot 连接 → 连接 → 添加连接**，填写名称和 Tunnel ID，先选一个工作区和「查阅」权限。点「保存并连接」。插件会准备、校验和管理官方客户端。只点「保存连接」不会发起连接。
-4. 在相应 ChatGPT 工作区[添加并授权 MCP 插件，查看 Codex 与 Dot 使用示例](docs/openai/configure-chatgpt.md)，让 Dot「列出我能查阅的 DSH 工作区」。确认范围正确后，再按需开启分析或开发。
+3. 在 DSH 左侧打开 **Dot 连接 → 连接 → 添加连接**，填写名称和 Tunnel ID，选择一个独立测试工作区。点「保存并连接」。插件会准备、校验和管理官方客户端。只点「保存连接」不会发起连接。
+4. 在相应 ChatGPT 工作区[添加并授权 MCP 插件，查看 Codex 与 Dot 使用示例](docs/openai/configure-chatgpt.md)，让 Dot「列出我能查阅的 DSH 工作区」。确认返回的范围与选择一致。
 
 本仓库交付一个 DSH 插件。ChatGPT 端在网页选择通道并授权即可，无需编译或部署第二个包。普通 Codex 会话在能看到这组 MCP 工具时也能调用。主动汇报还需调用方支持并实际订阅事件。
 
-| 对 Dot 说 | 所需权限与结果 |
+| 对 Dot 说 | 实际执行过程 |
 |---|---|
-| 上次那套 SQL 题，把最后一题的完整 SQL 找给我。 | **查阅**。从已有会话或委派结果定位原文，无需重新运行 DSH 模型。 |
-| 分析计算器里的边界条件，完成后通知我。 | **分析**。新建只读委派，使用 DSH 配置的模型。主动通知还需 Dot 订阅并接收回调。 |
-| 接着刚才的任务修复加法，补一条负数测试。 | **开发**。在授权目录受控修改和测试，保留原生会话与变更记录。高级工程命令需额外的 Linux x64 隔离环境。 |
+| 上次那套 SQL 题，把最后一题的完整 SQL 找给我。 | 从已有会话或委派结果定位原文，无需重新运行 DSH 模型。 |
+| 分析计算器里的边界条件，完成后通知我。 | 新建委派，使用 DSH 配置的模型。主动通知还需 Dot 订阅并接收回调。 |
+| 接着刚才的任务修复加法，补一条负数测试。 | 在授权目录受控修改和测试，保留原生会话与变更记录。隔离工程命令需额外的 Linux x64 隔离环境。 |
 
 可以同时连接多个 Tunnel。**同一连接的调用者共享授权**。不同连接获准访问同一工作区时，可能读到彼此的原生会话和文件。工作控制、订阅及调用审计按连接区分。会话和文件内容可能发往外部服务，请先核对外发权限。为保持对话隔离，请使用独立工作区。
 
 ## 开发与运维
 
-- [安装、权限与维护](docs/operation.md) · [隧道、通知与排障](docs/tunnel.md) · [长结果读取和审计](docs/operation.md#7-长结果与调用审计)
+- [安装、工作区与维护](docs/operation.md) · [隧道、通知与排障](docs/tunnel.md) · [长结果读取和审计](docs/operation.md#7-长结果与调用审计)
 - [本机隔离试用](docs/tunnel.md#本机隔离试用)无需真实模型、Dot 或 Tunnel。[验收方法](docs/acceptance.md)和[交互评测](docs/evaluation.md)分别说明如何验证制品与真实交互。
 - [产品](specs/01-product.md) · [架构](specs/02-architecture.md) · [19 项工具与事件](specs/03-contracts.md) · [交付](specs/04-delivery.md) · [工程边界](specs/05-operations.md) · [参考资料](specs/06-research.md) · [后续计划](specs/backlog.md)
 

@@ -2,16 +2,12 @@ import {
   begin,
   chosen,
   date,
-  descriptions,
   engineeringAvailable,
   errorMessage,
-  levels,
-  levelFor,
   prepare,
   sourceName,
   stateName,
   text,
-  type Access,
   type Connection,
   type Draft,
   type Snapshot,
@@ -199,7 +195,6 @@ export function renderPanel(
     const spaces = chosen(c, snap.workspaces)
     const summary = spaces.map((w) => text(w.name, 40)).join('、')
     const missing = (c.workspaceIds ?? []).filter((id) => !snap.workspaces.some((w) => w.id === id)).length
-    const overrides = spaces.filter((w) => levelFor(c, w.id) !== c.access).length
     const count = c.active ?? 0
     const check = c.check
     return h(
@@ -218,22 +213,13 @@ export function renderPanel(
                 'details',
                 null,
                 h('summary', null, spaces.length + ' 个工作区'),
-                ...spaces.map((w) => h('div', { key: w.id }, text(w.name), ' · ', levels[levelFor(c, w.id)])),
+                ...spaces.map((w) => h('div', { key: w.id }, text(w.name))),
               )
             : summary || '暂无可用工作区',
           c.includeFuture ? ' · 含未来新增' : '',
         ),
-        h('dt', null, '权限'),
-        h(
-          'dd',
-          null,
-          levels[c.access],
-          overrides ? ' · ' + overrides + ' 个单独设置' : '',
-          c.engineering ? ' · 高级工程' : '',
-          ' · ',
-          c.tools,
-          ' 个工具',
-        ),
+        h('dt', null, '工具'),
+        h('dd', null, c.tools, ' 个 MCP 工具', c.engineering ? ' · 已启用隔离工程命令' : ''),
         h('dt', null, '最近活动'),
         h('dd', null, date(c.activity?.[0]?.at ?? c.recent?.[0]?.updated_at)),
       ),
@@ -312,7 +298,7 @@ export function renderPanel(
         h(
           'p',
           { className: 'dw-fine' },
-          '绑定 OpenAI 隧道，选择可见的工作区和权限。首次使用建议只开放一个测试工作区。',
+          '绑定 OpenAI 隧道，选择要连接的工作区。首次使用建议只开放一个测试工作区。',
         ),
         add(),
         link('查看配置步骤', 'getting-started.md'),
@@ -364,19 +350,6 @@ export function renderPanel(
         }),
         h('span', null, label),
       )
-    function access(value: string, onChange: (value: string) => void, workspace?: string) {
-      return h(
-        'select',
-        {
-          name: workspace ? 'override' : 'access',
-          value,
-          'aria-label': workspace ? workspace + ' 的权限' : '默认权限',
-          onChange: (e: any) => onChange(e.currentTarget.value),
-        },
-        workspace ? h('option', { value: '' }, '默认 · ' + levels[d.access]) : null,
-        ...Object.entries(levels).map(([value, label]) => h('option', { key: value, value }, label)),
-      )
-    }
     const all = d.scope === 'all'
     const selected = chosen(d, snap.workspaces)
     const missing = d.workspaceIds.filter((id) => !snap.workspaces.some((w) => w.id === id))
@@ -388,13 +361,6 @@ export function renderPanel(
       const ids = selected.map((w) => w.id).filter((v) => v !== id)
       if (checked) ids.push(id)
       update({ scope: 'selected', includeFuture: false, workspaceIds: ids })
-    }
-    function override(id: string, value: string) {
-      const overrides = { ...d.overrides }
-      if (!value) delete overrides[id]
-      else
-        Object.defineProperty(overrides, id, { value, writable: true, configurable: true, enumerable: true })
-      update({ overrides })
     }
     const controls = snap.workspaces.map((w) => {
       const checked = selected.some((s) => s.id === w.id)
@@ -414,16 +380,9 @@ export function renderPanel(
           }),
           group(h('span', null, text(w.name)), fine(text(w.path || w.id, 230))),
         ),
-        checked
-          ? access(
-              Object.hasOwn(d.overrides, w.id) ? d.overrides[w.id] : '',
-              (v) => override(w.id, v),
-              w.name,
-            )
-          : null,
       )
     })
-    const role = engineeringAvailable(d, snap)
+    const supportsShell = engineeringAvailable(snap)
     return h(
       'fieldset',
       { className: 'dw-column', disabled: !!busy.action },
@@ -495,13 +454,8 @@ export function renderPanel(
         h(
           'div',
           { className: 'dw-rule' },
-          spread(h('h4', null, '工作区权限'), fine('已选 ', selected.length, ' / ', snap.workspaces.length)),
+          spread(h('h4', null, '工作区范围'), fine('已选 ', selected.length, ' / ', snap.workspaces.length)),
         ),
-        spread(
-          h('span', null, '默认权限'),
-          access(d.access, (v) => update({ access: v as Access })),
-        ),
-        fine(descriptions[d.access]),
         box(
           'choices',
           choice(
@@ -522,7 +476,7 @@ export function renderPanel(
         all && !d.includeFuture && selected.length < allIds.length
           ? button('refresh-workspaces', '将新工作区加入本次范围', chooseAll)
           : null,
-        d.includeFuture ? fine('新增工作区将自动按默认权限开放。') : null,
+        d.includeFuture ? fine('新增工作区也会自动开放给此连接。') : null,
         controls.length ? box('list', ...controls) : fine('请先在 DSH 中创建工作区，再返回这里刷新。'),
         missing.length
           ? spread(
@@ -532,7 +486,7 @@ export function renderPanel(
               ),
             )
           : null,
-        fine('连接使用者共享上述权限。会话和文件内容可能发送至外部服务。'),
+        fine('连接使用者可读取所选工作区的会话和文件，也可委派任务修改文件。内容可能发送至外部服务。'),
       ),
       group(
         choice('autoStart', 'DSH 启动时自动连接', d.autoStart, () => update({ autoStart: !d.autoStart })),
@@ -545,18 +499,16 @@ export function renderPanel(
             group(
               choice(
                 'engineering',
-                '启用高级工程命令',
-                d.engineering && role,
+                '启用隔离工程命令',
+                d.engineering && supportsShell,
                 () => update({ engineering: !d.engineering }),
                 undefined,
-                !role,
+                !supportsShell,
               ),
               fine(
-                snap.platform !== 'linux-x64'
-                  ? '仅 Linux x64 主机支持此选项。'
-                  : role
-                    ? '仅对开发工作区开放，工程命令在受限副本中离线运行。'
-                    : '需要先为工作区开放开发权限。',
+                supportsShell
+                  ? '在不联网的临时源码副本里运行 Shell。命令结束后丢弃副本。关闭此项仍可用文件工具修改工作区。'
+                  : '仅 Linux x64 主机支持此选项。',
               ),
             ),
             group(
@@ -603,7 +555,7 @@ export function renderPanel(
         ),
         step(
           '添加连接并选择范围',
-          '先开放一个工作区的查阅权限。选择保存并连接，等待隧道就绪，再完成 ChatGPT 侧配置。',
+          '选择一个测试工作区。选择保存并连接，等待隧道就绪，再完成 ChatGPT 侧配置。',
           '在 ChatGPT 中配置',
           'openai/configure-chatgpt.md',
         ),
@@ -612,7 +564,7 @@ export function renderPanel(
         'card dw-column',
         h('h4', null, '在 Dot 中验证连接'),
         h('p', null, '“请列出 DSH 中我可以使用的工作区，不修改任何文件。”'),
-        fine('在「诊断」核对新调用，再按需要开启分析或开发权限。'),
+        fine('在「诊断」核对新调用和通知投递。'),
       ),
     )
   }

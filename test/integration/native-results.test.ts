@@ -12,7 +12,6 @@ const b: Binding = {
   name: 'fixture',
   root: process.cwd(),
   kind: 'workspace',
-  scopes: ['history'],
 }
 const body =
   '\n' +

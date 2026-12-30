@@ -38,10 +38,13 @@ export async function launch(ctx: Data, path: string) {
     timeoutMs: config.timeoutMs,
     engineering: (root) =>
       config.workspaceBindings.some(
-        (b) =>
-          b.root === root && b.kind === 'workspace' && b.scopes.includes('develop') && b.engineering === true,
+        (b) => b.root === root && b.kind === 'workspace' && b.engineering === true,
       ),
-    allowed: (root, mode, rpcId) => runtime?.allows(root, mode, rpcId) === true,
+    allowed: (root, rpcId) => runtime?.allows(root, rpcId) === true,
+    beforeWrite: async (root, rpcId) => {
+      if (!runtime) throw new Fault('HOST_UNAVAILABLE')
+      await runtime.beforeWrite(root, rpcId)
+    },
   })
   let remove: (() => void) | undefined
   try {

@@ -35,7 +35,6 @@ function fixture(t: TestContext) {
         root,
         name: 'fixture',
         kind: 'workspace',
-        scopes: ['files', 'history', 'analysis', 'develop'],
         excludedNames: ['excluded', 'redacted'],
         ...overrides,
       },
@@ -109,8 +108,8 @@ function fixture(t: TestContext) {
   }
 }
 
-const start = (rt: Runtime, mode = 'analysis', request_id = 'same') =>
-  rt.call('harness_start_task', { workspace_id: 'w', task: 'sample', mode, request_id })
+const start = (rt: Runtime, request_id = 'same') =>
+  rt.call('harness_start_task', { workspace_id: 'w', task: 'sample', request_id })
 const params = (job: Data, secret: string) => ({
   name: 'work.completed',
   arguments: { workspace_id: 'w', work_id: job.work_id, job_id: job.job_id },
@@ -139,32 +138,37 @@ test('one journal, independent requests and dispatch, workspace read and write c
   assert.deepEqual(dispatched, ['b'])
   finished.add('b')
   await b.tick()
-  await assert.rejects(start(b, 'develop', 'write'), { code: 'BUSY' })
   finished.add('a')
   await a.tick()
   finished.clear()
-  const concurrent = await Promise.allSettled([start(a, 'develop', 'write'), start(b, 'develop', 'write')])
-  assert.equal(concurrent.filter((r) => r.status === 'fulfilled').length, 1)
-  assert.equal(concurrent.find((r) => r.status === 'rejected')?.reason.code, 'BUSY')
-  const [owner, other] = concurrent[0].status === 'fulfilled' ? [a, b] : [b, a]
-  await owner.tick()
-  const active = pool.journal.active()[0]
-  assert.equal(owner.allows(root, 'develop', active.rpc_id), true)
-  assert.equal(other.allows(root, 'develop', active.rpc_id), false)
-  assert.equal(owner.canEngineer(root, active.rpc_id), owner === a)
-  assert.equal(other.canEngineer(root, active.rpc_id), false)
-  await assert.rejects(start(other, 'analysis', 'read'), { code: 'BUSY' })
-  finished.add(owner.access.connectionId)
-  await owner.tick()
-  assert.equal(owner.canEngineer(root, active.rpc_id), false)
-  assert.equal((await start(other, 'analysis', 'read')).duplicate, false)
+  await Promise.all([start(a, 'write'), start(b, 'write')])
+  await Promise.all([a.tick(), b.tick()])
+  const [firstJob, secondJob] = pool.journal.active()
+  assert.equal(a.allows(root, firstJob.rpc_id), true)
+  assert.equal(b.allows(root, firstJob.rpc_id), false)
+  assert.equal(a.canEngineer(root, firstJob.rpc_id), true)
+  assert.equal(b.canEngineer(root, secondJob.rpc_id), false)
+  await assert.rejects(b.beforeWrite(root, firstJob.rpc_id), { code: 'SCOPE_DENIED' })
+  const results = await Promise.allSettled([
+    a.beforeWrite(root, firstJob.rpc_id),
+    b.beforeWrite(root, secondJob.rpc_id),
+  ])
+  assert.equal(results[0].status, 'fulfilled')
+  assert.equal(results[1].status, 'rejected')
+  assert.equal(results[1].reason.code, 'BUSY')
+  await a.beforeWrite(root, firstJob.rpc_id)
+  finished.add('a')
+  await a.tick()
+  assert.equal(a.canEngineer(root, firstJob.rpc_id), false)
+  await b.beforeWrite(root, secondJob.rpc_id)
+  assert.equal(pool.journal.active()[0].writing, true)
 })
 
 test('pool shares one exclusion lease, rejects conflicting policies, rolls back failed additions and frees only its last owner', async (t) => {
   const { pool, config, root, other } = fixture(t)
   const a = pool.add(config('a'))
-  const b = pool.add(config('b', { excludedNames: ['redacted', 'excluded'], scopes: ['files'] }))
-  assert.equal(b.tools().includes('harness_start_task'), false)
+  const b = pool.add(config('b', { excludedNames: ['redacted', 'excluded'] }))
+  assert.equal(b.tools().includes('harness_start_task'), true)
   assert.throws(() => pool.add(config('b')), { code: 'BUSY' })
   assert.throws(() => pool.add(config('bad', { root: other })), { code: 'BINDING_CHANGED' })
   assert.throws(() => pool.add(config('alias', { id: 'alias' })), { code: 'BUSY' })

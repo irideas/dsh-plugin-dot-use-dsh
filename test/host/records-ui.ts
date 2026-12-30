@@ -16,7 +16,6 @@ export async function exerciseRecords(page: any, panel: any, capture: (s: string
       created: at,
       updated_at: at,
       status: 'completed',
-      mode: 'analysis',
       acceptance: 'pending',
     }
     const d = {

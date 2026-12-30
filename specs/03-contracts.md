@@ -14,9 +14,9 @@
 
 | 请求对象 | 校验和可见范围 |
 |---|---|
-| 工具发现、状态、工作区、模型 | 仅本连接授权范围。活动状态、可用权限和缺失原因只涉及本连接。配置管理和凭据读写不注册为 MCP 工具 |
-| 会话列表、消息检索、会话正文 | 以 DSH 登记的工作区、实际成员关系和历史权限为准。按工作区共享的会话可在多连接读取，保持可见性过滤及脱敏。读者不自动取得委派控制权 |
-| 工作、委派、续做、取消、任务结果、变更和通知 | 必须同时匹配当前连接和工作区权限，不能通过已知的 `work_id`、`job_id`、原生会话号、搜索片段或游标绕过。`harness_read_result` 按 Job 归属，`harness_read_session` 按会话所在工作区授权 |
+| 工具发现、状态、工作区、模型 | 仅本连接授权范围。活动状态、工作区范围和缺失原因只涉及本连接。配置管理和凭据读写不注册为 MCP 工具 |
+| 会话列表、消息检索、会话正文 | 以 DSH 登记的工作区、实际成员关系和连接范围为准。按工作区共享的会话可在多连接读取，保持可见性过滤及脱敏。读者不自动取得委派控制权 |
+| 工作、委派、续做、取消、任务结果、变更和通知 | 必须同时匹配当前连接和工作区范围，不能通过已知的 `work_id`、`job_id`、原生会话号、搜索片段或游标绕过。`harness_read_result` 按 Job 归属，`harness_read_session` 按会话所在工作区授权 |
 | 文件、写入和测试 | MCP 文件读取、Agent 工具、快照、差异和工程副本执行统一的实际根目录和排除策略。同一物理目录不能因多条连接重复登记而放松限制。写互斥跨连接生效 |
 | 订阅、回调和调用审计 | 连接身份进入订阅查找、回调去重、状态查询、审计和覆盖率计算。其他连接不能续订、取消、查看或补收。管理界面按连接展示经过过滤的活动，不把审计库交给模型 |
 
@@ -26,7 +26,7 @@
 
 **面向 Agent 的入口。** 优先优化 `harness_overview`、`harness_search`、`harness_list_workspaces`、`harness_start_task`、`harness_get_task`、`harness_followup_task`、`harness_cancel_task` 七个入口。专业工具继续独立授权。工具描述须说明使用时机、与相近操作的区别、对象标识来源和副作用。
 
-**发现机制。** 客户端实测支持时采用按连接发现和按需加载。否则发布稳定的授权分组，并明确启用专业能力的入口。加载顺序、名称和参数保持稳定，不因某项工作忙闲而反复更换工具定义。服务端始终重新鉴权。客户端发现某项工具不保证该工具已经进入本次推理上下文。
+**发现机制。** 客户端实测支持时采用按连接发现和按需加载。否则发布稳定的工具清单，并明确启用专业能力的入口。加载顺序、名称和参数保持稳定，不因某项工作忙闲而反复更换工具定义。服务端始终重新鉴权。客户端发现某项工具不保证该工具已经进入本次推理上下文。
 
 表中带 ? 的参数可选。page 代表 offset? 和 limit? 两个字段。读表示不触发 Agent 推理或写入，写表示会改变工作记录、输入、文件或执行授权。对任务的读取也限制在本连接内。
 
@@ -34,13 +34,13 @@
 |---|---|---|---|---|---|
 | 0.3 | `harness_overview` | 增强 | 读 | workspace_id?, work_id?, since?, limit? | 当前授权范围的待办、变化、阶段和下一步。指定工作时取得该项 HEAD，返回时间、修订与证据缺口 |
 | 0.3 | `harness_search` | 增强 | 读 | query, workspace_id?, work_id?, kinds?, cursor?, limit? | 跨工作、委派、决定、会话、消息、成果查找。给有来源的候选、时间、修订和后续定位信息 |
-| 0.3 | `harness_status` | 原版 | 读 | 无 | 入口、Host、能力版本、可用模式、暂停和同步时间。不得虚报通道另一端在线 |
-| 0.3 | `harness_list_workspaces` | 原版 | 读 | page | 稳定 ID、名称、类别、可读/可派发能力。记忆、技能和指令等只读上下文根须分别授权，不能执行 |
+| 0.3 | `harness_status` | 原版 | 读 | 无 | 入口、Host、能力版本、工具数、暂停和同步时间。不得虚报通道另一端在线 |
+| 0.3 | `harness_list_workspaces` | 原版 | 读 | page | 稳定 ID、名称、类别、是否可委派。记忆、技能和指令等只读上下文根须分别授权，不能执行 |
 | 0.3 | `harness_list_sessions` | 原版 | 读 | workspace_id?, query?, page | 限定范围内的标题、更新时间、ID。注明只检索元数据还是支持正文 |
 | 0.3 | `harness_read_session` | 原版 | 读 | session_id, page 或 message_seq 与内容参数 | 默认按 next_offset 回看最近可见消息及工具摘要。指定消息后用 content_mode 分段读正文，不唤醒 Agent |
 | 0.3 | `harness_list_directory` | 原版 | 读 | workspace_id, path?, page | 目录条目、类型及可读取性。默认登记根，不列隐私项 |
 | 0.3 | `harness_read_file` | 原版 | 读 | workspace_id, path, offset?, max_bytes? | 读取普通文本的有限字节区间，返回实际区间、下一偏移和版本标识 |
-| 0.3 | `harness_start_task` | 原版 | 写 | workspace_id, task, request_id, work_id?, expected_work_revision?, context_update?, mode?, acceptance?, model_id?, effort? | 新建 Work 或在指定 Work 下独立开会话，返回 work_id 与 job_id。开发模式允许经批准的修改与测试 |
+| 0.3 | `harness_start_task` | 原版 | 写 | workspace_id, task, request_id, work_id?, expected_work_revision?, context_update?, acceptance?, model_id?, effort? | 新建 Work 或在指定 Work 下独立开会话，返回 work_id 与 job_id。修改与测试须符合用户的要求 |
 | 0.3 | `harness_get_task` | 原版 | 读 | job_id | 指定委派的回执、轮次、结果预览、待办和验证缺口。工作全貌用 overview |
 | 0.3 | `harness_read_result` | 增强 | 读 | job_id, mode?, start_byte?, query?, occurrence?, max_bytes?, revision?, cursor? | 精确定位完成该次委派的可见助手正文。支持末尾、全文、指定位置和原文查找。按 UTF-8 字节区间和版本续读 |
 | 0.3 | `harness_list_tasks` | 原版 | 读 | workspace_id?, work_id?, status?, request_id?, query?, archived?, page | 可从原请求号找回失落回执。默认近期未归档，archived 仅接受 false |
@@ -96,7 +96,7 @@
 
 - 每项工具都采用严格 JSON Schema，拒绝额外字段。标识符不得有控制字符。work_id、request_id 与 job_id 为 1–100 个英文字母、数字、下划线或连字符。session_id 和 workspace_id 保留宿主格式，不接受以目录名替代 ID。
 - offset 为非负整数，limit 为 1–100，默认 20。query 上限 200 字符。目录和文件只接受相对路径。单次文本读取最多 32,768 字节，UTF-8 边界由返回偏移指示。分页期间版本有变化则要求重新定位。
-- task 去除两端空白后 1–8,000 字符。acceptance 最多 12 条，每条 500 字符。新任务 mode 取 analysis 或 develop，省略默认 analysis。只有已核实用户要修改和工作区允许时才选择 develop。续做 mode 表示投递时机，继承原授权上限，不能靠提示词扩大。
+- task 去除两端空白后 1–8,000 字符。acceptance 最多 12 条，每条 500 字符。新任务用目标、约束和验收条件描述工作。续做的 mode 仅表示投递时机。
 - model_id 和 effort 仅可用于新会话，省略时沿用 DSH 已生效的默认值。显式选择必须在允许目录内，创建后回读实际选择，无法确认则不发指令。不得写回全局配置或静默切换其他模型。
 - 结果同时给出 MCP structuredContent 和等价短文本。单次响应目标上限 64 KiB，超出给分页与截断标记。敏感内容在返回前过滤。对工具执行错误用 isError 和稳定业务码，协议层错误按 MCP 处理。
 
@@ -110,7 +110,6 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 {
   "workspace_id": "ws-demo",
   "request_id": "dot-enter-01",
-  "mode": "develop",
   "context_update": {"objective": "每次回车只触发一次计算", "constraints": ["暂不发布"]},
   "task": "修复回车重复计算，补回归测试并运行，禁止发布。",
   "acceptance": ["修复前可复现，修复后用例通过", "真实浏览器按一次回车只计算一次"]
@@ -178,7 +177,7 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 
 **恢复**　SQLite 和 DSH 之间没有分布式事务。重启先核对原生会话、收件箱、已记录的输入、事件序号和轮次。能确定从未发出的才继续首次投递。已投递的只补观察。工作区发生迁移、人工在 Web 插入指令、磁盘写入失败、版本未知时禁止盲目重派。请求超时、MCP 中断、Dot 离线都不等于取消。
 
-**并发与取消**　统一调度器控制在途开发，跨连接写入遵守相同的互斥约束。独立分析可并行。始终按会话和实际可写目录排斥冲突，父子目录、软链接别名和共享 checkout 均须识别。此约束只对插件调度有效，Web 和外部写入须检测。尚未发出则本地撤单，已入队则按确切输入移除，活跃且唯一归属时才请求原生 cancel。DSH 会保留 inbox，需复查队列和仍运行的进程，不能宣称所有子进程都已退出。无法单独撤销时不允许误停整轮。
+**并发与取消**　不同会话可并行启动。首次调用 `write` 或 `edit` 时，调度器按工作区登记写入者，其他委派写入同一目录会收到 `BUSY`。委派结束后自动释放，状态待核对时继续保留。始终按会话和实际可写目录排斥冲突，父子目录、软链接别名和共享 checkout 均须识别。此约束只对插件调度有效，Web 和外部写入须检测。尚未发出则本地撤单，已入队则按确切输入移除，活跃且唯一归属时才请求原生 cancel。DSH 会保留 inbox，需复查队列和仍运行的进程，不能宣称所有子进程都已退出。无法单独撤销时不允许误停整轮。
 
 ## 五、交互、成果和错误
 

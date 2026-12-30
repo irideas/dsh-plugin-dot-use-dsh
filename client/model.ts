@@ -1,4 +1,3 @@
-export type Access = 'read' | 'analysis' | 'develop'
 export type Draft = {
   id?: string
   name: string
@@ -7,9 +6,7 @@ export type Draft = {
   scope: 'selected' | 'all'
   workspaceIds: string[]
   includeFuture: boolean
-  access: Access
   engineering: boolean
-  overrides: Record<string, Access>
   autoStart: boolean
   proxy: string
   existing: string
@@ -47,7 +44,6 @@ export type Delivery = {
 }
 export type Job = {
   workspace: string
-  mode: string
   created: string
   title: string
   job_id: string
@@ -78,12 +74,6 @@ export type Snapshot = {
   auditDisabled: boolean
   version: string
   platform: string
-}
-export const levels = { read: '查阅', analysis: '分析', develop: '开发' }
-export const descriptions = {
-  read: '可以读取会话、文件和工作记录，不启动 Agent。',
-  analysis: '允许 Agent 阅读与分析资料，不能修改文件。',
-  develop: '允许 Agent 修改工作区文件并运行受限测试。',
 }
 const states: Record<string, string> = {
   stopped: '已断开',
@@ -128,7 +118,7 @@ const knownErrors: Record<string, string> = {
   TUNNEL_DUPLICATE: '该 Tunnel ID 已用于其他连接，请检查已有连接。',
   TUNNEL_KEY_UNAVAILABLE: '未能读取通道密钥，请核对密钥来源。',
   TUNNEL_KEY_INVALID: '密钥未通过验证，请检查有效期和所属项目。',
-  TUNNEL_ACCESS_DENIED: '无权访问隧道，请核对所属项目及 Tunnels 的 Read 和 Use 权限。',
+  TUNNEL_ACCESS_DENIED: '无权访问隧道，请核对密钥所属组织、通道关联范围及 Tunnels 的 Read 和 Use 权限。',
   TUNNEL_NOT_FOUND: '找不到隧道，请核对 Tunnel ID 和所属项目。',
   TUNNEL_RATE_LIMITED: '隧道请求过于频繁，请稍后重试。',
   TUNNEL_LOOKUP_FAILED: '无法读取隧道信息，请检查网络和代理。',
@@ -217,9 +207,7 @@ export function begin(c?: Connection): Draft {
     scope: c?.scope ?? 'selected',
     workspaceIds: [...(c?.workspaceIds ?? [])],
     includeFuture: c?.includeFuture ?? false,
-    access: c?.access ?? 'read',
     engineering: c?.engineering ?? false,
-    overrides: { ...c?.overrides },
     autoStart: c?.autoStart ?? false,
     proxy: c?.proxy ?? '',
     existing: c?.existing ?? '',
@@ -229,15 +217,8 @@ export function chosen(draft: Draft, spaces: Workspace[]) {
   const ids = new Set(draft.workspaceIds)
   return spaces.filter((w) => (draft.scope === 'all' && draft.includeFuture) || ids.has(w.id))
 }
-export function levelFor(d: Draft, id: string) {
-  return Object.hasOwn(d.overrides ?? {}, id) ? d.overrides[id] : d.access
-}
-export function engineeringAvailable(d: Draft, host: Snapshot) {
-  return (
-    host.platform === 'linux-x64' &&
-    ((d.access === 'develop' && d.includeFuture) ||
-      chosen(d, host.workspaces).some((w) => levelFor(d, w.id) === 'develop'))
-  )
+export function engineeringAvailable(host: Snapshot) {
+  return host.platform === 'linux-x64'
 }
 export function prepare(draft: Draft, snap: Snapshot, connect: boolean, hasInput: boolean) {
   const id = draft.id
@@ -277,12 +258,8 @@ export function prepare(draft: Draft, snap: Snapshot, connect: boolean, hasInput
     scope: draft.scope,
     workspaceIds,
     includeFuture: draft.scope === 'all' && draft.includeFuture,
-    access: draft.access,
-    overrides: Object.fromEntries(
-      Object.entries(draft.overrides).filter(([wid]) => workspaceIds.includes(wid)),
-    ),
     autoStart: draft.autoStart,
-    engineering: draft.engineering && engineeringAvailable(draft, snap),
+    engineering: draft.engineering && engineeringAvailable(snap),
     ...(proxy ? { proxy } : {}),
     ...(existing ? { existing } : {}),
     connect,

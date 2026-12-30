@@ -28,7 +28,6 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
     request_id: 'first-fix',
     task: 'DOT_CALC_FIX 修复计算器加法，补充测试并运行',
     context_update: { objective: '计算器加法修复', constraints: ['暂不发布'] },
-    mode: 'develop',
     acceptance: ['浏览器验证'],
     model_id: 'fixture-alt',
     effort: 'high',
@@ -167,7 +166,7 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
             work_id,
             expected_work_revision: second.work_revision,
             task: '核对加法边界条件',
-            request_id: 'analysis',
+            request_id: 'inspect',
           })
         ).job_id,
       )
@@ -179,7 +178,7 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
           .at(-1)
           .tools.map((t: Data) => t.function.name)
           .sort(),
-        ['list', 'read'],
+        ['edit', 'list', 'read', 'run_tests', 'write'],
       )
       const web = await ctx.get('sessionController').list({}, AbortSignal.timeout(5000))
       assert.deepEqual(

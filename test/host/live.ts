@@ -17,7 +17,6 @@ export async function fixtureScenario({ endpoint, token, workspaceId, root, ctx 
     const receipt = await call('start_task', {
       workspace_id: workspaceId,
       request_id: 'calc-live-01',
-      mode: 'develop',
       task: 'This is an isolated training calculator. Run run_tests before making any changes to reproduce the arithmetic bug. Read calculator.js and test.js. Fix the defect and add a regression assertion for two negative inputs to test.js without removing the original test. Use only available tools, use relative paths. Rerun run_tests and report what happened. No publishing.',
       acceptance: ['Both arithmetic checks pass', 'Real browser verification'],
       context_update: { constraints: ['Do not publish.'] },

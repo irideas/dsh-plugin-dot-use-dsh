@@ -7,7 +7,6 @@ const ws = z
   .min(1)
   .max(200)
   .refine((s) => !/[\x00-\x1f]/.test(s) && !['__proto__', 'constructor', 'prototype'].includes(s))
-const access = z.enum(['read', 'analysis', 'develop'])
 const fields = {
   name: z
     .string()
@@ -24,8 +23,6 @@ const fields = {
     .max(32)
     .refine((a) => new Set(a).size === a.length),
   includeFuture: z.boolean(),
-  access,
-  overrides: z.record(ws, access),
   autoStart: z.boolean(),
   engineering: z.boolean(),
   proxy: z
@@ -56,10 +53,7 @@ const connection = z
     enabled: z.boolean(),
   })
   .refine(
-    (c) =>
-      c.workspaceIds.every((w) => Object.hasOwn(c.pins, w)) &&
-      (!c.includeFuture || c.scope === 'all') &&
-      Object.keys(c.overrides).every((w) => c.workspaceIds.includes(w)),
+    (c) => c.workspaceIds.every((w) => Object.hasOwn(c.pins, w)) && (!c.includeFuture || c.scope === 'all'),
   )
 export type Connection = z.infer<typeof connection>
 export const settingsSchema = z

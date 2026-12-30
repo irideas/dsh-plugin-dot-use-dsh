@@ -102,7 +102,12 @@ export class Manager {
     this.guard = await installGuard(this.ctx, {
       timeoutMs: this.site?.timeoutMs,
       engineering: (root, rpcId) => [...this.pool.values()].some((rt) => rt.canEngineer(root, rpcId)),
-      allowed: (root, mode, rpcId) => [...this.pool.values()].some((rt) => rt.allows(root, mode, rpcId)),
+      allowed: (root, rpcId) => [...this.pool.values()].some((rt) => rt.allows(root, rpcId)),
+      beforeWrite: async (root, rpcId) => {
+        const rt = [...this.pool.values()].find((rt) => rt.allows(root, rpcId))
+        if (!rt) throw new Fault('SCOPE_DENIED')
+        await rt.beforeWrite(root, rpcId)
+      },
     })
     this.router = await openRouter(this.site?.port ?? 0, () => this.health())
     for (const c of this.configs) this.load(c, c.enabled && c.autoStart)
@@ -381,7 +386,6 @@ export class Manager {
               title: j.title,
               workspace: j.workspace_id,
               created: j.created_at,
-              mode: j.mode,
               job_id: j.job_id,
               work_id: j.work_id,
               session_id: j.session_id,

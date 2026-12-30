@@ -114,7 +114,6 @@ function runtime(dir: string, fault?: string) {
         id: workspace_id,
         name: 'Demo',
         root,
-        scopes: ['history', 'files', 'analysis', 'develop'],
         kind: 'workspace',
         agentPreset: 'dot-work-guard',
       },
@@ -127,7 +126,6 @@ const request = (n: number) => ({
   workspace_id,
   request_id: 'load-' + n,
   task: '读取测试目录中的 demo.js 并概括用途',
-  mode: n % 2 ? 'analysis' : 'develop',
 })
 
 async function settle(rt: Rt, job_id: string, fault?: string) {

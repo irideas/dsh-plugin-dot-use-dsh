@@ -69,7 +69,7 @@ export class Views {
     throw new Fault('NOT_FOUND')
   }
   async search(access: Access, bindings: Binding[], args: Data) {
-    const fileWorkspaces = new Set(bindings.filter((b) => b.scopes.includes('files')).map((b) => b.id))
+    const fileWorkspaces = new Set(bindings.map((b) => b.id))
     const results = this.db
       .search(access, args)
       .filter((r) => r.kind !== 'artifact' || fileWorkspaces.has(r.workspace_id))
@@ -173,7 +173,7 @@ export class Views {
     const change = await this.changeList(b, j, { limit: 10 })
     const result = j.result ?? {}
     let stale = change.partial || change.items.some((v: Data) => v.stale)
-    if (result.revision && j.mode === 'develop') {
+    if (result.revision) {
       try {
         const now = await snapshot(b.root)
         stale ||= now.partial || now.revision !== result.revision

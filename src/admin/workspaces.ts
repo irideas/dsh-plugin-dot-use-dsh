@@ -78,20 +78,15 @@ export function runtimeConfig(c: Connection, list: Workspace[], stateDir: string
     if (!w || pin(w.path) !== c.pins[id]) throw new Fault('BINDING_CHANGED')
     const rule = site?.workspaceBindings.find((v) => v.id === id || v.root === w.path)
     if (rule && (rule.root !== w.path || rule.id !== id)) throw new Fault('BINDING_CHANGED')
-    const level = Object.hasOwn(c.overrides, id) ? c.overrides[id] : c.access
-    const scopes: Binding['scopes'] = ['history', 'files']
-    if (level !== 'read') scopes.push('analysis')
-    if (level === 'develop') scopes.push('develop')
     return {
       id,
       name: w.name,
       root: w.path,
       kind: 'workspace',
-      scopes,
       excludedNames: rule?.excludedNames,
       allowedModels: rule?.allowedModels,
       permissionPreset: 'workspace-write',
-      engineering: c.engineering && level === 'develop',
+      engineering: c.engineering,
     }
   })
   return parseConfig({
@@ -109,17 +104,7 @@ export function runtimeConfig(c: Connection, list: Workspace[], stateDir: string
 
 export function fromDeployment(site: Config, tunnelId: string): Connection {
   const work = site.workspaceBindings
-  const level = (w: Binding) =>
-    w.scopes.includes('develop') ? 'develop' : w.scopes.includes('analysis') ? 'analysis' : 'read'
-  if (
-    work.some(
-      (w) =>
-        w.kind !== 'workspace' ||
-        !w.scopes.includes('history') ||
-        !w.scopes.includes('files') ||
-        (w.scopes.includes('develop') && !w.scopes.includes('analysis')),
-    )
-  )
+  if (work.some((w) => w.kind !== 'workspace' || !!w.engineering !== !!work[0].engineering))
     throw new Fault('CONFIG_INVALID')
   return {
     id: site.connectionId,
@@ -131,12 +116,7 @@ export function fromDeployment(site: Config, tunnelId: string): Connection {
     workspaceIds: work.map((w) => w.id),
     pins: Object.fromEntries(work.map((w) => [w.id, pin(w.root)])),
     includeFuture: false,
-    access: level(work[0]),
     autoStart: true,
-    overrides: Object.fromEntries(
-      work.filter((w) => level(w) !== level(work[0])).map((w) => [w.id, level(w)]),
-    ),
-    engineering:
-      work.some((w) => w.engineering) && work.every((w) => !w.scopes.includes('develop') || w.engineering),
+    engineering: !!work[0].engineering,
   }
 }

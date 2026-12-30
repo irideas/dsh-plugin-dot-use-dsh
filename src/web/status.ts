@@ -33,7 +33,7 @@ export function renderStatus(data: Data) {
  <p>连接 ${h(data.connection_id)} · 可见工具 ${h(data.tool_count)} 项 · 最近核对 ${h(data.sync_at)}</p>
  <p>事件模式 ${h(data.event_delivery.mode)} · 订阅 ${h(data.event_delivery.state)} · 外部 Dot 连通性需另行核验</p>
  <h2>授权工作区</h2>
- ${data.scopes.map((b: Data) => `<p>${h(b.name)}　<code>${h(b.workspace_id)}</code>　${h(b.scopes.join(' · '))}</p>`).join('')}
+ ${data.workspaces.map((b: Data) => `<p>${h(b.name)}　<code>${h(b.workspace_id)}</code></p>`).join('')}
  <h2>最近委派</h2>
  <p>live 为实时通知，catch_up 为补发。received 表示接收端确认，Dot 是否已回复须在对话核实。时间使用 UTC。</p>
  <div><table><thead><tr><th>任务与工作号</th><th>执行与验收</th><th>委派与 DSH 会话</th><th>终态通知</th></tr></thead><tbody>
@@ -47,7 +47,7 @@ export async function statusPage(rt: Runtime, req: IncomingMessage, res: ServerR
     const recent = rt.tools().includes('harness_list_tasks')
       ? (await rt.call('harness_list_tasks', { limit: 5 })).items
       : []
-    const scopes = (await rt.call('harness_list_workspaces', { limit: 32 })).items
+    const workspaces = (await rt.call('harness_list_workspaces', { limit: 32 })).items
     for (const job of recent)
       job.notifications = rt.events.notifications(
         rt.access.connectionId,
@@ -55,7 +55,7 @@ export async function statusPage(rt: Runtime, req: IncomingMessage, res: ServerR
         job.work_id,
         job.job_id,
       )
-    const data = sanitize({ ...rt.status(), recent, scopes })
+    const data = sanitize({ ...rt.status(), recent, workspaces })
     const html = req.headers.accept?.includes('text/html')
     res.writeHead(200, {
       'Content-Type': (html ? 'text/html' : 'application/json') + '; charset=utf-8',

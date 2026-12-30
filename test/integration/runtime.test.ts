@@ -32,7 +32,6 @@ function setup(t: any) {
       name: i === 2 ? 'read-only' : 'same',
       root,
       kind: i === 2 ? 'context' : 'workspace',
-      scopes: i === 2 ? ['files'] : ['analysis', 'develop', 'files', 'history'],
     })),
   }
   const cfg = parseConfig(setup)
@@ -70,7 +69,8 @@ function setup(t: any) {
     async create(_, job) {
       created.push(job)
     },
-    async prompt(_, job, content) {
+    async prompt(b, job, content) {
+      if (job.task === 'Fix calculator') await rt.beforeWrite(b.root, job.rpc_id)
       input.push({ job, content })
     },
     async observe() {
@@ -113,7 +113,6 @@ const start = {
   workspace_id: 'w0',
   request_id: 'r1',
   task: 'Fix calculator',
-  mode: 'develop',
   context_update: { constraints: ['不发布'] },
 }
 test('A02 A10 distinct scopes, ambiguity and binding changes', async (t) => {
@@ -234,7 +233,7 @@ test('status page escapes untrusted titles and workspace names', async () => {
   const { renderStatus } = await import('../../src/web/status.ts')
   const html = renderStatus({
     event_delivery: {},
-    scopes: [{ name: '<script>', scopes: [] }],
+    workspaces: [{ name: '<script>' }],
     recent: [{ title: '<img src=0 onerror=alert(1)>' }],
   })
   assert.equal(html.includes('<script>'), false)
@@ -278,7 +277,7 @@ test('slow DSH test evidence enriches one event when the final snapshot is avail
     exit_code: 1,
     files: [{ path: 'test.js', sha256: createHash('sha256').update(text).digest('hex') }],
   }
-  const j = await call('start_task', start)
+  const j = await call('start_task', { ...start, task: 'Run existing tests' })
   set({ status: 'running', seq: 8, turns: [1], checks: [check] })
   await rt.tick()
   set({ status: 'completed', seq: 10, turns: [1], checks: [check], result: { text: 'done' } })

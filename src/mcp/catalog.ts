@@ -148,14 +148,13 @@ export const catalog: Entry[] = [
   entry(
     'start_task',
     '新会话委派',
-    '仅在用户要求时新开会话。默认只分析，获准修改和测试才用 develop。沿用现有工作须同时给 work_id 与 expected_work_revision。受理后用 job_id 查结果。',
+    '仅在用户要求时新开会话。明确任务边界，修改文件须获用户授权。沿用现有工作须同时给 work_id 与 expected_work_revision。受理后用 job_id 查结果。',
     z
       .strictObject({
         workspace_id,
         ...briefing,
         work_id: work_id.optional(),
         expected_work_revision: expected_work_revision.optional(),
-        mode: z.enum(['analysis', 'develop']).default('analysis'),
         model_id: opaque.optional(),
         effort: opaque.optional(),
       })

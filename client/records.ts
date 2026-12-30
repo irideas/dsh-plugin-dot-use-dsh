@@ -333,12 +333,7 @@ export function records(React: any, snap: Snapshot, sessions: Sessions, work: bo
         .map(({ c, j }) => {
           const n = j.notifications.deliveries
           const event = n.find(deliveryIssue) ?? n[0]
-          const summary = [
-            text(c.name),
-            text(names.get(j.workspace)),
-            j.mode === 'develop' ? '开发' : j.mode === 'analysis' ? '分析' : '',
-            date(j.updated_at),
-          ]
+          const summary = [text(c.name), text(names.get(j.workspace)), date(j.updated_at)]
             .filter(Boolean)
             .join(' · ')
           return row(

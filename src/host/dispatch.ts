@@ -7,7 +7,7 @@ import { snapshot, changes, type Snapshot } from '../files/index.ts'
 import { sanitize } from '../redact.ts'
 
 export class Dispatch {
-  private readonly before = new Map<string, Snapshot>()
+  private readonly before = new Map<string, Promise<Snapshot>>()
   readonly host: NativeHost
   readonly store: Journal
   readonly access: Access
@@ -19,13 +19,22 @@ export class Dispatch {
     this.timeout = timeout
   }
 
+  async capture(id: string, root: string) {
+    if (!this.before.has(id)) {
+      const pending = snapshot(root)
+      this.before.set(id, pending)
+    }
+    await this.before.get(id)
+  }
+
   private async attachEvidence(b: Binding, j: Job, o: Observation) {
-    const old = this.before.get(j.job_id)
-    if (!old) return { ...o, result: { ...o.result, partial: true, change_gap: 'SNAPSHOT_UNAVAILABLE' } }
+    const old = await this.before.get(j.job_id)?.catch(() => undefined)
+    if (!old && (j.writing || this.before.has(j.job_id) || o.result?.tool_writes?.length))
+      return { ...o, result: { ...o.result, partial: true, change_gap: 'SNAPSHOT_UNAVAILABLE' } }
     try {
       const after = await snapshot(b.root)
       const writes: Data[] = o.result?.tool_writes ?? []
-      const delta = changes(old, after)
+      const delta = old ? changes(old, after) : []
       for (const file of delta) {
         const receipt = writes.findLast((v) => v.path === file.path)
         const text = after.files.get(file.path)?.text
@@ -65,7 +74,7 @@ export class Dispatch {
             .slice(0, 25)
             .map((f) => f.path),
           unattributed: delta.filter((f) => !f.attributed).length,
-          partial: old.partial || after.partial || delta.length > 256,
+          partial: !!old?.partial || after.partial || delta.length > 256,
         },
       }
     } catch {
@@ -77,8 +86,7 @@ export class Dispatch {
     const j = this.store.claim(jobId)
     if (!j.parent_job_id) await this.host.create(b, j)
     if (!usable()) return
-    if (j.mode === 'develop') this.before.set(jobId, await snapshot(b.root))
-    await this.host.verify(b, j.mode)
+    await this.host.verify(b, true)
     if (!usable()) return
     const latest = this.store.get(this.access, jobId)
     if (latest.status !== 'starting') return
@@ -98,7 +106,7 @@ export class Dispatch {
   async step(b: Binding, j: Job, usable: () => boolean) {
     const id = j.job_id
     try {
-      await this.host.verify(b, j.mode)
+      await this.host.verify(b, true)
       if (!usable()) return
       if (j.status === 'accepted') {
         if (this.store.get(this.access, id).status !== 'accepted') return
@@ -115,8 +123,11 @@ export class Dispatch {
         obs = await this.host.observe(b, latest)
       }
       if (!usable()) return
-      if (obs.status && terminal(obs.status) && latest.mode === 'develop')
-        obs = await this.attachEvidence(b, latest, obs)
+      if (obs.status && terminal(obs.status)) {
+        const job = this.store.get(this.access, id)
+        if (job.writing || obs.result?.tool_writes?.length || obs.checks?.some((c) => c.tool === 'run_tests'))
+          obs = await this.attachEvidence(b, job, obs)
+      }
       if (obs.status && !terminal(obs.status) && Date.now() - Date.parse(latest.created_at) > this.timeout)
         obs = { ...obs, status: 'needs_check', reason: 'TIME_LIMIT' }
       if (obs.seq !== undefined && obs.seq < 0) delete obs.seq

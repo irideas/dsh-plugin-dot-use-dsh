@@ -112,6 +112,25 @@ export class Journal extends WorkViews {
     })
   }
 
+  claimWriter(access: Access, rpcId: string): Job {
+    return this.write(() => {
+      const active = this.active()
+      const job = active.find((j) => j.rpc_id === rpcId && j.connection_id === access.connectionId)
+      if (
+        !job ||
+        !access.workspaceIds.includes(job.workspace_id) ||
+        !['starting', 'running', 'waiting_input'].includes(job.status)
+      )
+        throw new Fault('SCOPE_DENIED')
+      if (job.writing) return job
+      if (active.some((j) => j.workspace_id === job.workspace_id && j.writing)) throw new Fault('BUSY')
+      this.db
+        .prepare("UPDATE jobs SET data=json_set(data,'$.writing',json('true')) WHERE job_id=?")
+        .run(job.job_id)
+      return { ...job, writing: true }
+    })
+  }
+
   submit(access: Access, args: Data): Data {
     const { task, request_id, context_update: context = {}, binding_key } = args
     if (!request_id || !task?.trim() || !binding_key) throw new Fault('INVALID_ARGUMENT')
@@ -125,7 +144,6 @@ export class Journal extends WorkViews {
       this.assertBinding(access, workspace, binding_key)
       if (parent && args.mode && args.mode !== 'after_complete') throw new Fault('SCOPE_DENIED')
       const workId = parent?.work_id ?? args.work_id
-      const mode = parent?.mode ?? args.mode ?? 'analysis'
       const jobId = id('job')
       const target = workId ?? id('work')
       let revision = 1
@@ -156,11 +174,6 @@ export class Journal extends WorkViews {
         if (other.work_id === target && other.status === 'needs_check') throw new Fault('EXECUTION_UNKNOWN')
         if (other.work_id === target && (context.constraints?.length || context.objective))
           throw new Fault('BUSY')
-        if (
-          (other.workspace_id === workspace && (mode === 'develop' || other.mode === 'develop')) ||
-          (other.connection_id === access.connectionId && mode === 'develop' && other.mode === 'develop')
-        )
-          throw new Fault('BUSY')
       }
       const decide = (kind: string, text: string) => {
         this.db
@@ -187,7 +200,6 @@ export class Journal extends WorkViews {
         request_id,
         stage: 'registered',
         status: 'accepted',
-        mode,
         root_job_id: parent?.root_job_id ?? jobId,
         parent_job_id: parent?.job_id,
         parent_rpc_id: parent?.rpc_id,

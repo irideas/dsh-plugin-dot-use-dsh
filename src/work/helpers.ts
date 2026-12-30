@@ -46,7 +46,6 @@ export function taskSummary(job: Job) {
     ...brief(job),
     workspace_id: job.workspace_id,
     title: job.title,
-    mode: job.mode,
     stage: job.stage,
     created_at: job.created_at,
     updated_at: job.updated_at,

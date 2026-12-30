@@ -74,7 +74,13 @@ test(
       assert.equal(input, 'https://api.openai.com/v1/responses')
       const data = JSON.parse(String(options.body))
       assert.equal(data.model, model)
-      assert.deepEqual(data.tools.map((tool: { name: string }) => tool.name).sort(), ['list', 'read'])
+      assert.deepEqual(data.tools.map((tool: { name: string }) => tool.name).sort(), [
+        'edit',
+        'list',
+        'read',
+        'run_tests',
+        'write',
+      ])
       const part = { type: 'output_text', text: 'offline response', annotations: [] }
       const item = {
         type: 'message',

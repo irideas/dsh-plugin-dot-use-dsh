@@ -82,7 +82,6 @@ if (stage === 'register' || stage === 'bare') {
           root,
           name: 'Demo',
           kind: 'workspace',
-          scopes: ['history', 'files', 'analysis', 'develop'],
           agentPreset: 'dot-work-guard',
           ...(engineering ? { engineering: true } : {}),
         },

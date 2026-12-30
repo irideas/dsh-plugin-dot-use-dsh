@@ -4,7 +4,7 @@ import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type {} from '@deepseek-ai/dsh-permission-presets'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type { ToolDefinition, ToolExecution } from '@deepseek-ai/dsh-tools'
-import { Fault, type Data, type Mode } from '../types.ts'
+import { Fault, type Data } from '../types.ts'
 import { listDirectory, readFile } from '../files/index.ts'
 import { checkRoot, maxTextBytes, pinRoot, saveText, type Pin } from './files.ts'
 import { runTests } from './test-runner.ts'
@@ -17,7 +17,6 @@ type Grant = {
   model: Readonly<ModelSelection>
   content: string
   pin: Pin
-  mode: Mode
   rpcId: string
   expires: number
   count: number
@@ -25,11 +24,11 @@ type Grant = {
 type Options = {
   engineering?: (root: string, rpcId: string) => boolean
   timeoutMs?: number
-  allowed?: (root: string, mode: Mode, rpcId: string) => boolean
+  beforeWrite?: (root: string, rpcId: string) => Promise<void>
+  allowed?: (root: string, rpcId: string) => boolean
 }
 type Lease = {
   authorize?: (exec: Readonly<ToolExecution>) => boolean
-  mode?: Mode
   pin?: Pin
 }
 const leaseId = Symbol.for('dot-work-with-dsh/guard-v1')
@@ -72,12 +71,11 @@ function current(slot: Slot, grant: Grant) {
   try {
     const { agent } = slot
     return (
-      (!grant.engineering ||
-        (grant.mode === 'develop' && slot.options.engineering?.(grant.pin.root, grant.rpcId) === true)) &&
+      (!grant.engineering || slot.options.engineering?.(grant.pin.root, grant.rpcId) === true) &&
       matchesRoute(agent.model.current(), grant.model) &&
       agent.ctx.get('workingDirectory')!.get(agent.session) === grant.pin.root &&
       agent.ctx.get('permissionPresets')!.current(agent.session) === 'workspace-write' &&
-      (!slot.options.allowed || slot.options.allowed(grant.pin.root, grant.mode, grant.rpcId) === true)
+      (!slot.options.allowed || slot.options.allowed(grant.pin.root, grant.rpcId) === true)
     )
   } catch {
     return false
@@ -148,6 +146,10 @@ function register(
       try {
         await checkRoot(grant.pin)
         authorize()
+        if (name === 'write' || name === 'edit') {
+          await slot.options.beforeWrite?.(grant.pin.root, grant.rpcId)
+          authorize()
+        }
         const result = await run(input, grant.pin, exec.signal, authorize)
         await checkRoot(grant.pin)
         authorize()
@@ -169,7 +171,7 @@ function register(
   slot.registrations.set(name, tool)
 }
 
-function attachTools(slot: Slot, mode: Mode, engineering: boolean) {
+function attachTools(slot: Slot, engineering: boolean) {
   register(
     slot,
     'list',
@@ -186,57 +188,55 @@ function attachTools(slot: Slot, mode: Mode, engineering: boolean) {
     ['path'],
     (args, pin) => readFile(pin.root, args),
   )
-  if (mode === 'develop') {
+  register(
+    slot,
+    'write',
+    'Create or replace a source or test text file in an existing directory. Read existing content first.',
+    { path: pathField, content: contentField },
+    ['path', 'content'],
+    (args, pin, _, authorize) => saveText(pin, args.path, { content: args.content }, authorize),
+  )
+  register(
+    slot,
+    'edit',
+    'Replace a unique exact match in a source or test text file.',
+    { path: pathField, old_string: contentField, new_string: contentField },
+    ['path', 'old_string', 'new_string'],
+    (args, pin, _, authorize) =>
+      saveText(pin, args.path, { old_string: args.old_string, new_string: args.new_string }, authorize),
+  )
+  register(
+    slot,
+    'run_tests',
+    'Run test.js in an isolated synchronous QuickJS environment. Require only relative literal ./module.js files. No Node APIs, shell, network, async or arguments. Throw to fail. Check exit_code.',
+    {},
+    [],
+    (_, pin, signal, authorize) => runTests(pin, signal, authorize),
+  )
+  if (engineering) {
     register(
       slot,
-      'write',
-      'Create or replace a source or test text file in an existing directory. Read existing content first.',
-      { path: pathField, content: contentField },
-      ['path', 'content'],
-      (args, pin, _, authorize) => saveText(pin, args.path, { content: args.content }, authorize),
+      'shell',
+      'Run npm run build, npm test, node or git in a disposable, offline Linux copy of visible project sources. Git is a temporary repository, never the original repository. The optional cwd is relative to the workspace root and defaults to ".". Changes disappear after each command. Use write or edit for persistent changes.',
+      { command: { type: 'string', description: 'Command to run in the isolated copy.' }, cwd: pathField },
+      ['command'],
+      (args, pin, signal, authorize) => {
+        const cwd = args.cwd ?? '.'
+        if (
+          !args.command.trim() ||
+          args.command.includes('\0') ||
+          (cwd !== '.' &&
+            cwd
+              .split('/')
+              .some(
+                (segment: string) =>
+                  !segment || segment.startsWith('.') || /[\\:\x00-\x1f\x7f]/.test(segment),
+              ))
+        )
+          throw new Fault('INVALID_ARGUMENT')
+        return runShell(pin, args.command, cwd, signal, authorize)
+      },
     )
-    register(
-      slot,
-      'edit',
-      'Replace a unique exact match in a source or test text file.',
-      { path: pathField, old_string: contentField, new_string: contentField },
-      ['path', 'old_string', 'new_string'],
-      (args, pin, _, authorize) =>
-        saveText(pin, args.path, { old_string: args.old_string, new_string: args.new_string }, authorize),
-    )
-    register(
-      slot,
-      'run_tests',
-      'Run test.js in an isolated synchronous QuickJS environment. Require only relative literal ./module.js files. No Node APIs, shell, network, async or arguments. Throw to fail. Check exit_code.',
-      {},
-      [],
-      (_, pin, signal, authorize) => runTests(pin, signal, authorize),
-    )
-    if (engineering) {
-      register(
-        slot,
-        'shell',
-        'Run npm run build, npm test, node or git in a disposable, offline Linux copy of visible project sources. Git is a temporary repository, never the original repository. The optional cwd is relative to the workspace root and defaults to ".". Changes disappear after each command. Use write or edit for persistent changes.',
-        { command: { type: 'string', description: 'Command to run in the isolated copy.' }, cwd: pathField },
-        ['command'],
-        (args, pin, signal, authorize) => {
-          const cwd = args.cwd ?? '.'
-          if (
-            !args.command.trim() ||
-            args.command.includes('\0') ||
-            (cwd !== '.' &&
-              cwd
-                .split('/')
-                .some(
-                  (segment: string) =>
-                    !segment || segment.startsWith('.') || /[\\:\x00-\x1f\x7f]/.test(segment),
-                ))
-          )
-            throw new Fault('INVALID_ARGUMENT')
-          return runShell(pin, args.command, cwd, signal, authorize)
-        },
-      )
-    }
   }
 }
 
@@ -352,21 +352,14 @@ export async function installGuard(host: Context | Data, options: Options = {}) 
   }
 }
 
-/** Arm a single request, with an immutable workspace and mode for the lifetime of its live Agent. */
-export async function protectAgent(
-  subject: Agent | Data,
-  root: string,
-  mode: Mode,
-  rpcId: string,
-  content: string,
-) {
+/** Arm a single request, with an immutable workspace for the lifetime of its live Agent. */
+export async function protectAgent(subject: Agent | Data, root: string, rpcId: string, content: string) {
   const agent = subject as Agent
   const slot = states.get(agent)
   if (
     !slot?.open ||
     !rpcId ||
     !content?.trim() ||
-    (mode !== 'analysis' && mode !== 'develop') ||
     agent.session.header.cwd !== root ||
     agent.session.header.isSeeded ||
     agent.session.header.parentSession !== undefined ||
@@ -374,16 +367,15 @@ export async function protectAgent(
   )
     throw new Fault('SCOPE_DENIED')
   if (slot.turn !== undefined) throw new Fault('BUSY')
-  if (slot.lease.mode && slot.lease.mode !== mode) throw new Fault('SCOPE_DENIED')
   const selected = agent.model.current()
   if (!selected) throw new Fault('MODEL_UNAVAILABLE')
   const model = Object.freeze({ ...selected })
   const pin = slot.lease.pin ?? (await pinRoot(root))
   await checkRoot(pin)
   if (!slot.open || slot.turn !== undefined) throw new Fault('BUSY')
-  const engineering = mode === 'develop' && slot.options.engineering?.(root, rpcId) === true
-  if (slot.registrations.size === 0) attachTools(slot, mode, engineering)
-  const expected = mode === 'analysis' ? 2 : engineering ? 6 : 5
+  const engineering = slot.options.engineering?.(root, rpcId) === true
+  if (slot.registrations.size === 0) attachTools(slot, engineering)
+  const expected = engineering ? 6 : 5
   const active = agent.ctx.get('tools')!.definitions(agent)
   if (
     slot.registrations.size !== expected ||
@@ -392,12 +384,10 @@ export async function protectAgent(
   )
     throw new Fault('SCOPE_DENIED')
   slot.lease.pin = pin
-  slot.lease.mode = mode
   slot.grant = {
     engineering,
     model,
     pin,
-    mode,
     rpcId,
     content,
     expires: Date.now() + (slot.options.timeoutMs ?? 30 * 60 * 1000),

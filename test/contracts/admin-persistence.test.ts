@@ -100,8 +100,6 @@ test('only connection settings can pass through the DSH storage domain', async (
     scope: 'selected',
     workspaceIds: ['ws'],
     includeFuture: false,
-    overrides: {},
-    access: 'read',
     autoStart: false,
     engineering: false,
     enabled: false,

@@ -35,12 +35,12 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests }) {
   const dispose = await installGuard(ctx, { engineering: (path) => engineering && path === root })
   try {
     const controller = ctx.get('sessionController')
-    const create = async (mode) => {
+    const create = async () => {
       const { sessionId } = await controller.create({ workspaceId, agentPreset: GUARD_PRESET })
       const agent = ctx.get('agents').get(sessionId)
       ctx.get('permissionPresets').set(agent.session, 'workspace-write')
       const requestId = randomUUID()
-      await protectAgent(agent, root, mode, requestId, 'DOT_CALC_FIX')
+      await protectAgent(agent, root, requestId, 'DOT_CALC_FIX')
       return { agent, sessionId, requestId }
     }
     const tools = ctx.get('tools')
@@ -49,9 +49,7 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests }) {
         .definitions(agent)
         .map((t) => t.name)
         .sort()
-    const readonly = await create('analysis')
-    assert.deepEqual(names(readonly.agent), ['list', 'read'])
-    const { agent, sessionId, requestId } = await create('develop')
+    const { agent, sessionId, requestId } = await create()
     const expected = ['edit', 'list', 'read', 'run_tests', 'shell', 'write']
     assert.deepEqual(names(agent), expected)
     const shell = tools.get('shell', agent)

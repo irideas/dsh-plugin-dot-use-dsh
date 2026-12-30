@@ -40,14 +40,7 @@ export function metadata(key: Buffer, tool: string | undefined, args: Data, data
   const items: Data[] = Array.isArray(data.items) ? data.items : []
   const hits = items.filter((row) => row && (row.session_id || row.work_id || row.job_id))
   const page = tool === 'harness_read_result' || (tool === 'harness_read_session' && args.message_seq != null)
-  const mode = oneOf(args.content_mode ?? args.mode, [
-    'analysis',
-    'develop',
-    'head',
-    'tail',
-    'range',
-    'around',
-  ])
+  const mode = oneOf(args.content_mode ?? args.mode, ['head', 'tail', 'range', 'around'])
   return {
     ...reference(data),
     role: oneOf(data.role ?? detail?.role, ['assistant', 'user', 'tool']),

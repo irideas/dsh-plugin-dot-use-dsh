@@ -133,12 +133,11 @@ export async function fixtureScenario({ ctx, endpoint, token, workspaceId, root,
     assert.ok(!result.isError, name + ' failed: ' + data.code)
     return data
   }
-  async function complete(task: string, mode: string) {
+  async function complete(task: string) {
     const { job_id } = await call('start_task', {
       request_id: randomUUID(),
       workspace_id: workspaceId,
       task,
-      mode,
     })
     for (let i = 0; i < 900; i++) {
       const job = await call('get_task', { job_id })
@@ -151,7 +150,7 @@ export async function fixtureScenario({ ctx, endpoint, token, workspaceId, root,
     throw new Error('Engineering fixture did not finish in 90s')
   }
   try {
-    const job = await complete('ENGINEERING_FIX', 'develop')
+    const job = await complete('ENGINEERING_FIX')
     assert.equal(job.result.text, 'engineering sequence finished')
     const evidence = job.checks.filter((item: Data) => item.tool === 'shell')
     assert.deepEqual(
@@ -216,13 +215,13 @@ export async function fixtureScenario({ ctx, endpoint, token, workspaceId, root,
         .every((r: WireRequest) => r.tools?.some((t) => t.function.name === 'shell')),
     )
     assert.ok(!JSON.stringify(requests).includes(sentinel))
-    assert.equal((await complete('ENGINEERING_INSPECT', 'analysis')).result.text, 'inspection finished')
+    assert.equal((await complete('ENGINEERING_INSPECT')).result.text, 'inspection finished')
     assert.deepEqual(
       requests
         .at(-1)
         .tools.map((t: Data) => t.function.name)
         .sort(),
-      ['list', 'read'],
+      ['edit', 'list', 'read', 'run_tests', 'shell', 'write'],
     )
   } finally {
     await client.close()

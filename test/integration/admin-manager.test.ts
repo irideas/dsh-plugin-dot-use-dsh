@@ -47,8 +47,6 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
       scope: 'selected',
       workspaceIds: [workspaceId],
       includeFuture: false,
-      access: 'read',
-      overrides: {},
       autoStart: false,
       engineering: false,
       connect: false,
@@ -58,15 +56,16 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
       name: '开发连接',
       tunnelId: 'tunnel_admin_second',
       workspaceIds: [second],
-      overrides: { [second]: 'develop' },
     }
     const idsFile = join(dirname(root), 'fixture-ids.json')
     if (stage === 'bare') {
       assert.deepEqual(snapshot.connections, [])
       const first = { ...firstConnection, key: secrets[0] }
       for (const invalid of [
+        { access: 'unknown' },
+        { overrides: {} },
         { workspaceIds: [] },
-        { overrides: { [second]: 'develop' } },
+        { workspaceIds: [second, second] },
         { includeFuture: true },
       ]) {
         assert.deepEqual(await call('save', { ...first, ...invalid }), { ok: false, code: 'CONFIG_INVALID' })
@@ -106,10 +105,9 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
       assert(!Object.hasOwn(c, 'pins'))
     }
     assert.deepEqual(a.workspaceIds, [workspaceId])
-    assert.equal(a.access, 'read')
     assert.deepEqual(b.workspaceIds, [second])
-    assert.deepEqual(b.overrides, { [second]: 'develop' })
-    assert(a.tools > 0 && b.tools > a.tools)
+    assert.equal(a.tools, 19)
+    assert.equal(b.tools, a.tools)
     if (stage === 'resume') {
       assert.deepEqual(
         await call('save', { ...firstConnection, id: a.id, tunnelId: 'tunnel_unplanned_change' }),
@@ -121,8 +119,7 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
       const updated = await ok('save', {
         ...secondConnection,
         id: b.id,
-        name: '保留凭据，改为只读',
-        overrides: {},
+        name: '重命名并保留凭据',
       })
       assert.equal(updated.connections.length, 1)
       const [remaining] = updated.connections

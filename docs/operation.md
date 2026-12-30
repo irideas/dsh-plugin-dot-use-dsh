@@ -54,50 +54,46 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 
 **常规安装不需要设置环境变量。** 未导入站点配置时，插件首次加载尚未连接。到 DSH Web 的「Dot 连接 → 连接」添加连接。新建时「保存连接」仅保存，「保存并连接」会发起连接。自动连接另由「DSH 启动时自动连接」控制。DSH 的 `storageDomain` 保存连接清单（`dot_work_with_dsh`），`credentials` 管理独立 Key 或解析明确选用的 `OPENAI_API_KEY`。模型和模型凭据由 DSH 管理。配置、凭据和通道状态的核验方法见[通道指南](tunnel.md)。
 
-最多保存 32 条连接，每条可选 1 至 32 个已登记工作区。工作区根要使用真实路径，不能是用户主目录、文件系统根目录，也不能与 `DSH_HOME`、站点状态目录或站点配置所在目录相互包含。若界面缺少工作区，先检查这些条件。「全部当前工作区」固定保存时的集合，只有再勾选「自动包含未来新增的工作区」才会自动扩大范围。可逐个工作区调整权限。先用不含敏感信息的副本，确认允许会话、文件、差异和工具结果发送给 Dot 及模型。
+最多保存 32 条连接，每条可选 1 至 32 个已登记工作区。工作区根要使用真实路径，不能是用户主目录、文件系统根目录，也不能与 `DSH_HOME`、站点状态目录或站点配置所在目录相互包含。若界面缺少工作区，先检查这些条件。「全部当前工作区」固定保存时的集合，只有再勾选「自动包含未来新增的工作区」才会自动扩大范围。先用不含敏感信息的副本，确认允许会话、文件、差异和工具结果发送给 Dot 及模型。
 
-| 权限 | 可执行操作 |
-|---|---|
-| 查阅 | 读取获准的会话、文件与本连接工作记录，不启动 DSH Agent |
-| 分析 | 可再委派只读任务，Agent 使用 `list` 和 `read`，可能消耗模型额度 |
-| 开发 | 可受控使用 `write`、`edit`、`run_tests`。高级工程命令须另行启用 |
+所选 DSH 工作区均支持查询、委派、续做、取消与变更检查。读取已有内容不启动 DSH Agent。委派使用 DSH 模型，Agent 可调用 `list`、`read`、`write`、`edit`、`run_tests`。如需工程命令，按下节配置。
 
-多条连接共用一个本机 MCP 入口、调度器和工作库。**原生会话和文件按工作区共享，委派控制、订阅和调用审计按连接区分。** 同一连接的使用者共享权限。不同连接即使能查阅同一原生会话，也不能接管对方的委派。对同一工作区的写入受统一互斥保护。Web 用户或其他程序仍能直接修改文件，操作后要核对版本。
+多条连接共用一个本机 MCP 入口、调度器和工作库。**原生会话和文件按工作区共享，委派控制、订阅和调用审计按连接区分。** 同一连接的使用者共享工作区范围。不同连接即使能查阅同一原生会话，也不能接管对方的委派。多个委派可并行启动。首次写文件的委派占用该工作区的写入权，其他委派写入时会收到 BUSY。占用方结束后可重试。Web 用户或其他程序仍能直接修改文件，操作后要核对版本。
 
 `run_tests` 仅在 QuickJS 中执行工作区根的同步 CommonJS `test.js`，可用 `require('./calculator.js')` 引用本地文件。最多 32 个文件、合计 256 KiB，单个源文件最多 32 KiB。该工具不能执行 Shell、网络、Node 内置模块或 npm 测试。
 
 ### Linux 工程命令与目录保护
 
-在连接的「高级选项」启用「高级工程命令」。仅开发工作区可用，DSH Agent 在原有 5 项工具上增加 `shell`。Dot 可用 `harness_list_workspaces` 的 `engineering` 字段确认。MCP 不提供通用主机 Shell。
+在连接的「高级选项」启用「隔离工程命令」。DSH Agent 在原有 5 项工具上增加 `shell`。Dot 可用 `harness_list_workspaces` 的 `engineering` 字段确认。MCP 不提供通用主机 Shell。
 
 - 如有站点预配置，用 `excludedNames` 指定工作区根下须屏蔽的一级名称。必须排除宿主实际加载的插件目录、调试记录及含私有资料的目录。此规则保护文件访问和工程快照，无法抹掉已有会话中的引用。新增链接或发布源目录时先复核保护范围。
 - `shell` 的 cwd 为相对目录，默认取工作区根。复制合法可见文本，忽略隐藏项、软硬链接、敏感内容、会触发脱敏的文件（包括含 URL 的清单）、node_modules 和大于 2 MiB 的文件。累计达到 1000 个文件或 32 MiB 时拒绝。选子项目只复制该子树。
-- 使用经校验的 Linux x64 bubblewrap 和无凭据的环境。仅在临时副本中运行，禁用外网，30 秒墙钟上限，单进程 CPU 15 秒，累计输出超过 128 KiB 中止。仅适用本机已有工具和不需要安装外部依赖的项目。Git 可在副本内初始化并检查，原仓库历史、索引与远程凭据均不进入副本。命令产生的变更在退出后丢弃。要保存源码仍用 write、edit。
+- 使用经校验的 Linux x64 bubblewrap 和无凭据的环境。通过 `/bin/sh -c` 在临时副本中执行命令文本。隔离由文件挂载、进程与网络命名空间提供，不按命令名称筛选。禁用外网，30 秒墙钟上限，单进程 CPU 15 秒，累计输出超过 128 KiB 中止。仅适用本机已有工具和不需要安装外部依赖的项目。Git 可在副本内初始化并检查，原仓库历史、索引与远程凭据均不进入副本。命令产生的变更在退出后丢弃。要保存源码仍用 write、edit。
 - 验证命令为 `DOT_WORK_TEST_ENGINEERING=1 DOT_WORK_BWRAP="$BWRAP" node --test test/integration/engineering-host.test.ts`。更换 DSH 安装树、系统工具或 bwrap 时复核程序来源、摘要和运行权限。验证失败时关闭工程命令，不得回退到宿主机直接执行。shell 退出码单独留证，不证明交付版本通过验收。
 - 工程执行要求非 root 用户、Linux 用户命名空间、`/usr/bin/prlimit`、`/usr/bin/ps`、Git、Node 和同目录的 npm。默认从 DSH CLI 安装树查找 `.bin/bwrap`，也可用 `DOT_WORK_BWRAP` 指定绝对路径，测试宿主须显式指定。默认校验内置摘要，其他发行构建须先独立审查并通过 `DOT_WORK_BWRAP_SHA256` 固定其 SHA-256。任何前置不满足时拒绝执行。
 
 ### 可选的站点预配置
 
-管理员可在启动 Web 宿主前设置以下环境变量。**日常增删连接或改权限用左侧「Dot 连接」。** 预配置按宿主进程生效，修改环境或文件需要重新加载宿主。不要同时为同一 Tunnel 运行旧的外部客户端。
+管理员可在启动 Web 宿主前设置以下环境变量。**日常增删连接或调整工作区范围用左侧「Dot 连接」。** 预配置按宿主进程生效，修改环境或文件需要重新加载宿主。不要同时为同一 Tunnel 运行旧的外部客户端。
 
 | 变量 | 用途 |
 |---|---|
 | `DOT_WORK_CONFIG` | 指向私有 JSON 的绝对路径。按需固定本机入口、状态目录、凭据引用、排除规则和模型约束。[示例](../config/example.json)默认关闭，路径、模型和 ID 仅为占位符 |
-| `DOT_WORK_TUNNEL_ID` | 配合站点配置引导首次导入。导入后连接清单和权限由 DSH 页面管理，不通过反复修改该变量更新 |
+| `DOT_WORK_TUNNEL_ID` | 配合站点配置引导首次导入。导入后连接清单和工作区范围由 DSH 页面管理，不通过反复修改该变量更新 |
 | `DOT_WORK_TUNNEL_CLIENT` | 可选站点默认的可信官方可执行文件绝对路径。未指定时可自动准备 |
 | `DOT_WORK_TUNNEL_PROXY` | 可选站点默认的回环 HTTP 代理。也用于原生模式的事件出站。单条连接上的代理只管该隧道客户端 |
 
 - 私有目录放在仓库和工作区之外，权限 `0700`。配置与凭据文件由运行用户持有，单链接、权限 `0600`。`credentialRef` 指向本机 MCP 的令牌引用名，不能填 Web 登录令牌、模型或通道 Key。固定端口选空闲回环端口。`stateDir` 只允许一个宿主写入。
-- 导入时 `workspaceBindings` 只接受 `workspace`，按 DSH 登记 ID 和真实路径双重核对。每个工作区须有 `history` 和 `files`，开发再同时加 `analysis` 和 `develop`。导入连接使用 DSH 的 `OPENAI_API_KEY`，须预先验证运行权限。`allowedModels` 建议写完整 `provider/model`。用 `harness_list_models` 确认可见目录，实际可调用性要用单独的获准任务验证。
+- 导入时 `workspaceBindings` 只接受 `workspace`，按 DSH 登记 ID 和真实路径双重核对。同一导入连接的工程命令设置须一致。导入连接使用 DSH 的 `OPENAI_API_KEY`，须预先验证运行权限。`allowedModels` 建议写完整 `provider/model`。用 `harness_list_models` 确认可见目录，实际可调用性要用单独的获准任务验证。
 - 委派使用 `dot-work-guard`、`workspace-write` 与宿主 `ask` 审批策略。`timeoutMs` 控制委派超时，调度器默认 3,600,000 毫秒，可设范围 1,000 至 86,400,000。超时后按 `needs_check` 核实原生进度。示例中 `enabled: false` 未启用，`admission: false` 暂停委派，`events.mode: internal` 只记录本地事件，均须与原生模式的默认行为区分。
 
 ## 4. 核验与委派
 
-在「连接」核对目标通道，在「诊断」核对客户端与活动记录。再到目标 Dot 确认能读到正确的工作区。在独立计算器副本开启开发权限后，可按下表验证。大写占位符取自实际回执。先调 `harness_list_workspaces` 确认目标 ID 与 `can_dispatch`。
+在「连接」核对目标通道，在「诊断」核对客户端与活动记录。再到目标 Dot 确认能读到正确的工作区。在独立计算器副本中，可按下表验证。大写占位符取自实际回执。先调 `harness_list_workspaces` 确认目标 ID 与 `can_dispatch`。
 
 | 调用 | 参数示例与观察点 |
 | --- | --- |
-| `harness_start_task` | `{"workspace_id":"WS","request_id":"calc-fix-01","mode":"develop","task":"修复 calculator.js 的加法，补充 test.js 并运行测试"}`。保存返回的 `work_id` 和 `job_id`。 |
+| `harness_start_task` | `{"workspace_id":"WS","request_id":"calc-fix-01","task":"修复 calculator.js 的加法，补充 test.js 并运行测试"}`。保存返回的 `work_id` 和 `job_id`。 |
 | `harness_list_tasks` | `{"request_id":"calc-fix-01"}`。断线后先找回回执，重传必须保持请求号与参数一致。 |
 | `harness_get_task` | `{"job_id":"JOB"}`。核对原生会话、检查结果、版本和证据缺口。`completed` 只代表执行结束，仍须独立验收。 |
 | `harness_list_changes`、`harness_read_diff` | 先传 `{"job_id":"JOB"}`，再传 `{"job_id":"JOB","change_id":"CHANGE","revision":"REV"}`。 |

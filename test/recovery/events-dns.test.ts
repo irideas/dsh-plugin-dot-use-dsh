@@ -36,9 +36,7 @@ test('DoH requires an explicit loopback proxy, exact domain and probe mode', (t)
     port: 0,
     connectionId: 'private',
     credentialRef: 'DOT_WORK_MCP',
-    workspaceBindings: [
-      { id: 'ws', root: join(root, 'workspace'), name: 'fixture', kind: 'context', scopes: ['files'] },
-    ],
+    workspaceBindings: [{ id: 'ws', root: join(root, 'workspace'), name: 'fixture', kind: 'context' }],
   }
   assert.deepEqual(parseConfig({ ...config, events }).events, events)
   for (const patch of [

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readConfig } from '../../src/policy/config.ts'
 
-test('bootstrap generates an isolated history-only profile without leaking or replacing credentials', async () => {
+test('bootstrap generates an isolated profile with dispatch paused without leaking or replacing credentials', async () => {
   await using tmp = await mkdtempDisposable(join(await realpath(tmpdir()), 'dot-setup-'))
   const root = join(tmp.path, 'project')
   const dir = join(tmp.path, 'private')
@@ -22,7 +22,7 @@ test('bootstrap generates an isolated history-only profile without leaking or re
   const result = run(dir)
   assert.equal(result.status, 0, result.stderr)
   const config = readConfig(join(dir, 'config.json'))!
-  assert.deepEqual(config.workspaceBindings[0].scopes, ['history'])
+  assert.equal(config.workspaceBindings[0].kind, 'workspace')
   assert.equal(config.admission, false)
   assert.equal(config.events?.mode, 'internal')
   const token = join(dir, 'mcp-token')

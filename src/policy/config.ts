@@ -40,7 +40,6 @@ const bindingSchema = z.strictObject({
   name: z.string().trim().min(1).max(120),
   root: absolute,
   kind: z.enum(['workspace', 'context']),
-  scopes: z.array(z.enum(['history', 'files', 'analysis', 'develop'])).min(1),
   agentPreset: z.literal('dot-work-guard').optional(),
   permissionPreset: z.literal('workspace-write').optional(),
   engineering: z.boolean().default(false),
@@ -110,13 +109,8 @@ export function parseConfig(input: unknown): Config {
   for (const b of c.workspaceBindings) {
     if (ids.has(b.id) || roots.some((r) => contains(r, b.root) || contains(b.root, r)))
       throw new Fault('BINDING_CHANGED')
-    if (b.kind === 'context' && b.scopes.some((s) => s !== 'files')) throw new Fault('SCOPE_DENIED')
-    if (b.engineering && (b.kind !== 'workspace' || !b.scopes.includes('develop')))
-      throw new Fault('SCOPE_DENIED')
-    if (b.scopes.some((s) => s === 'develop' || s === 'analysis')) {
-      if (!b.scopes.includes('history') || !b.scopes.includes('files')) throw new Fault('SCOPE_DENIED')
-      b.agentPreset = 'dot-work-guard'
-    }
+    if (b.engineering && b.kind !== 'workspace') throw new Fault('SCOPE_DENIED')
+    if (b.kind === 'workspace') b.agentPreset = 'dot-work-guard'
     pin(b.root)
     ids.add(b.id)
     roots.push(b.root)

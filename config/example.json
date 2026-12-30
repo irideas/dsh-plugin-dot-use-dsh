@@ -12,7 +12,6 @@
       "name": "隔离计算器",
       "kind": "workspace",
       "root": "/var/lib/example/calculator",
-      "scopes": ["history", "files", "analysis", "develop"],
       "agentPreset": "dot-work-guard",
       "permissionPreset": "workspace-write",
       "allowedModels": ["replace-with-approved-provider/model"]

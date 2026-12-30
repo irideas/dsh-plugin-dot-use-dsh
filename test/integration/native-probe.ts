@@ -19,14 +19,12 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests, stage,
       root,
       name: 'Demo',
       kind: 'workspace',
-      scopes: ['history', 'analysis', 'develop', 'files'],
       allowedModels: ['fixture-default', 'fixture-alt'],
     }
     const job = {
       session_id: 'session-' + randomUUID(),
       workspace_id: workspaceId,
       rpc_id: randomUUID(),
-      mode: 'analysis',
       model_id: 'fixture-alt',
       effort: 'high',
     } as Job
@@ -69,7 +67,7 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests, stage,
       assert.deepEqual(ctx.agentDefaultModel.currentSelection(), before)
       return
     }
-    await host.verify(b, 'analysis')
+    await host.verify(b, true)
     const catalog = await host.listModels(b, {})
     assert.deepEqual(catalog.items.map((m: Data) => m.model_id).sort(), ['fixture-alt', 'fixture-default'])
     await assert.rejects(host.create(b, { ...job, effort: 'invalid' }), { code: 'MODEL_UNAVAILABLE' })
@@ -98,7 +96,7 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests, stage,
     })
     assert.equal(exact.revision, answer.revision)
     assert.equal(exact.text, 'acknowledged')
-    await assert.rejects(host.readResult!({ ...b, scopes: ['analysis'] }, first, {}), {
+    await assert.rejects(host.readResult!({ ...b, kind: 'context' }, first, {}), {
       code: 'SCOPE_DENIED',
     })
     await assert.rejects(host.readResult!(b, { ...first, workspace_id: 'elsewhere' }, {}), {
@@ -110,7 +108,13 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests, stage,
     assert.ok(infer)
     assert.equal(infer.model, 'fixture-alt')
     assert.equal(infer.reasoning_effort, 'high')
-    assert.deepEqual(infer.tools.map((t: Data) => t.function.name).sort(), ['list', 'read'])
+    assert.deepEqual(infer.tools.map((t: Data) => t.function.name).sort(), [
+      'edit',
+      'list',
+      'read',
+      'run_tests',
+      'write',
+    ])
     await ctx.sessionController.rename({ sessionId: job.session_id, title: 'Independent title' })
     const list = await host.listSessions(b, { query: 'Independent title' })
     assert.ok(list.items.some((m: Data) => m.session_id === job.session_id))
@@ -120,7 +124,7 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests, stage,
     assert.equal(history.items[0].text, result.result?.text)
     assert.equal(history.next_offset, 1)
     await assert.rejects(host.readSession(b, 'wrong', {}), { code: 'NOT_FOUND' })
-    await assert.rejects(host.readSession({ ...b, scopes: ['files'] }, job.session_id!, {}), {
+    await assert.rejects(host.readSession({ ...b, kind: 'context' }, job.session_id!, {}), {
       code: 'SCOPE_DENIED',
     })
     const next = { ...job, parent_job_id: 'first', parent_rpc_id: job.rpc_id, rpc_id: randomUUID() }
@@ -161,8 +165,8 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests, stage,
     await assert.rejects(host.readSession({ ...b, root: b.root + '/other' }, job.session_id!, {}), {
       code: 'BINDING_CHANGED',
     })
-    await assert.rejects(host.verify({ ...b, scopes: ['analysis'] }, 'develop'), { code: 'SCOPE_DENIED' })
-    await assert.rejects(host.verify({ ...b, permissionPreset: 'danger-full-access' }, 'analysis'), {
+    await assert.rejects(host.verify({ ...b, kind: 'context' }, true), { code: 'SCOPE_DENIED' })
+    await assert.rejects(host.verify({ ...b, permissionPreset: 'danger-full-access' }, true), {
       code: 'SCOPE_DENIED',
     })
     await assert.rejects(host.prompt(b, { ...next, rpc_id: randomUUID() }, 'stale'), { code: 'SHARED_TURN' })
@@ -171,7 +175,6 @@ export async function fixtureScenario({ ctx, workspaceId, root, requests, stage,
       ...job,
       session_id: 'session-' + randomUUID(),
       rpc_id: randomUUID(),
-      mode: 'develop' as const,
     }
     await host.create(b, development)
     await host.prompt(b, development, 'DOT_CALC_FIX')

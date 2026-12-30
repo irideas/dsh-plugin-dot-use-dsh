@@ -2,7 +2,7 @@ import { pluginVersion } from '../version.ts'
 import { createAudit, type AuditRecorder, type AuditPool } from '../audit/store.ts'
 import { Events, type EventOptions } from '../events/index.ts'
 import { Journal } from '../work/index.ts'
-import { Fault, type NativeHost, type Access, type Binding, type Data, type Mode } from '../types.ts'
+import { Fault, type NativeHost, type Access, type Binding, type Data } from '../types.ts'
 import { pin, parseConfig, type Config } from '../policy/config.ts'
 import { Guidance } from '../guidance/index.ts'
 import { sanitize } from '../redact.ts'
@@ -13,9 +13,6 @@ import { Dispatch } from './dispatch.ts'
 import { Views, page } from '../views/query.ts'
 
 const fileTools = new Set(['harness_list_directory', 'harness_read_file', 'harness_search_files'])
-const changeTools = new Set(['harness_list_changes', 'harness_read_diff'])
-const writes = new Set(['harness_start_task', 'harness_followup_task', 'harness_cancel_task'])
-
 type Shared = {
   audit: AuditPool
   journal: Journal
@@ -49,9 +46,7 @@ export class Runtime {
     this.paused = !config.admission
     this.access = {
       connectionId: config.connectionId,
-      workspaceIds: this.config.workspaceBindings
-        .filter((b) => b.scopes.includes('history'))
-        .map((b) => b.id),
+      workspaceIds: this.config.workspaceBindings.filter((b) => b.kind === 'workspace').map((b) => b.id),
     }
     this.journal = shared?.journal ?? new Journal(config.stateDir)
     try {
@@ -59,7 +54,7 @@ export class Runtime {
       for (const b of this.config.workspaceBindings) {
         const key = pin(b.root)
         this.pins.set(b.id, key)
-        if (b.scopes.includes('history')) this.journal.assertBinding(this.access, b.id, key)
+        if (b.kind === 'workspace') this.journal.assertBinding(this.access, b.id, key)
       }
       this.audit = createAudit(config.stateDir, config.connectionId, config.audit, shared?.audit)
       this.events =
@@ -91,7 +86,7 @@ export class Runtime {
   setPolicyCheck(check: () => boolean) {
     this.policyCheck = check
   }
-  allows(root: string, mode: Mode, rpcId: string) {
+  allows(root: string, rpcId: string) {
     if (!this.current()) return false
     return this.journal
       .active()
@@ -99,17 +94,22 @@ export class Runtime {
         (j) =>
           j.rpc_id === rpcId &&
           j.connection_id === this.access.connectionId &&
-          j.mode === mode &&
           j.binding_key === this.pins.get(j.workspace_id) &&
           ['starting', 'running', 'waiting_input'].includes(j.status) &&
           this.binding(j.workspace_id).root === root &&
-          this.binding(j.workspace_id).scopes.includes(mode),
+          this.binding(j.workspace_id).kind === 'workspace',
       )
+  }
+
+  async beforeWrite(root: string, rpcId: string) {
+    if (!this.allows(root, rpcId)) throw new Fault('SCOPE_DENIED')
+    const job = this.journal.claimWriter(this.access, rpcId)
+    await this.dispatcher.capture(job.job_id, root)
   }
 
   canEngineer(root: string, rpcId: string) {
     return (
-      this.allows(root, 'develop', rpcId) &&
+      this.allows(root, rpcId) &&
       this.config.workspaceBindings.some((b) => b.root === root && b.engineering === true)
     )
   }
@@ -135,17 +135,9 @@ export class Runtime {
   }
   tools(): string[] {
     if (!this.current()) return []
+    if (this.access.workspaceIds.length) return [...toolNames]
     return toolNames.filter(
-      (name) =>
-        name === 'harness_status' ||
-        name === 'harness_list_workspaces' ||
-        this.config.workspaceBindings.some((b) => {
-          const has = (s: (typeof b.scopes)[number]) => b.scopes.includes(s)
-          if (fileTools.has(name)) return has('files')
-          if (changeTools.has(name) || name === 'harness_get_task') return has('files') && has('history')
-          if (writes.has(name)) return has('analysis') || has('develop')
-          return has('history')
-        }),
+      (name) => name === 'harness_status' || name === 'harness_list_workspaces' || fileTools.has(name),
     )
   }
   private binding(id: string) {
@@ -170,9 +162,6 @@ export class Runtime {
       event_delivery: this.events.status(this.access.connectionId),
       tunnel: 'unverified',
       dot: 'unverified',
-      modes: ['analysis', 'develop'].filter((m) =>
-        this.config.workspaceBindings.some((b) => b.scopes.includes(m as Mode)),
-      ),
     }
   }
   async call(name: string, input: Data): Promise<Data> {
@@ -205,17 +194,14 @@ export class Runtime {
           workspace_id: b.id,
           name: b.name,
           kind: b.kind,
-          scopes: b.scopes,
           ...(b.engineering ? { engineering: 'isolated_shell' } : {}),
-          can_dispatch:
-            !this.paused && !this.offline && b.scopes.some((s) => s === 'analysis' || s === 'develop'),
+          can_dispatch: !this.paused && !this.offline && b.kind === 'workspace',
         })
       }
       return { ...page(rows, args), ambiguous: new Set(rows.map((b) => b.name)).size !== rows.length }
     }
     if (fileTools.has(name)) {
       const b = this.binding(args.workspace_id)
-      if (!b.scopes.includes('files')) throw new Fault('SCOPE_DENIED')
       await this.host.verify(b)
       if (name === 'harness_list_directory') return listDirectory(b.root, args)
       if (name === 'harness_search_files') return searchFiles(b.root, args)
@@ -230,7 +216,6 @@ export class Runtime {
     if (!this.current()) throw new Fault('BINDING_CHANGED')
     const j = args.job_id ? this.journal.get(a, args.job_id) : undefined
     const b = j ? this.binding(j.workspace_id) : bindings[0]
-    if (changeTools.has(name) && !b.scopes.includes('files')) throw new Fault('SCOPE_DENIED')
     switch (name) {
       case 'harness_list_models':
         return this.host.listModels(b, args)
@@ -258,11 +243,7 @@ export class Runtime {
           const job = this.journal.get(a, item.delivery.job_id)
           if (args.work_id) item.notifications = this.notifications(job)
           const root = this.binding(job.workspace_id)
-          if (!root.scopes.includes('files')) {
-            delete item.delivery.revision
-            continue
-          }
-          if (job.mode === 'develop' && job.status === 'completed') {
+          if (job.result?.revision && job.status === 'completed') {
             const detail = await this.views.detail(root, job)
             if (detail.stale) {
               item.stale = true
@@ -273,7 +254,6 @@ export class Runtime {
         return head
       }
       case 'harness_get_task': {
-        if (!b.scopes.includes('files')) throw new Fault('SCOPE_DENIED')
         return { ...(await this.views.detail(b, j!)), notifications: this.notifications(j!) }
       }
       case 'harness_list_changes':
@@ -281,16 +261,13 @@ export class Runtime {
       case 'harness_read_diff':
         return this.views.diff(b, j!, args)
       case 'harness_cancel_task':
-        if (!b.scopes.includes(j!.mode)) throw new Fault('SCOPE_DENIED')
         return this.journal.cancel(a, args)
       case 'harness_start_task':
       case 'harness_followup_task': {
-        const mode = j?.mode ?? args.mode
-        if (!b.scopes.includes(mode)) throw new Fault('SCOPE_DENIED')
         const request = { ...args, binding_key: this.pins.get(b.id) }
         const replay = this.journal.replay(a, request)
         if (replay) return replay
-        await this.host.verify(b, mode)
+        await this.host.verify(b, true)
         if (args.model_id || args.effort) {
           const { items } = await this.host.listModels(b, { limit: 100 })
           const matches = items.filter((m: Data) =>
@@ -325,7 +302,7 @@ export class Runtime {
         )
           continue
         const b = this.binding(job.workspace_id)
-        if (!b.scopes.includes(job.mode) || job.binding_key !== this.pins.get(b.id)) continue
+        if (job.binding_key !== this.pins.get(b.id)) continue
         if (job.status === 'accepted' && this.paused) continue
         await this.dispatcher.step(b, job, () => this.current())
       }

@@ -100,8 +100,10 @@ for (const legacy of [false, true]) {
         assert.equal(invalid.isError, true)
         assert.equal(invalid.structuredContent?.code, 'INVALID_ARGUMENT')
       }
+      const invalidMode = await call('start_task', { ...cases.start_task, mode: 'unknown' })
+      assert.equal(invalidMode.structuredContent?.code, 'INVALID_ARGUMENT')
       assert.equal(calls.length, 19)
-      assert.equal(calls[3].args.mode, 'analysis')
+      assert.equal(Object.hasOwn(calls[3].args, 'mode'), false)
       assert.equal(calls[5].args.mode, 'after_complete')
       allowed = ['harness_status']
       assert.deepEqual(
@@ -139,7 +141,7 @@ test('A02 A14 A17 rejects ambiguous, oversized, unsafe and future-version argume
     ],
     followup_task: [
       { mode: 'steer' },
-      { mode: 'develop' },
+      { mode: 'unknown' },
       { mode: 'queue' },
       { expected_work_revision: 0 },
       { expected_work_revision: undefined },
@@ -187,12 +189,11 @@ test('A02 A14 A17 rejects ambiguous, oversized, unsafe and future-version argume
     work_id: 'work_2',
     expected_work_revision,
     task: '  测试回车  ',
-    mode: 'develop',
     acceptance: ['先复现'],
     context_update: { constraints: ['暂不发布'], source_ref: 'ref_1', rationale: '待验证' },
   })
   assert.equal(start.structuredContent?.args.task, '测试回车')
-  assert.equal(start.structuredContent?.args.mode, 'develop')
+  assert.equal(start.structuredContent?.args.mode, undefined)
   assert.equal((await call('cancel_task', { job_id, expected_work_revision })).isError, false)
   assert.equal(
     (await call('read_file', { workspace_id, path, offset: 42, max_bytes: 32768, revision: 'sha1' })).isError,

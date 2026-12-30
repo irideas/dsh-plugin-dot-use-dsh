@@ -37,11 +37,13 @@ const config = parseConfig({
   stateDir: join(dir, 'state'),
   credentialRef: 'DOT_WORK_TOKEN',
   connectionId: 'local-' + randomBytes(8).toString('hex'),
-  workspaceBindings: [{ id, name: basename(root), kind: 'workspace', root, scopes: ['history'] }],
+  workspaceBindings: [{ id, name: basename(root), kind: 'workspace', root }],
   events: { mode: 'internal' },
 })
 mkdirSync(dir, { mode: 0o700 })
 const files = { flag: 'wx', mode: 0o600 }
 writeFileSync(join(dir, 'mcp-token'), randomBytes(32).toString('hex') + '\n', files)
 writeFileSync(join(dir, 'config.json'), JSON.stringify(config, null, 2) + '\n', files)
-console.log('Created config.json and mcp-token. History only. Check the workspace ID in DSH before starting.')
+console.log(
+  'Created config.json and mcp-token. New tasks paused. Check the workspace ID in DSH before starting.',
+)

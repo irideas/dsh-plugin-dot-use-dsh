@@ -145,7 +145,7 @@ test('A10 hanging and asynchronous tests never report a positive check; abort st
   assert.equal((await run()).exit_code, 0)
 })
 
-test('Engineering is opt-in per workspace and requires develop scope', async (t) => {
+test('Engineering is opt-in per workspace and requires a DSH workspace', async (t) => {
   const { parseConfig } = await import('../../src/policy/config.ts')
   const { root } = await fixture(t)
   const parse = (options: Record<string, unknown>) =>
@@ -162,19 +162,15 @@ test('Engineering is opt-in per workspace and requires develop scope', async (t)
           root,
           name: 'Demo',
           kind: 'workspace',
-          scopes: ['files', 'history', 'develop'],
           ...options,
         },
       ],
     }).workspaceBindings[0]
   assert.equal(parse({}).engineering, false)
   assert.equal(parse({ engineering: true }).engineering, true)
-  assert.equal(parse({ engineering: false, kind: 'context', scopes: ['files'] }).engineering, false)
+  assert.equal(parse({ engineering: false, kind: 'context' }).engineering, false)
   assert.throws(() => parse({ engineering: 'true' }), { code: 'CONFIG_INVALID' })
-  assert.throws(() => parse({ engineering: true, scopes: ['files', 'history', 'analysis'] }), {
-    code: 'SCOPE_DENIED',
-  })
-  assert.throws(() => parse({ engineering: true, kind: 'context', scopes: ['files'] }), {
+  assert.throws(() => parse({ engineering: true, kind: 'context' }), {
     code: 'SCOPE_DENIED',
   })
 })

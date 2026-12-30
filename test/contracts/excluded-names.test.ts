@@ -68,7 +68,6 @@ async function setup(t: TestContext) {
           name: 'proj',
           kind: 'workspace',
           root,
-          scopes: ['files', 'history', 'develop'],
           excludedNames,
         },
       ],
@@ -189,7 +188,6 @@ test('failed Host initialization releases the root without weakening later polic
   const rt = new Runtime(config(), host)
   try {
     await rt.call('harness_start_task', {
-      mode: 'develop',
       workspace_id: 'proj',
       request_id: 'sample',
       task: 'fixture',

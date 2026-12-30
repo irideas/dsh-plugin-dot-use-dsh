@@ -1,11 +1,9 @@
 export type Data = Record<string, any>
-export type Scope = 'status' | 'history' | 'files' | 'analysis' | 'develop' | 'events'
 export type Binding = {
   id: string
   root: string
   name: string
   kind: 'workspace' | 'context'
-  scopes: Scope[]
   agentPreset?: string
   permissionPreset?: string
   engineering?: boolean
@@ -13,7 +11,6 @@ export type Binding = {
   allowedModels?: string[]
 }
 export type Access = { connectionId: string; workspaceIds: string[] }
-export type Mode = 'analysis' | 'develop'
 export type Status =
   | 'accepted'
   | 'starting'
@@ -38,7 +35,7 @@ export type Job = Data & {
   status: Status
   stage: string
   task: string
-  mode: Mode
+  writing?: boolean
   attempt_id: string
   created_at: string
   updated_at: string
@@ -68,7 +65,7 @@ export type SearchHit = {
   [k: string]: any
 }
 export interface NativeHost {
-  verify(binding: Binding, mode?: Mode): Promise<void>
+  verify(binding: Binding, dispatch?: boolean): Promise<void>
   listModels(binding: Binding, args: Data): Promise<Data>
   listSessions(binding: Binding, args: Data): Promise<Data>
   readResult?(binding: Binding, job: Job, args: Data): Promise<Data>
