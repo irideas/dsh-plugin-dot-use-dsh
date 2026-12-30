@@ -2,9 +2,8 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
-import { setTimeout as wait } from 'node:timers/promises'
 import type { Data } from '../../src/types.ts'
-import { connect, structured } from '../host/client.ts'
+import { completedTask, connect, jsonResource, structured } from '../host/client.ts'
 import { runFixture } from '../host/fixture.ts'
 import { quiz } from '../host/model.ts'
 
@@ -67,17 +66,7 @@ export async function fixtureScenario({ stage, endpoint, token, workspaceId, req
     else if (name === 'read_result') pages.push(data)
     return data
   }
-  async function finish({ job_id }: Data) {
-    for (let i = 0; i < 200; i++) {
-      const job = await call('get_task', { job_id })
-      if (!['accepted', 'starting', 'running'].includes(job.status)) {
-        assert.equal(job.status, 'completed', job.reason)
-        return job
-      }
-      await wait(100)
-    }
-    assert.fail('No terminal result within 20s')
-  }
+  const finish = ({ job_id }: Data) => completedTask(client, job_id)
   try {
     if (stage === 'restart') {
       const read = async (request_id: string) => {
@@ -90,6 +79,16 @@ export async function fixtureScenario({ stage, endpoint, token, workspaceId, req
       assert.ok(first.message_seq < second.message_seq)
       assert.ok(first.text.endsWith('GIT-终点🎯'))
       assert.equal(second.text, 'fixture host acknowledged')
+      const resource = await jsonResource(client, first.uri)
+      assert.equal(resource.start_byte, 0)
+      assert.equal(resource.revision, first.revision)
+      assert.equal(resource.has_more, true)
+      assert.ok(resource.next_cursor)
+      const next = await call('read_result', { job_id: first.job_id, cursor: resource.next_cursor })
+      assert.equal(next.revision, first.revision)
+      assert.equal(next.start_byte, resource.end_byte)
+      const original = Buffer.from(quiz('GIT').replace('token=fixture-obscured', '[redacted]'))
+      assert.deepEqual(Buffer.from(resource.text + next.text), original.subarray(0, next.end_byte))
       assert.equal(requests.length, 0)
       return
     }

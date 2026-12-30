@@ -339,7 +339,17 @@ test('parallel work is all-or-none, idempotent, recoverable and has one wait per
   assert.equal(new Set(ids).size, 3)
   assert.equal((await call('list_tasks', { request_id: start.request_id })).items.length, 3)
   const items = ids.map((job_id: string) => ({ job_id }))
-  assert.equal((await call('wait_tasks', { items, timeout_ms: 0 })).timed_out, true)
+  await assert.rejects(call('wait_tasks', { items: [items[0], items[0]] }), { code: 'INVALID_ARGUMENT' })
+  await assert.rejects(call('wait_tasks', { items: [...items, { job_id: 'missing' }] }), {
+    code: 'NOT_FOUND',
+  })
+  const before = await call('wait_tasks', { items, timeout_ms: 0 })
+  assert.equal(before.timed_out, true)
+  assert.deepEqual(
+    before.items.map((i: Data) => i.job_id),
+    ids,
+  )
+  assert.ok(before.items.every((i: Data) => i.status === 'accepted' && !i.changed))
   const abort = new AbortController()
   const stopped = rt.call('harness_wait_tasks', { items }, abort.signal)
   abort.abort()
@@ -347,6 +357,13 @@ test('parallel work is all-or-none, idempotent, recoverable and has one wait per
   const waiting = call('wait_tasks', { items, timeout_ms: 2000 })
   await rt.tick()
   assert.equal((await waiting).timed_out, false)
+  const since = before.items.map(({ job_id, work_revision }: Data) => ({
+    job_id,
+    after_revision: work_revision,
+  }))
+  const advanced = await call('wait_tasks', { items: since, timeout_ms: 0 })
+  assert.equal(advanced.timed_out, false)
+  assert.ok(advanced.items.every((i: Data) => i.changed && i.status === 'running'))
   assert.equal(input.length, 3)
   assert.equal(new Set(input.map((o) => o.job.session_id)).size, 3)
   assert.deepEqual(input.map((o) => o.job.title).sort(), [...group.parallel_tasks].sort())
@@ -369,6 +386,7 @@ test('review, pin, reuse and invalidate only the exact version of a verified del
   host.readResult = async (_b, _j, args) => contentPage(content, 'turn:1', args)
   const { job_id, work_id } = await call('start_task', start)
   await rt.tick()
+  const anchor = await call('overview', { work_id })
   const file = join(roots[0], 'calc.md')
   writeFileSync(file, content)
   writeFileSync(join(roots[0], 'elsewhere.md'), 'other')
@@ -386,6 +404,15 @@ test('review, pin, reuse and invalidate only the exact version of a verified del
   })
   await rt.tick()
   const next = await reopen()
+  const report = await call('overview', { work_id, changes_cursor: anchor.changes_cursor })
+  assert.deepEqual(
+    report.changes.map((e: Data) => e.name),
+    ['work.completed', 'artifact.ready'],
+  )
+  assert.equal(report.notifications.event_id, report.changes[0].event_id)
+  assert.equal(report.notifications.user_visible, 'unknown')
+  assert.ok(report.changes.every((e: Data) => e.job_id === job_id && !e.platform_received))
+  assert.deepEqual((await call('overview', { work_id, changes_cursor: report.changes_cursor })).changes, [])
   const review = await call('review_delivery', { work_id })
   assert.equal(review.items.length, 2)
   const output = review.items.find((i: Data) => i.kind === 'result')

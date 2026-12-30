@@ -4,18 +4,18 @@
 
 ## 基本检查
 
-在干净的源码目录使用 Node.js 24.22 或更高版本。
+使用干净的源码目录、Node.js ≥ 24.22.0、npm、OpenSSL 和 tar。前五步与 GitHub CI 一致，无需真实账户或通道。最后的长任务按需在本机执行。
 
 ```bash
 npm ci --ignore-scripts
 npm run check
 npm test
 npm run test:tls
-node scripts/fixture-package.ts
+npm run test:package
 npm run test:long
 ```
 
-`npm test` 会先构建。默认使用隔离模型，核对 HTTP MCP、会话、工作区范围、任务、重启、事件及审计。`test:tls` 使用本机 TLS 测试端点。验包脚本从锁定并已安装的依赖准备临时包，在空缓存下离线安装，再用真实 bundle 重跑 DSH Web。长任务测试包含持续两分钟以上的客户端断线场景。
+`npm test` 会先构建。默认使用隔离模型，核对 HTTP MCP、会话、工作区范围、任务、重启、事件及审计。`test:tls` 使用本机 TLS 测试端点。验包前核对实际文件清单、文档引用、工具和事件目录。验包脚本从锁定并已安装的依赖准备临时包，在空缓存下离线安装，再用真实 bundle 重跑 DSH Web。长任务测试包含持续两分钟以上的客户端断线场景。
 
 在安装了匹配的 Chromium 的环境执行 `npm run test:ui -- --package /absolute/plugin.tgz --output /absolute/new-directory`，可追加 `--chromium /absolute/browser`。脚本在独立 Web profile 验证安装、侧栏与「更多」、详情跳转、工作区选择、保存、重载、停用、恢复、移除和凭据不回显。隔离数据库中写入示例历史，核对 3 条连接切换与 12 个标签查找、迟到回复、长文翻页、窄屏、HTTP 200 携带工具错误和通知状态。
 
@@ -35,3 +35,17 @@ npm run test:long
 4. 如需验证主动通知，另行提交获准的非敏感任务，在原对话不追问，分别核对订阅生效、原生完成、回调接收及 Dot 实际汇报的时间。重启不应批量补发。
 
 完整验收矩阵见[交付规格](../specs/04-delivery.md)。长时间运行和人工交互评测分别按[评测指南](evaluation.md)记录。
+
+## 资源读取
+
+在完成构建的源码目录运行以下命令。使用真实 MCP 客户端、临时目录和合成模型，不需要配置通道。
+
+```sh
+node --test test/contracts/mcp-tools.test.ts test/host/multi-runtime.test.ts test/host/web.test.ts test/integration/long-result.test.ts
+```
+
+- 两代 SDK 核对模板、地址、只读交付卡、工具返回的链接和撤销授权。另用同一宿主的两条连接验证列表分页、游标和跨连接拒绝。
+- Web 测试让 DSH 修改计算器并追加测试。冷重启后对照工作、旧答复、旧文件和历史差异，检查失效与保留规则。
+- 长答复测试以资源读取第一页，再用工具续读。检查版本、字节区间和原文。只收到链接不能算已读正文。
+
+[地址示例与用法](../specs/v0.5/protocol.md#resources)。上述检查不覆盖第三方聊天界面是否渲染交付卡、是否允许人直接点击资源或是否自动使用资源。

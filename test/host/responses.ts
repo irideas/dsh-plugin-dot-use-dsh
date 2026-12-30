@@ -1,6 +1,5 @@
-import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
-import { connect, structured } from './client.ts'
+import { completedTask, connect, structured } from './client.ts'
 import type { Data } from '../../src/types.ts'
 
 export async function fixtureScenario({ endpoint, token, workspaceId }: Data) {
@@ -12,14 +11,7 @@ export async function fixtureScenario({ endpoint, token, workspaceId }: Data) {
     })
     assert.ok(!first.isError, JSON.stringify(first.structuredContent))
     const job_id = structured(first).job_id
-    let job: Data = {}
-    for (let attempt = 0; attempt < 140; attempt++) {
-      await wait(100)
-      const page = await client.callTool({ name: 'harness_get_task', arguments: { job_id } })
-      job = page.structuredContent ?? {}
-      if (!['accepted', 'running', 'starting'].includes(job.status)) break
-    }
-    assert.equal(job.status, 'completed', JSON.stringify(job))
+    const job = await completedTask(client, job_id)
     assert.equal(job.result.text, 'offline response')
   } finally {
     await client.close()

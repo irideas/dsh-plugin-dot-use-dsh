@@ -2,7 +2,7 @@
 
 [总览](../README.md) · [运行原理](02-architecture.md) · [验收](04-delivery.md) · [原版注册源码](https://github.com/oxmumu3/dot-dsh-connector/blob/d4b0ddcef02a7a6544f31cadc2bc40f3fd107983/src/mcp.js) · [Backlog](backlog.md)
 
-以下是本项目的目标契约。采用上游同名工具便于核对实际行为，扩展参数和状态单独定义。未承诺与原插件二进制或协议无缝互换。工具列表按授权发布，数量为完整授权下的上限。在客户端刷新前必须由服务端拒绝无权调用，工具注解只供客户端识别。
+本页描述 0.5 的接口。表中列出调用参数，后文的响应示例只展示部分字段。采用上游同名工具便于核对实际行为，扩展参数和状态单独定义。未承诺与原插件二进制或协议无缝互换。工具列表按授权发布，数量为完整授权下的上限。在客户端刷新前必须由服务端拒绝无权调用，工具注解只供客户端识别。
 
 ## DSH 管理界面
 
@@ -24,7 +24,7 @@
 
 ## 一、工具目录
 
-**面向 Agent 的入口。** 优先优化 `harness_overview`、`harness_search`、`harness_list_workspaces`、`harness_start_task`、`harness_get_task`、`harness_followup_task`、`harness_cancel_task` 七个入口。专业工具继续独立授权。工具描述须说明使用时机、与相近操作的区别、对象标识来源和副作用。
+**面向 Agent 的入口。** 优先优化 `harness_overview`、`harness_search`、`harness_list_workspaces`、`harness_start_task`、`harness_get_task`、`harness_followup_task`、`harness_cancel_task` 七个入口。调用前核对目标连接和可用工作区。工具描述须说明使用时机、与相近操作的区别、对象标识来源和副作用。
 
 **发现机制。** 客户端实测支持时采用按连接发现和按需加载。否则发布稳定的工具清单，并明确启用专业能力的入口。加载顺序、名称和参数保持稳定，不因某项工作忙闲而反复更换工具定义。服务端始终重新鉴权。客户端发现某项工具不保证该工具已经进入本次推理上下文。
 
@@ -37,9 +37,9 @@
 | 0.5 | `harness_status` | 原版 | 读 | 无 | 入口、Host、能力版本、工具数、暂停和同步时间。不得虚报通道另一端在线 |
 | 0.5 | `harness_list_workspaces` | 原版 | 读 | page | 稳定 ID、名称、类别、是否可委派。记忆、技能和指令等只读上下文根须分别授权，不能执行 |
 | 0.5 | `harness_list_sessions` | 原版 | 读 | workspace_id?, query?, page | 限定范围内的标题、更新时间、ID。注明只检索元数据还是支持正文 |
-| 0.5 | `harness_read_session` | 原版 | 读 | session_id, page 或 message_seq 与内容参数 | 默认按 next_offset 回看最近可见消息及工具摘要。指定消息后用 content_mode 分段读正文，不唤醒 Agent |
-| 0.5 | `harness_list_directory` | 原版 | 读 | workspace_id, path?, page | 目录条目、类型及可读取性。默认登记根，不列隐私项 |
-| 0.5 | `harness_read_file` | 原版 | 读 | workspace_id, path, offset?, max_bytes? | 读取普通文本的有限字节区间，返回实际区间、下一偏移和版本标识 |
+| 0.5 | `harness_read_session` | 原版 | 读 | session_id, page 或 message_seq 与 content_mode?, max_bytes?, start_byte?, query?, occurrence?, revision?, cursor? | 默认按 next_offset 回看最近可见消息及工具摘要。指定消息后用 content_mode 分段读正文，不唤醒 Agent |
+| 0.5 | `harness_list_directory` | 原版 | 读 | workspace_id, path?, revision?, page | 目录条目、类型及可读取性。默认登记根，不列隐私项 |
+| 0.5 | `harness_read_file` | 原版 | 读 | workspace_id, path, offset?, max_bytes?, revision? | 读取普通文本的有限字节区间，返回实际区间、下一偏移和版本标识 |
 | 0.5 | `harness_start_task` | 原版 | 写 | workspace_id, task, request_id, parallel_tasks?, inputs?, report_policy?, expected_jobs?, work_id?, expected_work_revision?, context_update?, acceptance?, model_id?, effort? | 新建 Work 或在指定 Work 下独立开会话，返回 work_id 与 job_id。修改与测试须符合用户的要求 |
 | 0.5 | `harness_get_task` | 原版 | 读 | job_id | 指定委派的回执、轮次、结果预览、待办和验证缺口。工作全貌用 overview |
 | 0.5 | `harness_read_result` | 增强 | 读 | job_id, mode?, start_byte?, query?, occurrence?, max_bytes?, revision?, cursor? | 精确定位完成该次委派的可见助手正文。支持末尾、全文、指定位置和原文查找。按 UTF-8 字节区间和版本续读 |
@@ -93,7 +93,7 @@
 | 触发条件 | 应返回的纠偏信息 |
 |---|---|
 | 同名工作或工作区 | 返回有限候选、最近活动和短编号。待确认前不写入 |
-| 忙碌或等待批准 | 说明当前阶段、DSH 处理位置和可用查询。不得向执行中任务追加输入 |
+| 忙碌或等待批准 | 说明当前阶段和 DSH 处理位置。显式选择 queue 可排队续做，不改写执行中的输入，也不能替代审批 |
 | 工作或文件发生变化 | 返回当前可见修订与差异定位，要求先核对。不得自动套用原写入 |
 | 回执丢失或状态未知 | 按 request_id 找回，给安全查询路径。禁止直接重建或重派 |
 | 证据不足、内容截断 | 标出缺失条件、可读的证据位置和下一页参数。无新变化不重复催促 |
@@ -164,7 +164,7 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 
 ## 四、状态、所有权和恢复
 
-下表只描述 Job。Work 的 phase 从本工作当前有效的委派及决定归纳，优先级为 needs_check、waiting_input、blocked、running、review、closed。尚未开始的工作为 pending。只要存在多个并行委派，概览还要逐项列出阻塞和运行数。已被新委派明确解决的历史失败不反复触发提醒。验收状态 acceptance 独立取 pending、passed 或 failed。review 表示等待复核，closed 只能来自明确的工作收尾记录。只有已定义的全部验收条件有对应版本的合格证据，且要求人工确认的条件已被明确确认，才可以报告通过。无验收条件时保持待确认。
+下表只描述 Job。Work 的 phase 从本工作当前有效的委派及决定归纳，优先级为 needs_check、waiting_input、blocked、running、pending、review。归档由 archived 单独标识。只要存在多个并行委派，概览列出阻塞和运行数。roots 最多列出五项，完整清单用 harness_list_tasks 按 work_id 翻页获取。已被新委派明确解决的历史失败不反复触发提醒。验收状态 acceptance 独立取 pending、passed 或 failed。review 表示等待复核，closed 只能来自明确的工作收尾记录。只有已定义的全部验收条件有对应版本的合格证据，且要求人工确认的条件已被明确确认，才可以报告通过。无验收条件时保持待确认。
 
 | 运行状态 | 状态成立的充分依据 | 下一步 |
 |---|---|---|
@@ -187,7 +187,7 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 
 ## 五、交互、成果和错误
 
-1. 追问与审批在 DSH 原生入口处理，插件显示有归属且有效的待办。禁止自动审批或用普通答复代替审批。
+1. 普通追问只在有效交互标记为 `channel: dot` 时允许经 `harness_answer_question` 回答。审批留在 DSH，普通答复不能代批。
 2. 验收逐项区分模型自述、真实工具、独立复验和用户确认。文件变化后旧证据仅代表旧版。
 3. 错误响应提供错误码、可采取的动作和是否适合用原 ID 再查。NOT_FOUND 统一表示不可见或不存在。BUSY、PAUSED、HOST_UNAVAILABLE、STORE_UNAVAILABLE 提示等待。SCOPE_DENIED、BINDING_CHANGED、REVISION_CHANGED 要求更新选择。EXECUTION_UNKNOWN 和 SHARED_TURN 禁止自动重试副作用。
 
@@ -219,6 +219,7 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 | 发布 | `work.cancelled` | 核实目标已取消 | 按需 |
 | 发布 | `verification.failed` | 具体条件有明确失败证据，缺证据不算失败 | 关键 |
 | 发布 | `verification.passed` | 指定版本通过全部适用条件 | 按需 |
+| 发布 | `artifact.ready` | 委派有可取回的成果版本，每次委派至多一次 | 按需 |
 | 内部 | `connection.recovered` | 已观察的连接从不可用恢复 | 仅供连接诊断 |
 
 **关键**表示可进入已订阅范围的通知候选，不能替用户订阅。一个状态变化同时触发多条候选时，保留完整的内部事实，对外优先送达可处理的阻塞、失败或决定。输入请求和审批优先于泛化的 blocked。完成伴随验证失败时合并呈现，不能只报喜。进度心跳和相同原因不重复触发。

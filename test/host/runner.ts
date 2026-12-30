@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
 import { mkdir, writeFile, readFile, symlink } from 'node:fs/promises'
-import { once } from 'node:events'
-import { createServer, type AddressInfo } from 'node:net'
+import { Server } from 'node:http'
 import { channel } from 'node:diagnostics_channel'
 import { startModel } from './model.ts'
 
@@ -29,12 +28,26 @@ const engineering = new URL(scenario).searchParams.get('engineering') === '1'
 const { server, requests, baseURL } = engineering
   ? await (await import(scenario)).startEngineeringModel()
   : await startModel()
-const socket = createServer()
-socket.listen(0, '127.0.0.1')
-await once(socket, 'listening')
-const port = (socket.address() as AddressInfo).port
-socket.close()
-await once(socket, 'close')
+const listeners = channel('tracing:net.server.listen:asyncEnd')
+const mcpReady = Promise.withResolvers<string>()
+let probeFailure: unknown
+function listening(message: unknown) {
+  const { server } = message as { server: Server }
+  if (!(server instanceof Server)) return
+  const address = server.address()
+  if (!address || typeof address === 'string' || address.address !== '127.0.0.1') return
+  const url = `http://127.0.0.1:${address.port}/mcp`
+  void fetch(url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000) })
+    .then(async (res) => {
+      if (res.status !== 401) return res.body?.cancel()
+      const body = await res.json()
+      if (body.jsonrpc === '2.0' && body.error?.code === -32001 && server.listening) mcpReady.resolve(url)
+    })
+    .catch((error) => {
+      probeFailure = error
+    })
+}
+const withPlugin = stage === 'plugin' || stage === 'restart'
 let workspaceId: string
 if (stage === 'register' || stage === 'bare') {
   await mkdir(root, { mode: 0o700 })
@@ -56,7 +69,7 @@ if (stage === 'register' || stage === 'bare') {
     await symlink(pkg, join(profile, 'node_modules', name), 'dir')
     await writeFile(join(profile, 'package.json'), JSON.stringify(manifest))
   }
-  if (stage === 'plugin' || stage === 'restart') {
+  if (withPlugin) {
     const cfg = {
       enabled: true,
       ...(process.env.DOT_FIXTURE_EVENT_HOST
@@ -71,7 +84,7 @@ if (stage === 'register' || stage === 'bare') {
         : {}),
       admission: true,
       stateDir: join(base, 'state'),
-      port,
+      port: 0,
       credentialRef: 'DOT_USE_DSH_TOKEN',
       connectionId: 'dot-test',
       workspaceBindings: [
@@ -124,6 +137,7 @@ await writeFile(
 )
 let runtime
 try {
+  if (withPlugin) listeners.subscribe(listening)
   runtime = await runProfile({
     environment: loadLayeredEnv('dsh'),
     profile: 'web',
@@ -140,7 +154,8 @@ try {
     await writeFile(binding, JSON.stringify({ id: workspaceId }))
   }
   if (stage !== 'register') {
-    if (stage === 'plugin' || stage === 'restart') {
+    let endpoint: string | undefined
+    if (withPlugin) {
       assert(ctx.get('profileContext')?.startedBundles.includes('dot-use-dsh'))
 
       for (const name of [
@@ -158,15 +173,16 @@ try {
         'tools',
       ])
         assert(ctx.get(name), name)
-      for (let attempt = 0; attempt < 40; attempt++) {
-        const status = await fetch('http://127.0.0.1:' + port + '/mcp', {
-          method: 'POST',
-          redirect: 'error',
-          signal: AbortSignal.timeout(1000),
-        }).catch(() => null)
-        await status?.body?.cancel()
-        if (status?.status === 401) break
-        await new Promise((r) => setTimeout(r, 75))
+      const timeout = setTimeout(
+        () =>
+          mcpReady.reject(new Error('Fixture MCP did not return the expected 401', { cause: probeFailure })),
+        10000,
+      )
+      try {
+        endpoint = await mcpReady.promise
+      } finally {
+        clearTimeout(timeout)
+        listeners.unsubscribe(listening)
       }
     }
     const { fixtureScenario } = await import(scenario)
@@ -176,7 +192,7 @@ try {
       workspaceId: workspaceId!,
       root,
       requests,
-      endpoint: `http://127.0.0.1:${port}/mcp`,
+      endpoint,
       token: credentials,
       dshHome,
     })

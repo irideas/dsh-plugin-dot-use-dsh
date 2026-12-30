@@ -5,6 +5,8 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { connect, jsonResource, structured } from './client.ts'
+import { openRouter } from '../../src/mcp/index.ts'
 import { RuntimePool } from '../../src/host/pool.ts'
 import type { Runtime } from '../../src/host/runtime.ts'
 import { installExclusions } from '../../src/files/tree.ts'
@@ -114,6 +116,54 @@ const params = (job: Data, secret: string) => ({
   name: 'work.completed',
   arguments: { workspace_id: 'w', work_id: job.work_id, job_id: job.job_id },
   delivery: { url: 'https://receiver.invalid/callback', mode: 'webhook', secret },
+})
+
+test('MCP resource pages and work URIs stay scoped even when connections share a workspace, router and journal', async (t) => {
+  const { pool, config, dispatched } = fixture(t)
+  const router = await openRouter(0)
+  t.after(router.close)
+  const attach = async (id: string) => {
+    const rt = pool.add(config(id))
+    const token = randomBytes(32).toString('hex')
+    router.attach({
+      port: router.port,
+      token,
+      tools: () => rt.tools(),
+      call: (name, args) => rt.call(name, args),
+    })
+    const client = await connect('http://127.0.0.1:' + router.port + '/mcp', token)
+    t.after(() => client.close())
+    return client
+  }
+  const a = await attach('a')
+  const b = await attach('b')
+  const create = async (client: typeof a, request_id: string) => {
+    const response = await client.callTool({
+      name: 'harness_start_task',
+      arguments: { workspace_id: 'w', task: 'sample', request_id },
+    })
+    assert.ok(!response.isError)
+    return structured(response)
+  }
+  const works = []
+  for (let n = 0; n < 11; n++) works.push(await create(a, 'r' + n))
+  const other = await create(b, 'r0')
+  const first = await a.request({ method: 'resources/list', params: {} })
+  assert.ok(first.nextCursor)
+  const second = await a.listResources({ cursor: first.nextCursor })
+  assert.equal(second.nextCursor, undefined)
+  assert.deepEqual(
+    [...first.resources, ...second.resources].map((r) => r.uri).sort(),
+    ['ui://dot-use-dsh/delivery.html', ...works.map((w) => w.uri)].sort(),
+  )
+  assert.equal(second.resources.length, 1)
+  const [work] = second.resources
+  assert.equal((await jsonResource(a, work.uri)).work_id, work.name)
+  await assert.rejects(b.listResources({ cursor: first.nextCursor }), { code: -32602 })
+  await assert.rejects(b.readResource({ uri: work.uri }), { code: -32602 })
+  const forged = other.uri.replace(other.work_id, work.name)
+  await assert.rejects(b.readResource({ uri: forged }), { code: -32602 })
+  assert.deepEqual(dispatched, [])
 })
 
 test('one journal, independent requests and dispatch, workspace read and write conflicts span connections', async (t) => {

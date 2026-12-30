@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Data } from '../../src/types.ts'
 import type { Runtime } from '../../src/host/runtime.ts'
 import { Journal } from '../../src/work/index.ts'
 import { Events } from '../../src/events/index.ts'
@@ -43,17 +44,9 @@ function fixture(t: TestContext) {
       current: () => true,
     }) as Runtime
   journal.emit = (e) => events.record(e)
-  return { journal, events, runtime }
-}
-
-test('E02 acknowledgements require recorded platform receipt and match revision, event, job, scope and request', async (t) => {
-  const { journal, events, runtime } = fixture(t)
-  const rt = runtime()
-  const { job_id, work_id } = journal.submit(rt.access, input)
-  journal.claim(job_id)
-  for (const path of ['first', 'second'])
-    await events.rpc(rt.access.connectionId)!.handle('events/subscribe', {
-      name: 'work.completed',
+  const subscribe = (name: string, { work_id, job_id }: { work_id: string; job_id: string }, path: string) =>
+    events.rpc('one')!.handle('events/subscribe', {
+      name,
       arguments: { work_id, job_id, workspace_id: input.workspace_id },
       delivery: {
         mode: 'webhook',
@@ -61,6 +54,15 @@ test('E02 acknowledgements require recorded platform receipt and match revision,
         secret: 'whsec_' + Buffer.alloc(32, 2).toString('base64'),
       },
     })
+  return { journal, events, runtime, subscribe }
+}
+
+test('E02 acknowledgements require recorded platform receipt and match revision, event, job, scope and request', async (t) => {
+  const { journal, events, runtime, subscribe } = fixture(t)
+  const rt = runtime()
+  const { job_id, work_id } = journal.submit(rt.access, input)
+  journal.claim(job_id)
+  for (const path of ['first', 'second']) await subscribe('work.completed', { job_id, work_id }, path)
   const notifications = () =>
     events.notifications(rt.access.connectionId, input.workspace_id, work_id, job_id)
   const { work_revision } = journal.observe(job_id, { status: 'completed' })
@@ -98,6 +100,47 @@ test('E02 acknowledgements require recorded platform receipt and match revision,
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 8 * 86400_000 })
   assert.throws(() => acknowledge(rt, { ...receipt, request_id: 'expired' }), { code: 'EVENT_EXPIRED' })
   assert.equal(acknowledge(rt, receipt).duplicate, true)
+})
+
+test('E02 E03 replacing a pending question suppresses its callback and keeps its stale history separate from the delivered question', async (t) => {
+  const { journal, events, runtime, subscribe } = fixture(t)
+  const rt = runtime()
+  const task = journal.claim(journal.submit(rt.access, input).job_id)
+  const { job_id, work_id } = task
+  await subscribe('work.input_required', task, 'questions')
+  const { changes_cursor } = changesPage(rt, { work_id })
+  const ask = (interaction_id: string, seq: number) =>
+    journal.observe(job_id, {
+      status: 'waiting_input',
+      seq,
+      interactions: [{ kind: 'question', interaction_id }],
+    })
+  ask('q1', 1)
+  journal.observe(job_id, { status: 'running', seq: 2 })
+  const active = ask('q2', 3)
+  await events.drain()
+  const { changes } = changesPage(rt, { work_id, changes_cursor })
+  assert.deepEqual(
+    changes.map((e: Data) => [e.name, e.stale, e.platform_received]),
+    [
+      ['work.input_required', true, false],
+      ['work.input_required', false, true],
+    ],
+  )
+  assert.deepEqual(events.status(rt.access.connectionId).delivery, { suppressed: 1, received: 1 })
+  const [first, second] = changes
+  const receipt = { job_id, request_id: 'handle-question', outcome: 'processed' }
+  assert.throws(() => acknowledge(rt, { ...receipt, event_id: first.event_id, revision: first.revision }), {
+    code: 'NOT_FOUND',
+  })
+  acknowledge(rt, { ...receipt, event_id: second.event_id, revision: active.work_revision })
+  const view = events.notifications(rt.access.connectionId, input.workspace_id, work_id, job_id)
+  assert.equal(view.event, null)
+  assert.deepEqual(
+    view.receipts.map((r) => r.event_id),
+    [second.event_id],
+  )
+  assert.equal(journal.get(rt.access, job_id).status, 'waiting_input')
 })
 
 test('E03 scoped changes use an independent cursor and page through backlogs without losing terminal or artifact events', (t) => {

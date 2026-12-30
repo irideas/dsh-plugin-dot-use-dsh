@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { setTimeout as wait } from 'node:timers/promises'
-import { connect, structured } from './client.ts'
+import { completedTask, connect, jsonResource, structured } from './client.ts'
 import type { Data } from '../../src/types.ts'
 import { runTests } from '../../src/guard/test-runner.ts'
 import { pinRoot } from '../../src/guard/files.ts'
@@ -20,6 +19,13 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
     assert.ok(data, name + ' missing structured result')
     assert.equal(Boolean(result.isError), Boolean(expectedError), name + ' ' + JSON.stringify(data))
     if (expectedError) assert.equal(data.code, expectedError, name)
+    if (['start_task', 'review_delivery', 'list_changes', 'read_result'].includes(short) && !expectedError) {
+      const links = result.content.filter((c) => c.type === 'resource_link')
+      assert.deepEqual(
+        links.map((c) => c.uri),
+        [data, ...(data.items ?? [])].map((v) => v.uri).filter(Boolean),
+      )
+    }
     return data
   }
   const workspace = { workspace_id: workspaceId }
@@ -32,17 +38,7 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
     model_id: 'fixture-alt',
     effort: 'high',
   }
-  async function finish(job_id: string) {
-    for (let i = 0; i < 200; i++) {
-      const result = await call('get_task', { job_id })
-      if (!['accepted', 'running', 'starting', 'cancel_requested'].includes(result.status)) {
-        assert.equal(result.status, 'completed', JSON.stringify(result))
-        return result
-      }
-      await wait(100)
-    }
-    throw Error('No terminal result within 20s')
-  }
+  const finish = (job_id: string) => completedTask(client, job_id)
   async function independent(job: Data) {
     const rerun = await runTests(await pinRoot(root), AbortSignal.timeout(5000), () => {})
     assert.equal(rerun.exit_code, 0)
@@ -106,19 +102,43 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
         ['calculator.js', 'test.js'],
       )
       assert.equal(review.items.filter((v: Data) => v.kind === 'result').length, 1)
+      const { resources } = await client.listResources()
+      const work = resources.find((r) => r.name === work_id)
+      assert.ok(work)
+      assert.equal(work.uri, batch[0].uri)
+      assert.equal(work.uri, review.uri)
+      const overview = await jsonResource(client, work.uri)
+      assert.equal(overview.work_id, work_id)
+      assert.equal(overview.latest_job.job_id, job_id)
+      assert.equal(overview.work_revision, first.work_revision)
+      await assert.rejects(client.readResource({ uri: work.uri.replace(work_id, 'missing') }), {
+        code: -32602,
+      })
       for (const row of review.items) {
-        const resource = await client.readResource({ uri: row.uri })
-        const body = JSON.parse(String(resource.contents[0].text))
+        const body = await jsonResource(client, row.uri)
+        assert.equal(body.job_id, job_id)
         assert.equal(body.revision, row.revision)
+        assert.equal(body.has_more, false)
+        const expected = await call(row.kind === 'file' ? 'read_file' : 'read_result', row.read.arguments)
+        assert.equal(body.text, row.kind === 'file' ? expected.content : first.result.text)
         assert.ok(body.text.length)
+        if (row.kind === 'result') assert.equal(expected.uri, row.uri)
+        await assert.rejects(client.readResource({ uri: row.uri.replace(row.revision, 'wrong') }), {
+          code: -32602,
+        })
       }
       const changes = (await call('list_changes', { job_id, turn: 1 })).items
       assert.equal(changes.length, 2)
-      const { revision, change_id } = changes.find((v: Data) => v.path === 'calculator.js')
+      const { revision, change_id, uri } = changes.find((v: Data) => v.path === 'calculator.js')
       const { diff } = await call('read_diff', { job_id, change_id, revision })
       assert.match(diff, /a\+b/)
       assert.match(diff, /a-b/)
-      assert.equal((await call('overview', { work_id })).latest_job.job_id, job_id)
+      const patch = await jsonResource(client, uri)
+      assert.equal(patch.change_id, change_id)
+      assert.equal(patch.revision, revision)
+      assert.equal(patch.diff, diff)
+      assert.equal(patch.stale, false)
+      await assert.rejects(client.readResource({ uri: uri.replace(revision, 'wrong') }), { code: -32602 })
       assert.equal(
         (await call('search_messages', { ...workspace, query: 'DOT_CALC_FIX' })).items[0].session_id,
         first.session_id,
@@ -160,6 +180,14 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
         'REVISION_CHANGED',
       )
       assert.equal(requests.length, 0)
+      const original = await call('review_delivery', { job_id })
+      const answer = original.items.find((v: Data) => v.kind === 'result')
+      const tests = original.items.find((v: Data) => v.path === 'test.js')
+      const testChange = (await call('list_changes', { job_id })).items.find(
+        (v: Data) => v.path === 'test.js',
+      )
+      const oldPatch = await jsonResource(client, testChange.uri)
+      assert.match((await jsonResource(client, tests.uri)).text, /zero failure/)
       const receipt = await call('followup_task', {
         job_id,
         task: 'DOT_CALC_MORE 再补一个负数用例',
@@ -175,6 +203,13 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
       assert.ok(requests.at(-1).messages.some((msg: Data) => msg.content?.includes('暂不发布')))
       await independent(second)
       assert.equal((await call('get_task', { job_id })).stale, true)
+      assert.equal((await jsonResource(client, original.uri)).latest_job.job_id, second.job_id)
+      assert.equal((await jsonResource(client, answer.uri)).text, 'fixture completed first turn')
+      await assert.rejects(client.readResource({ uri: tests.uri }), { code: -32602 })
+      const historical = await jsonResource(client, testChange.uri)
+      assert.equal(historical.stale, true)
+      assert.equal(historical.diff, oldPatch.diff)
+      assert.doesNotMatch(historical.diff, /negative failure/)
       const third = await finish(
         (
           await call('start_task', {

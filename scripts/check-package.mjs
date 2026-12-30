@@ -29,3 +29,26 @@ const [pack] = JSON.parse(
 )
 assert.deepEqual(new Set(pack.files.map((file) => file.path)), expected, 'Unexpected package contents')
 console.log('Checked package contents:', expected.size, 'files')
+
+for (const file of expected) {
+  if (!file.endsWith('.md')) continue
+  const text = readFileSync(file, 'utf8').replace(/^```[^\n]*\n[\s\S]*?^```/gm, '')
+  for (const [, link] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+    if (/^https?:\/\//.test(link)) continue
+    const [relative, anchor] = decodeURIComponent(link).split('#')
+    const target = relative ? join(file, '..', relative) : file
+    assert.ok(expected.has(target), `${file}: missing packaged link ${target}`)
+    if (!anchor) continue
+    const source = readFileSync(target, 'utf8')
+    const headings = Array.from(source.matchAll(/^#+ (.+)$/gm), ([, title]) =>
+      title
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N} _-]/gu, '')
+        .replaceAll(' ', '-'),
+    )
+    assert.ok(
+      source.includes(`id="${anchor}"`) || headings.includes(anchor),
+      `${file}: missing anchor ${link}`,
+    )
+  }
+}

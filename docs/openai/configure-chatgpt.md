@@ -1,78 +1,45 @@
-# 在 ChatGPT 配置入口，在 Codex 或 Dot 里使用
+# 在 ChatGPT 安装 MCP 插件，在 Dot 或 Codex 验证
 
-[接入总览](../getting-started.md) · [1 创建通道](create-tunnel.md) → [2 配置运行密钥](create-runtime-key.md) → **3 连接 ChatGPT**
+[接入总览](../getting-started.md) · [创建通道](create-tunnel.md) → [准备运行密钥](create-runtime-key.md) → [添加 DSH 连接](../getting-started.md#dsh) → **安装 ChatGPT 插件**
 
-[如何选择 Dot、ChatGPT 云端工作会话或本地 Codex，并验证主动通知](clients.md)
+先确认 DSH Web 的 **Dot 连接 → 培训联调** 显示「已连接」。DSH 插件提供工具，ChatGPT 插件决定从哪个入口调用。每条 Tunnel 单独配置一个入口，用不同的名称标明用途。
 
-先打开 DSH Web，在 **Dot 连接 → 目标连接** 确认目标连接显示「已连接」。如果还没有，请先[添加 DSH 连接](../getting-started.md#dsh)。这一页以只选了「培训样例」工作区的连接为例。
-
-![配置与验收示意图。ChatGPT 选择同一通道，安装插件，Dot 发起委派。原生任务、回调接收和实际对话汇报需要分别核对。](../images/configure-chatgpt.svg)
-
-此处使用 ChatGPT 网页创建的自定义 MCP 插件。名称、说明、通道绑定和批准规则留在对应账号或工作区。工具名称、参数、说明和可见范围由 DSH 连接提供。使用两个 Tunnel 时分别建两个入口，命名时标明用途，逐个核对授权范围。无需把平台生成的应用引用、真实 Tunnel ID 或凭据提交到仓库。
+![ChatGPT 选择通道、安装插件后，在 DSH 会话、通知和原 Dot 对话分别核对执行、回调和汇报](../images/configure-chatgpt.svg)
 
 ## 1. 添加自定义 MCP 插件
 
-MCP 是 ChatGPT 发现和调用外部工具的协议。DSH 的插件负责提供工具。你还需要在目标 ChatGPT 空间安装一个指向这些工具的入口。DSH 无法代你创建、安装、授权或共享这个入口。
+1. 在 ChatGPT 网页切换到目标工作区，打开 [Plugins](https://chatgpt.com/plugins)，点 **＋ → Add custom MCP server**。组织统一管理时，请管理员在 [Admin Console](https://admin.openai.com/) 选择目标工作区，进入 **Plugins → Add → Create MCP plugin**。入口取决于账号和工作区策略。
+2. 名称填 `DSH 培训`，说明可写「查询培训样例或发起练习任务」。
+3. **Connection** 选择 **Tunnel**，选中 `dsh-training`，核对编号与 DSH 中的 Tunnel ID 一致。如需 Channel，选 `main`。不要填写 DSH 登录链接、主机地址或密钥。[通道选择截图](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/images/chatgpt-connector-tunnel-select.png)
+4. 本插件默认托管的私有通道使用 **Authentication → No authentication**。平台控制通道访问，客户端向本机 MCP 入口附加认证头。这里没有逐用户 OAuth，获准使用同一入口的人共用这条连接的 DSH 范围。若组织要求逐用户登录，请先与管理员确认。
+5. 核对共享范围和风险提示，选择 **I understand and want to continue → Create as a plugin**。找到新插件，**安装并启用**。首次只给测试者使用，保留操作确认。[自定义 MCP 说明](https://developers.openai.com/api/docs/guides/custom-mcp-server)
 
-1. 在 ChatGPT **网页版**切换到目标 Dot 所在工作区，打开 [Plugins](https://chatgpt.com/plugins)。点击 **＋ → Add custom MCP server**。组织统一管理时，请管理员在 [Admin Console](https://admin.openai.com/) 的目标工作区进入 **Plugins → Add → Create MCP plugin**。
-2. 名称可用 `DSH 培训`，说明可写「查询培训样例或发起分析」。如果已有多条连接，名称应明确区分用途。
-3. **Connection** 选择 **Tunnel**，选中创建好的 `dsh-training`，核对编号与 DSH 中的 Tunnel ID 一致。界面提供手填时也可直接粘贴编号。如果还显示 Channel（通道内的服务名），选择本项目的 `main`。不要填写 DSH Web 登录链接、服务器本机地址或密钥。[官方通道选择截图](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/images/chatgpt-connector-tunnel-select.png)
-4. 本项目默认的托管通道在 **Authentication** 选择 **No authentication**。这里表示 ChatGPT 无需再向每位用户发起 OAuth 登录。OpenAI 的通道访问控制仍生效，官方客户端向本机插件发请求时会附加本机的内部认证头。此选择仅适用这里的私有 Tunnel 配置。若组织强制要求逐用户 OAuth，请先让管理员核对接入条件。
-5. 核对共享范围和风险提示，确认后选择 **I understand and want to continue → Create as a plugin**。在个人插件或工作区插件列表中找到新插件，**安装并启用**。首次只给实际联调的人使用。保留必要的操作确认，无需开启「允许使用所有工具」。
-6. 回到同一工作区的目标 Dot，确认它可以使用该插件。在输入框键入 `@` 并选中刚安装的插件，尤其在有多个同名入口时明确指定。若找不到，先检查当前账号的安装、启用状态及工作区限制。[添加自定义 MCP 插件](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [Dot 使用插件](https://learn.chatgpt.com/docs/dots)
+## 2. 先验证范围，暂不交办
 
-## 2. 在普通 Codex 会话中使用
+- **Dot** 在目标工作区打开 [Dot](https://learn.chatgpt.com/docs/dots)，用 `@` 选中「DSH 培训」。
+- **Codex** 核对账号、工作区和已安装插件，在支持插件的会话选中该入口。CLI 可用 `/plugins` 检查本环境。网页安装后，某个 CLI 或 IDE 仍可能没有这组工具。[Codex 插件说明](https://developers.openai.com/codex/plugins)
 
-1. 在支持插件的 Codex 客户端确认账号与 ChatGPT 工作区一致。检查「插件 → 已安装」，找到上一步的入口并启用。新开一次普通会话，在输入框用 `@` 选择它，或在请求里写出入口名称。无需指定任何 Dot。Codex CLI 的 `/plugins` 只展示该环境可用的插件，不要假定网页个人插件会出现在每个 CLI 或 IDE 中。[OpenAI 插件说明](https://developers.openai.com/codex/plugins)
-2. 先用下表的核对请求。用两个入口时，分别指定不同名称。DSH 中的「诊断」应显示各自的调用时间与工具。通道连接成功只说明链路可用，仍需检查可见范围。
-3. 如 DSH 已升级但当前会话仍使用旧工具，在 ChatGPT 刷新相应插件的工具，再在新会话核对。服务端状态返回的工具数和当前客户端已加载的工具可能不同。
+> 用「DSH 培训」调用 harness_list_workspaces，只列出能访问的 DSH 工作区和可委派状态，不创建任务。
 
-| 可以直接发送的话 | 预期操作 |
+示例应只返回「培训样例」。切到 DSH 的「培训联调」，打开 **诊断 → 调用记录**，核对工具名、时间和执行结果。若已关闭调用审计，可请维护者核对配置。范围不符时先断开连接。若没有工具，检查工作区、插件启用状态和通道关联。升级后刷新插件的工具列表，再确认当前会话已加载新工具。
+
+<a id="verify"></a>
+
+## 3. 派一次任务，核对答案
+
+这一步会创建 DSH 会话并消耗所选模型的额度。先确认原生对话可用。想测试主动通知时，优先使用支持事件订阅的 Dot，并保持 DSH 进程和连接在线。[客户端差异](clients.md)
+
+> 用「DSH 培训」在「培训样例」里新开一个会话，出三道 Git 分支练习题并附答案。只用虚构例子，不读写文件。先把工作号和委派号告诉我。完成后主动把第三题和答案原样发到这里。
+
+| 在哪里核对 | 通过标志 |
 |---|---|
-| 用「DSH 培训」看看服务版本和我能访问哪些工作区，不开新任务。 | `harness_status` 和 `harness_list_workspaces`。返回连接绑定的工作区范围 |
-| 找回培训里的 SQL 练习，把最后一道题和答案原样给我。 | 搜索原工作，按委派号用 `harness_read_result` 从末尾读取。长答案按需补页 |
-| 把同一套题从头读完，列出每一级的第一题。 | 从头使用 `next_cursor` 连续翻页，直至 `has_more=false`。同一版本覆盖完整字节区间方可认定读完 |
-| 用「DSH 培训」在培训样例里新开会话，出一道虚构的 Git 练习，告诉我工作号。 | 此操作会使用 DSH 模型，之后可凭工作号查询结果 |
+| DSH 插件 → 工作 | 找到对应工作号和委派号。开始执行后可核对原生会话号 |
+| DSH Web → 培训样例，或插件 → 成果 | 原生会话中有完整题目和答案，可核对第三题原文 |
+| 插件 → 通知 | 同一委派有 `work.completed` 的订阅和投递记录，平台已接收 |
+| 原 Dot 对话 | 没有追加提问就收到第三题的完整问答，与原文一致 |
 
-完成事件取决于调用方能否订阅并接收回调。普通工具调用可直接查进度和取回结果。没有订阅记录时，不要承诺自动发消息。
+**手动取回**时，在同一入口说「按刚才的委派号取回结果，原样给我最后一道问答，不重新派发」。长答复可用 `harness_read_result` 的 `mode=tail` 读末尾。要读全文，从 `mode=head` 开始，将 `next_cursor` 作为下一次的 `cursor`，核对同一版本的字节区间覆盖全文。任务详情中的预览可能截短。
 
-## 3. 在 Dot 中核对范围
+查阅成功但交办失败，先查「工作」是否已有记录，再检查操作批准、工作区绑定和模型。已有结果但没有汇报，按[通知排查](../tunnel.md#完成通知)核对订阅、回调和对话显示，避免重复执行。
 
-在 Dot 中选中同一个入口后发送这句话。
-
-> 请查一下我在 DSH 能用哪些工作区，只列名称和可委派状态，先不要派任务。
-
-预期只出现「培训样例」。在 DSH 插件的「诊断 → 近期调用」查看本次时间、连接名和工具，例如 `harness_list_workspaces`。如出现计划外的工作区，先断开连接，再复查授权。若没有相应调用，先确认 Dot 是否真的使用了这个插件。
-
-## 4. 再验证一次委派和主动通知
-
-确认 DSH 能用所选模型完成一轮对话，并在独立测试工作区验证委派。
-
-> 在 DSH 的「培训样例」新开一个会话，出三道关于 Git 分支的练习题，每题附参考答案。用虚构例子，不读写文件。派出去后先告诉我一声，完成后主动把第三题的完整问答发到这里。
-
-收到派发确认后，先不要追问进度。关闭 DSH 的设置页没有关系，**运行 DSH 的进程必须保持在线**。这次委派会创建工作记录和原生会话，并消耗 DSH 所配置模型的额度。
-
-| 到哪里看 | 应看到什么 | 由此能确认什么 |
-|---|---|---|
-| DSH 插件 → 工作记录 | 相应连接下出现工作号、委派号，开始执行后有会话号 | 服务已受理这次请求 |
-| DSH Web → 培训样例 | 对应原生会话里有三道题和答案 | DSH 实际执行并产出了内容，可核对第三题原文 |
-| 插件 → 诊断 → 通知投递 | 对应工作出现 `work.completed` 及接收状态 | 接收端确认了回调。此时还要看聊天中的消息 |
-| 原来的 Dot 对话 | 没有追加提问就收到第三题的完整问答 | 这次主动汇报实际到达。核对题目和答案是否与原文一致 |
-
-### 为什么任务完成后可能没有消息
-
-工具请求与主动通知经过两条网络路径。Dot 通过 Tunnel 交办任务，若要在本轮聊天结束后收到通知，ChatGPT 还需为这项工作订阅完成事件。插件向平台指定并通过验证的 HTTPS 回调地址发出通知。仅在聊天里查一次工作区、打开插件页或完成通道连接，都不会为所有未来任务订阅通知。
-
-托管连接默认提供事件订阅支持，内部凭据由插件管理。ChatGPT 侧仍需支持云端事件任务，且工作区允许插件和事件触发。主动回调依赖 DSH 主机的出站 HTTPS 能力。[OpenAI MCP Events 文档](https://developers.openai.com/plugins/build/mcp-events)
-
-| 现象 | 检查方法 |
-|---|---|
-| 看不到「添加自定义 MCP」或通道 | 检查目标工作区是否允许、是否启用 Lockdown 限制、通道关联和添加者的 Read、Use。[通道核对步骤](create-tunnel.md) |
-| 通道可选但发现工具失败 | 确认 DSH 连接仍在线、编号一致，客户端没有停机。检查认证方式，刷新工具列表 |
-| 查阅成功，无法交办 | 核对该工作区的绑定、工具刷新、ChatGPT 操作批准和 DSH 模型可用性。先看现有工作，避免重复派发 |
-| 有结果，无投递记录 | 确认 Dot 已按工作号和委派号订阅 `work.completed`，核对 `events/subscribe` 和回调验证。可请 Dot 查询这项委派的通知状态，不要重建任务 |
-| 投递待处理或失败 | 请维护者按[通道与通知检查](../tunnel.md)核对回调主机、DNS、HTTPS、代理及签名验证。不要把回调网址复制进聊天 |
-| 回调已接收，聊天没有汇报 | 记录工作号、委派号和时间，核对原 Dot、工作区的事件策略及聊天端处理情况。需立即查看时让 Dot 读取已有结果，并将这次记为手动取回 |
-| Dot 只给了摘要 | 要求按原委派号取原文。末尾可用 `harness_read_result` 的 `tail`，全文从 `head` 开始按 `next_cursor` 读到 `has_more=false`。任务详情中的预览可能截短 |
-
-停用联调时，先核对在途工作并取消不再需要的订阅。在 DSH 断开测试连接，到 ChatGPT 移除不再需要的插件授权。若长期不再使用，再由 Platform 管理员清理专用密钥和通道。三者独立管理。
+测试结束后先处理在途任务和订阅，再在 DSH 的 **设置** 断开测试连接，移除不需要的 ChatGPT 插件授权。永久停用时，另由 Platform 管理员清理专用密钥和通道。

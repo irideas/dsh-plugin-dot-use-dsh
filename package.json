@@ -7,6 +7,8 @@
   "files": [
     "dist",
     "README.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
     "docs/getting-started.md",
     "docs/openai",
     "docs/images",
@@ -55,7 +57,8 @@
     "test:runtime": "node --test test/integration/runtime.test.ts",
     "prepack": "npm run build && node scripts/check-package.mjs",
     "build:client": "npm run check:client && node scripts/build-client.mjs",
-    "check:client": "tsc --target ES2024 --module NodeNext --strict --allowImportingTsExtensions --skipLibCheck --noEmit client/entry.ts"
+    "check:client": "tsc --target ES2024 --module NodeNext --strict --allowImportingTsExtensions --skipLibCheck --noEmit client/entry.ts",
+    "test:package": "node scripts/check-package.mjs && node scripts/fixture-package.ts"
   },
   "dependencies": {
     "@deepseek-ai/dsh-typert-protocol": "0.2.2-rc.5",
@@ -107,5 +110,13 @@
     ".": "./dist/index.js",
     "./client": "./dist/client.js",
     "./package.json": "./package.json"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/irideas/dsh-plugin-dot-use-dsh.git"
+  },
+  "bugs": {
+    "url": "https://github.com/irideas/dsh-plugin-dot-use-dsh/issues"
+  },
+  "homepage": "https://github.com/irideas/dsh-plugin-dot-use-dsh#readme"
 }

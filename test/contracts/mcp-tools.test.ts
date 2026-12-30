@@ -328,15 +328,45 @@ for (const legacy of [true, false])
     await assert.rejects(client.getPrompt({ name: 'review_delivery', arguments: { work_id: '../other' } }))
     const resources = await client.listResources()
     assert.equal(resources.resources[1].uri, work)
-    const card = await client.readResource({ uri: resources.resources[0].uri })
-    assert.match(String(card.contents[0].mimeType), /mcp-app/)
-    assert.equal((await client.listResourceTemplates()).resourceTemplates.length, 4)
-    for (const uri of [
+    const cardUri = 'ui://dot-use-dsh/delivery.html'
+    const cardMime = 'text/html;profile=mcp-app'
+    const { tools } = await client.listTools()
+    assert.deepEqual(
+      tools.filter((t) => t._meta?.ui).map((t) => [t.name, t._meta?.ui]),
+      [['harness_review_delivery', { resourceUri: cardUri }]],
+    )
+    assert.equal(resources.resources[0].uri, cardUri)
+    assert.equal(resources.resources[0].mimeType, cardMime)
+    const card = await client.readResource({ uri: cardUri })
+    assert.equal(card.contents.length, 1)
+    const [html] = card.contents
+    assert.equal(html.uri, cardUri)
+    assert.equal(html.mimeType, cardMime)
+    assert.ok('text' in html)
+    assert.match(html.text, /ui\/initialize/)
+    assert.match(html.text, /ui\/notifications\/tool-result/)
+    assert.doesNotMatch(html.text, /tools\/call|innerHTML/)
+    assert.deepEqual(html._meta?.ui, { csp: { connectDomains: [], resourceDomains: [] } })
+    await assert.rejects(client.readResource({ uri: cardUri + '?work_id=work_1' }), { code: -32602 })
+    const { resourceTemplates } = await client.listResourceTemplates()
+    const expected = {
       work,
-      resultUri(owner, 'job_5', 'r1'),
-      artifactUri(owner, 'art_1', 'r1'),
-      changeUri(owner, 'job_5', 'chg_1', 'r1'),
-    ]) {
+      result: resultUri(owner, 'job_5', 'r1'),
+      artifact: artifactUri(owner, 'art_1', 'r1'),
+      change: changeUri(owner, 'job_5', 'chg_1', 'r1'),
+    }
+    const ids: Record<string, string> = {
+      work_id: 'work_1',
+      job_id: 'job_5',
+      artifact_id: 'art_1',
+      change_id: 'chg_1',
+      revision: 'r1',
+    }
+    assert.deepEqual(resourceTemplates.map((template) => template.name).sort(), Object.keys(expected).sort())
+    for (const { name, uriTemplate, mimeType } of resourceTemplates) {
+      const uri = uriTemplate.replace(/\{(\w+)\}/g, (_, key: string) => ids[key])
+      assert.equal(uri, expected[name as keyof typeof expected])
+      assert.equal(mimeType, 'application/json')
       const { contents } = await client.readResource({ uri })
       assert.equal(contents[0].uri, uri)
       assert.equal(contents[0].mimeType, 'application/json')
@@ -354,9 +384,15 @@ for (const legacy of [true, false])
       name: 'harness_review_delivery',
       arguments: { work_id: 'work_1' },
     })
-    assert.equal(response.content.filter((i) => i.type === 'resource_link').length, 2)
+    assert.ok(Array.isArray(response.content))
+    assert.deepEqual(
+      response.content.filter((i) => i.type === 'resource_link').map((i) => i.uri),
+      [work, expected.result],
+    )
     on = false
     assert.equal((await client.listResources()).resources.length, 0)
     assert.equal((await client.listPrompts()).prompts.length, 0)
-    await assert.rejects(client.readResource({ uri: work }))
+    assert.deepEqual((await client.listResourceTemplates()).resourceTemplates, [])
+    for (const uri of [cardUri, ...Object.values(expected)])
+      await assert.rejects(client.readResource({ uri }), { code: -32602 })
   })
