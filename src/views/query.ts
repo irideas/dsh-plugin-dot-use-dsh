@@ -165,7 +165,6 @@ export class Views {
       interactions: j.interactions ?? [],
       model_id: j.model_id,
       effort: j.effort,
-      acceptance: j.acceptance,
       checks: j.checks ?? [],
       constraints: j.constraints,
       side_effects: j.cancel_requested ? '未撤回已写入的文件，进程退出状态需单独核实' : undefined,

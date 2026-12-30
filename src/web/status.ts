@@ -36,10 +36,10 @@ export function renderStatus(data: Data) {
  ${data.workspaces.map((b: Data) => `<p>${h(b.name)}　<code>${h(b.workspace_id)}</code></p>`).join('')}
  <h2>最近委派</h2>
  <p>live 为实时通知，catch_up 为补发。received 表示接收端确认，Dot 是否已回复须在对话核实。时间使用 UTC。</p>
- <div><table><thead><tr><th>任务与工作号</th><th>执行与验收</th><th>委派与 DSH 会话</th><th>终态通知</th></tr></thead><tbody>
- ${data.recent.map((row: Data) => `<tr><td>${h(row.title)}<small><code>${h(row.work_id)}</code></small></td><td>${h(row.status)}<small>验收 ${h(row.acceptance)}</small></td><td><code>${h(row.job_id)}<br>${h(row.session_id)}</code></td><td>${notifications(row)}</td></tr>`).join('')}
+ <div><table><thead><tr><th>任务与工作号</th><th>执行状态</th><th>委派与 DSH 会话</th><th>终态通知</th></tr></thead><tbody>
+ ${data.recent.map((row: Data) => `<tr><td>${h(row.title)}<small><code>${h(row.work_id)}</code></small></td><td>${h(row.status)}${row.archived ? '<small>已归档</small>' : ''}</td><td><code>${h(row.job_id)}<br>${h(row.session_id)}</code></td><td>${notifications(row)}</td></tr>`).join('')}
  </tbody></table></div>
- <p>状态待核实时按请求号查询。文件修改需单独复核，取消不会撤回已发生的更改。</p></article></html>`
+ <p>执行状态未知时，请按请求号查询。取消不会撤回已发生的更改。</p></article></html>`
 }
 
 export async function statusPage(rt: Runtime, req: IncomingMessage, res: ServerResponse) {

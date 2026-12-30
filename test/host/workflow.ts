@@ -34,7 +34,6 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
     request_id: 'first-fix',
     task: 'DOT_CALC_FIX 修复计算器加法，补充测试并运行',
     context_update: { objective: '计算器加法修复', constraints: ['暂不发布'] },
-    acceptance: ['浏览器验证'],
     model_id: 'fixture-alt',
     effort: 'high',
   }
@@ -47,7 +46,7 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
     assert.equal(last.matches_delivery, true)
     assert.equal(last.revision, job.result.revision)
     assert.equal(last.source_revision, rerun.revision)
-    assert.equal(job.acceptance, 'pending')
+    assert.ok(!('acceptance' in job))
   }
   try {
     const status = await call('status')
@@ -194,6 +193,8 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
         expected_work_revision: head.work_revision,
         request_id: 'more',
       })
+      const hint = receipt.guidance.find((item: Data) => item.action === 'harness_get_task')
+      assert.equal(hint.args.job_id, receipt.job_id)
       const second = await finish(receipt.job_id)
       assert.equal(second.session_id, session_id)
       assert.notEqual(second.job_id, job_id)

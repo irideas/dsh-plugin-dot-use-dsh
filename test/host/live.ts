@@ -18,7 +18,6 @@ export async function fixtureScenario({ endpoint, token, workspaceId, root, ctx 
       workspace_id: workspaceId,
       request_id: 'calc-live-01',
       task: 'This is an isolated training calculator. Run run_tests before making any changes to reproduce the arithmetic bug. Read calculator.js and test.js. Fix the defect and add a regression assertion for two negative inputs to test.js without removing the original test. Use only available tools, use relative paths. Rerun run_tests and report what happened. No publishing.',
-      acceptance: ['Both arithmetic checks pass', 'Real browser verification'],
       context_update: { constraints: ['Do not publish.'] },
     })
     assert.equal(receipt.status, 'accepted')
@@ -29,14 +28,13 @@ export async function fixtureScenario({ endpoint, token, workspaceId, root, ctx 
       if (!['accepted', 'starting', 'running'].includes(job.status)) break
     }
     const codes = job.checks.filter((v: Data) => v.tool === 'run_tests').map((v: Data) => v.exit_code)
-    const { work_id, job_id, session_id, turns, status, acceptance } = job
+    const { work_id, job_id, session_id, turns, status } = job
     report({
       work_id,
       job_id,
       session_id,
       turns,
       status,
-      acceptance,
       codes,
       reason: job.reason,
       revision: job.result?.revision,
@@ -44,7 +42,6 @@ export async function fixtureScenario({ endpoint, token, workspaceId, root, ctx 
     assert.equal(status, 'completed')
     assert.equal(codes[0], 1)
     assert.equal(codes.at(-1), 0)
-    assert.notEqual(acceptance, 'passed')
     const diff = await call('list_changes', { job_id })
     assert.deepEqual(
       diff.items

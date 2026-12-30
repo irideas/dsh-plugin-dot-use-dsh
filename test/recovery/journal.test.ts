@@ -17,7 +17,6 @@ const input = {
   binding_key: 'binding-1',
   task: '修复回车重复计算',
   request_id: 'fix-enter',
-  acceptance: ['单元测试', '浏览器实测'],
   context_update: { objective: '计算器', constraints: ['暂不发布'], rationale: '需要复核' },
 }
 const done = {
@@ -139,8 +138,7 @@ test('A05/A14 three jobs, two sessions, immutable receipts and inherited decisio
     turns: [2],
     result: { text: '完成' },
   })
-  assert.equal(done2.acceptance, 'pending')
-  assert.ok(done2.checks.every((c: Data) => c.status === 'unverified'))
+  assert.deepEqual(done2.checks, [])
   assert.equal(j.submit(owner, follow).duplicate, true)
   assert.throws(() => j.submit(owner, { ...follow, request_id: 'again' }), code('REVISION_CHANGED'))
   const j3 = j.claim(
@@ -216,12 +214,16 @@ test('A08/A15 reconstruct heads; stale event, gap, busy guard and monotonic term
     checks: [...done.checks],
     changes: [...done.changes],
   })
-  assert.equal(final.acceptance, 'pending')
-  assert.equal(final.checks.filter((c: Data) => c.status === 'unverified').length, 2)
+  assert.deepEqual(
+    final.checks.map((c: Data) => c.exit_code),
+    [0],
+  )
   const head = read(j)
-  assert.equal(head.phase, 'review')
+  assert.equal(head.phase, 'completed')
+  assert.equal(head.group_finished, true)
+  assert.equal(head.requires_attention, false)
   assert.equal(head.stale, false)
-  assert.ok(head.gaps.length)
+  assert.deepEqual(head.gaps, [])
   assert.equal(JSON.stringify(head).includes('hidden diff'), false)
   j.observe(row.job_id, { status: 'running', seq: 99 })
   assert.equal(read(j).work_revision, final.work_revision)
@@ -369,7 +371,6 @@ test('A08 evidence survives incomplete final snapshot, repeated progress and res
       seq: 12,
       revision: 'after',
       status: 'passed',
-      criterion_id: 'c1',
     },
   ]
   const observed = { status: 'running' as const, turns: [1], stage: 'turn', seq: 17, checks }
@@ -384,20 +385,17 @@ test('A08 evidence survives incomplete final snapshot, repeated progress and res
     result: { revision: 'after' },
     checks: [],
   })
-  assert.equal(final.checks.length, 4)
+  assert.equal(final.checks.length, 2)
   assert.deepEqual(
     final.checks.map((entry: Data) => entry.status),
-    ['failed', 'passed', 'passed', 'unverified'],
+    ['failed', 'passed'],
   )
-  assert.equal(final.checks[2].evidence, final.checks[1].id)
-  assert.equal(final.acceptance, 'pending')
-  assert.equal(
-    reloaded.db.prepare("SELECT count(*) AS n FROM dw_events WHERE kind='verification.failed'").get()!.n,
-    0,
-  )
-  assert.equal(
-    reloaded.db.prepare("SELECT count(*) AS n FROM dw_events WHERE kind='verification.passed'").get()!.n,
-    0,
+  assert.equal(reloaded.overview(owner).items[0].phase, 'completed')
+  assert.deepEqual(
+    reloaded.db
+      .prepare("SELECT kind FROM dw_events WHERE kind LIKE 'verification.%' OR kind LIKE '%milestone%'")
+      .all(),
+    [],
   )
 })
 
@@ -466,7 +464,7 @@ test('A07/A17 replay is read-only, scoped and matched before stale revision or m
   assert.throws(() => j.replay(owner, { ...more, task: 'another' }), code('ID_CONFLICT'))
 })
 
-test('A14 independent investigations retain the original open acceptance and cap root summaries', (t) => {
+test('A14 independent investigations extend the work and cap root summaries', (t) => {
   const j = create(t)
   const first = j.claim(j.submit(owner, input).job_id)
   let job = j.observe(first.job_id, { status: 'completed', stage: 'turn_end', turns: [1] })
@@ -476,7 +474,6 @@ test('A14 independent investigations retain the original open acceptance and cap
       request_id: 'probe-' + n,
       work_id: first.work_id,
       expected_work_revision: job.work_revision,
-      acceptance: ['枚举'],
       context_update: {},
     })
     const investigation = j.claim(receipt.job_id)
@@ -485,11 +482,10 @@ test('A14 independent investigations retain the original open acceptance and cap
       stage: 'turn_end',
       result: { revision: 'A' },
       turns: [1],
-      checks: [{ seq: 1, source: 'tool', criterion_id: 'c1', status: 'passed', revision: 'A' }],
     })
     const head = j.overview(owner, { work_id: first.work_id })
-    assert.equal(head.acceptance, 'pending')
-    assert.equal(head.delivery.acceptance, 'passed')
+    assert.equal(head.phase, 'completed')
+    assert.equal(head.group_finished, true)
     assert.equal(head.root_count, n + 1)
     assert.equal(head.roots.length, Math.min(n + 1, 5))
     assert.equal(head.truncated, n === 5)
@@ -520,5 +516,75 @@ test('A03 a test observed in flight and matched to the delivered snapshot is one
   assert.equal(after.checks[0].source_revision, 'test-files')
   assert.equal(after.checks[0].revision, 'tree')
   assert.equal(after.checks[0].matches_delivery, true)
-  assert.equal(after.acceptance, 'pending')
+})
+
+test('opening an old work projection replaces the label without repeating work or changing receipts', (t) => {
+  const root = temp(t)
+  const j = create(t, root)
+  const first = j.claim(j.submit(owner, input).job_id)
+  j.observe(first.job_id, { status: 'completed', result: { text: 'retained' }, turns: [1], seq: 8 })
+  const history = () => ['jobs', 'revisions', 'receipts', 'dw_events'].map((table) => count(j, table))
+  const before = history()
+  j.db.exec(`UPDATE work_heads SET payload=json_set(json_remove(payload,'$.cancelled','$.failed'),
+    '$.phase','review','$.acceptance','pending','$.group_finished',json('false'),'$.gaps',json('["old"]'));
+    UPDATE jobs SET data=json_set(data,'$.acceptance','pending','$.checks',json('[{"type":"criterion","status":"unverified"}]'))`)
+  j.close()
+  const next = create(t, root)
+  const item = next.overview(owner).items[0]
+  assert.equal(item.phase, 'completed')
+  assert.equal(item.group_finished, true)
+  assert.equal(item.requires_attention, false)
+  assert.deepEqual(item.gaps, [])
+  assert.ok(!JSON.stringify(item).includes('acceptance'))
+  const saved = next.get(owner, first.job_id)
+  assert.equal(saved.result.text, 'retained')
+  assert.deepEqual(saved.checks, [])
+  assert.equal(saved.session_id, first.session_id)
+  assert.deepEqual(
+    ['jobs', 'revisions', 'receipts', 'dw_events'].map((table) => count(next, table)),
+    before,
+  )
+  assert.equal(next.active().length, 0)
+  assert.equal(next.replay(owner, input)?.job_id, first.job_id)
+})
+
+test('mixed groups preserve outcomes through cancellation, extension, archive and restore', (t) => {
+  const j = create(t)
+  const group = j.submit(owner, { ...input, parallel_tasks: ['one', 'two'] })
+  const head = () => j.overview(owner, { work_id: group.work_id })
+  const [one, two] = group.items
+  assert.equal(head().phase, 'pending')
+  j.claim(one.job_id)
+  j.cancel(owner, { job_id: two.job_id, request_id: 'cancel-two' })
+  assert.equal(head().phase, 'running')
+  j.observe(one.job_id, { status: 'completed' })
+  assert.deepEqual(
+    [head().phase, head().completed, head().cancelled, head().group_finished],
+    ['cancelled', 1, 1, true],
+  )
+  const third = j.submit(owner, {
+    ...input,
+    work_id: group.work_id,
+    expected_work_revision: head().work_revision,
+    request_id: 'third',
+  })
+  j.claim(third.job_id)
+  assert.equal(head().group_finished, false)
+  j.observe(third.job_id, { status: 'failed', reason: 'HOST_ERROR' })
+  assert.deepEqual(
+    [head().phase, head().failed, head().finished, head().group_finished],
+    ['failed', 1, 3, true],
+  )
+  const archive = (job_id: string, archived = true) =>
+    j.archive(owner, { job_id, binding_key: input.binding_key, archived, request_id: job_id + archived })
+  archive(third.job_id)
+  archive(one.job_id)
+  assert.equal(head().archived, false)
+  archive(two.job_id)
+  assert.equal(head().archived, true)
+  assert.equal(head().phase, 'failed')
+  archive(one.job_id, false)
+  assert.equal(head().archived, false)
+  assert.equal(head().phase, 'failed')
+  assert.equal(head().latest_job.job_id, third.job_id)
 })

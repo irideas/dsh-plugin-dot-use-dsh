@@ -63,17 +63,20 @@ export type Work = {
   objective: string
   revision: number
   updatedAt: string
-  group: 'attention' | 'running' | 'review' | 'archived'
-  phase: string
+  group: 'attention' | 'running' | 'completed' | 'failed' | 'cancelled' | 'archived'
+  phase: 'needs_check' | 'waiting_input' | 'running' | 'pending' | 'completed' | 'failed' | 'cancelled'
+  archived: boolean
   jobCount: number
   rootCount: number
   expected?: number
-  groupFinished?: boolean
+  groupFinished: boolean
+  finished: number
   completed: number
+  failed: number
+  cancelled: number
   blocked: number
   running: number
   gaps: string[]
-  acceptance: string
   reportPolicy?: string
 }
 export type Question = {
@@ -103,13 +106,12 @@ export type Job = {
   createdAt: string
   updatedAt: string
   archived: boolean
-  acceptance: string
   revision?: string
   contentRevision?: string
   preview?: string
   truncated?: boolean
   interactions: Interaction[]
-  checks: { status: string; source?: string; criterion?: string; reason?: string; revision?: string }[]
+  checks: { tool: string; exitCode: number; revision?: string; isolated: boolean }[]
 }
 export type WorkDetail = Page<Job> & { work: Work; decisions: { kind: string; text: string }[] }
 export type Artifact = {

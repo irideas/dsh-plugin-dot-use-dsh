@@ -42,7 +42,6 @@ export type Job = Data & {
   model_id?: string
   effort?: string
   constraints: string[]
-  criteria: string[]
 }
 export type Observation = Data & {
   status?: Status

@@ -11,7 +11,7 @@ export class Guidance {
       this.seen.set(key, Date.now() + 30_000)
       suggestions.push({ action, args: fields, reason })
     }
-    const job = args.job_id || data.job_id || data.attention_job || data.latest_job?.job_id
+    const job = data.job_id || args.job_id || data.attention_job || data.latest_job?.job_id
     const work = args.work_id || data.work_id
     if (error) {
       if (error.code === 'NOT_FOUND' || error.code === 'SCOPE_DENIED')
@@ -58,7 +58,7 @@ export class Guidance {
           'harness_cancel_task',
         ].includes(name)
       )
-        add('harness_get_task', { job_id: job }, '查阅原生执行结果及其验收缺口')
+        add('harness_get_task', { job_id: job }, '查阅执行结果、工具输出与异常原因')
       if (name === 'harness_get_task' && data.result?.preview_truncated && data.result?.read_more)
         add(
           'harness_read_result',

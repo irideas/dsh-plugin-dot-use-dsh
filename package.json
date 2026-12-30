@@ -1,6 +1,6 @@
 {
   "name": "dot-use-dsh",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -28,8 +28,8 @@
     "specs/05-operations.md",
     "specs/06-research.md",
     "specs/backlog.md",
-    "specs/v0.5/README.md",
-    "specs/v0.5/protocol.md",
+    "specs/v0.6/README.md",
+    "specs/v0.6/protocol.md",
     "config/example.json",
     "cordis.patch.yml",
     "scripts/setup.mjs",

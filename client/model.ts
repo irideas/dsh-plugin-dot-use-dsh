@@ -3,10 +3,8 @@ import type {
   ConnectionDetail,
   Workspace,
   Delivery as DeliveryRow,
-  Job as JobRow,
 } from '../src/admin/panel-types.ts'
 export type Delivery = Pick<DeliveryRow, 'subscription' | 'status' | 'attempts'> & { event: string }
-export type Job = Pick<JobRow, 'status' | 'acceptance'>
 export type Draft = {
   id?: string
   name: string
@@ -21,11 +19,7 @@ export type Draft = {
   existing: string
 }
 const states: Record<string, string> = {
-  passed: '验收通过',
-  unverified: '待验证',
   blocked: '受阻',
-  review: '待复核',
-  closed: '已收尾',
   archived: '已归档',
   attention: '待我处理',
   stopped: '已断开',
@@ -42,7 +36,7 @@ const states: Record<string, string> = {
   cancelled: '已取消',
   cancel_requested: '取消中',
   waiting_input: '等待处理',
-  needs_check: '待核实',
+  needs_check: '执行状态未知',
   active: '生效中',
   revoked: '已撤销',
   finishing: '结束中',

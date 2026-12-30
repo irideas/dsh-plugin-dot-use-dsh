@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { id, published, terminal } from './protocol.ts'
+import { id, publishedKindsJson, terminal } from './protocol.ts'
 
 const retention = 30 * 86400_000
 const capacity = 10000
@@ -74,9 +74,9 @@ export function eventHistory(db: DatabaseSync, jobId: string, now = Date.now(), 
       `SELECT s.rowid AS ref,s.kind,(s.job='') AS is_work,h.action,h.changed_at,h.requested_at,h.verified_at,h.expires_at
        FROM dw_subscription_history h JOIN dw_subscriptions s ON h.subscription=s.id
        WHERE s.owner=? AND s.workspace=? AND s.work=? AND (s.job='' OR s.job=?)
-       AND h.changed_at>=? ORDER BY h.seq DESC LIMIT 101`,
+       AND s.kind IN (SELECT value FROM json_each(?)) AND h.changed_at>=? ORDER BY h.seq DESC LIMIT 101`,
     )
-    .all(...scope, now - retention)
+    .all(...scope, publishedKindsJson, now - retention)
   const deliveries = db
     .prepare(
       `SELECT s.rowid AS ref,e.kind,e.occurred,o.status,o.attempts,o.lastCode,o.delivery_reason,o.last_error,
@@ -84,9 +84,10 @@ export function eventHistory(db: DatabaseSync, jobId: string, now = Date.now(), 
        FROM dw_outbox o JOIN dw_events e ON o.event=e.id JOIN dw_subscriptions s ON o.subscription=s.id
        WHERE e.owner=? AND e.workspace=? AND e.work=? AND e.job=?
        AND s.owner=e.owner AND s.workspace=e.workspace AND s.work=e.work AND (s.job='' OR s.job=e.job)
+       AND s.kind=e.kind AND e.kind IN (SELECT value FROM json_each(?))
        ORDER BY e.rowid DESC,o.rowid DESC LIMIT 101`,
     )
-    .all(...scope)
+    .all(...scope, publishedKindsJson)
   return {
     outcomes: outcomes.map((r) => ({
       event: known(r.kind, terminal),
@@ -99,7 +100,7 @@ export function eventHistory(db: DatabaseSync, jobId: string, now = Date.now(), 
       .reverse()
       .map((r) => ({
         ref: r.ref,
-        event: known(r.kind, Object.keys(published)),
+        event: r.kind,
         scope: r.is_work === 1 ? 'work' : 'job',
         action: known(r.action, actions),
         changed_at: time(r.changed_at),
@@ -112,7 +113,7 @@ export function eventHistory(db: DatabaseSync, jobId: string, now = Date.now(), 
       .reverse()
       .map((r) => ({
         ref: r.ref,
-        event: known(r.kind, Object.keys(published)),
+        event: r.kind,
         occurred_at: time(r.occurred),
         reason: known(r.delivery_reason, ['live', 'catch_up']),
         status: known(r.status, ['pending', 'failed', 'received', 'suppressed']),

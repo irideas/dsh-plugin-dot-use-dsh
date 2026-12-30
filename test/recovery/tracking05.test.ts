@@ -201,3 +201,37 @@ test('E03 scoped changes use an independent cursor and page through backlogs wit
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 8 * 86400_000 })
   assert.throws(() => changesPage(rt, { changes_cursor: tail.changes_cursor }), { code: 'CURSOR_EXPIRED' })
 })
+
+test('an existing cursor skips retired events and cannot replay their acknowledgements', async (t) => {
+  const { journal, events, runtime, subscribe } = fixture(t)
+  const rt = runtime()
+  const task = journal.claim(journal.submit(rt.access, input).job_id)
+  const { job_id, work_id } = task
+  await subscribe('work.input_required', task, 'questions')
+  const before = changesPage(rt, { work_id })
+  journal.observe(job_id, {
+    status: 'waiting_input',
+    interactions: [{ kind: 'question', interaction_id: 'q1' }],
+  })
+  await events.drain()
+  const { changes, changes_cursor } = changesPage(rt, { work_id, changes_cursor: before.changes_cursor })
+  const { event_id, revision } = changes[0]
+  const receipt = { event_id, job_id, revision, request_id: 'old', outcome: 'processed' }
+  acknowledge(rt, receipt)
+  journal.db.prepare("UPDATE dw_events SET kind='verification.passed' WHERE id=?").run(event_id)
+  journal.db.prepare("UPDATE dw_subscriptions SET kind='verification.passed' WHERE job=?").run(job_id)
+  journal.observe(job_id, { status: 'completed' })
+  for (const cursor of [before.changes_cursor, changes_cursor]) {
+    const page = changesPage(rt, { work_id, changes_cursor: cursor })
+    assert.deepEqual(
+      page.changes.map((e: Data) => e.name),
+      ['work.completed'],
+    )
+  }
+  for (const request_id of ['old', 'new'])
+    assert.throws(() => acknowledge(rt, { ...receipt, request_id }), { code: 'NOT_FOUND' })
+  assert.deepEqual(
+    events.notifications(rt.access.connectionId, input.workspace_id, work_id, job_id).receipts,
+    [],
+  )
+})

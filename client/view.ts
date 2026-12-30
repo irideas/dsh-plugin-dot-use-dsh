@@ -103,6 +103,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
     }
   }
   useEffect(() => {
+    if (guide) return
     mounted.current = true
     void sync()
     const timer = setInterval(() => {
@@ -113,7 +114,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
       summary.current?.abort()
       clearInterval(timer)
     }
-  }, [call])
+  }, [call, guide])
   useLayoutEffect(() => {
     if (!id || editing || guide) return
     const store = memory.current
@@ -340,19 +341,19 @@ export function renderPanel(call: Call, sessions: Sessions) {
         guide: () => leave(() => setGuide(!guide)),
         returning: guide,
       }),
-      connections.length
+      !guide && connections.length
         ? section(
             h(Connections, {
               connections,
               current,
               select: (next: string) => {
-                if (next !== id || guide || editing) leave(() => choose(next))
+                if (next !== id || editing) leave(() => choose(next))
               },
               busy: !!busy,
               add: () => leave(() => void start()),
             }),
-            current && !guide && !editing
-              ? h(Sections, { current, tab: selected, select: go, busy: !!busy })
+            current && (!editing || editing.draft.id === current.id)
+              ? h(Sections, { current, tab: editing ? 'settings' : selected, select: go, busy: !!busy })
               : null,
           )
         : null,
@@ -363,9 +364,9 @@ export function renderPanel(call: Call, sessions: Sessions) {
         className: 'dw-scroll',
         ref: scrolling,
         key: route,
-        role: current ? 'tabpanel' : undefined,
-        'aria-label': current ? text(current.name) : undefined,
-        id: 'dw-connection-panel',
+        role: guide ? 'region' : current ? 'tabpanel' : undefined,
+        'aria-label': guide ? '使用指南' : current ? text(current.name) : undefined,
+        id: guide ? undefined : 'dw-connection-panel',
       },
       box('panel', editing ? null : message(error, true), message(notice), content()),
     ),

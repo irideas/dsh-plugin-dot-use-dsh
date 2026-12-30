@@ -29,7 +29,7 @@ window.addEventListener("message",event=>{
  }
  document.querySelector("p").textContent=[!d.items.length?"暂无可核对的交付物":"",d.has_more?"还有后续页":"",...(d.gaps||[])].filter(Boolean).join("\\n")
 })
-send({id:1,method:"ui/initialize",params:{appInfo:{name:"dot-use-dsh",version:"0.5.0"},appCapabilities:{},protocolVersion:"2026-01-26"}})
+send({id:1,method:"ui/initialize",params:{appInfo:{name:"dot-use-dsh",version:"0.6.0"},appCapabilities:{},protocolVersion:"2026-01-26"}})
 </script></html>`
 
 const templates = [
@@ -148,10 +148,10 @@ export function registerContext(server: Server, d: Dispatcher) {
       name === 'parallel_work'
         ? '目标 ' +
           JSON.stringify(value) +
-          '。先核对工作区与授权。同一工作区的独立事项使用一次 start_task 的 parallel_tasks，保留整组回执。依赖事项等前项通过再做。按任务号核对每项状态，有缺项时明确指出。'
+          '。先核对工作区与授权。同一工作区的独立事项使用一次 start_task 的 parallel_tasks，保留整组回执。依赖事项先核对前项结果再做。按任务号核对每项状态，有缺项时明确指出。'
         : '核对工作 ' +
           value +
-          ' 的验收要求。查 review_delivery，按版本回看答复、文件和差异。只读，列明证据和仍未核实的部分。'
+          ' 的交付内容。用 review_delivery 按版本回看答复、文件和差异，只读并注明来源和缺失内容。'
     return {
       description: prompt.description,
       messages: [{ role: 'user' as const, content: { type: 'text' as const, text } }],

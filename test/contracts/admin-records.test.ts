@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { sessionAccess, workGroup, deliveryIssue, deliveryLabel } from '../../client/records.ts'
-import type { Delivery, Job } from '../../client/model.ts'
+import { sessionAccess, workLabel, workCounts, deliveryIssue, deliveryLabel } from '../../client/records.ts'
+import type { Delivery } from '../../client/model.ts'
 
 test('management page rechecks the host session, archive and workspace at navigation time', () => {
   const opened: string[] = []
@@ -34,13 +34,21 @@ test('management page rechecks the host session, archive and workspace at naviga
   assert.deepEqual(opened, ['s'])
 })
 
-test('work needing intervention stays visible even after execution finishes', () => {
-  const category = (status: string, acceptance?: string) => workGroup({ status, acceptance } as Job)
-  for (const s of ['accepted', 'running', 'cancel_requested']) assert.equal(category(s), '进行中')
-  for (const s of ['failed', 'needs_check', 'waiting_input']) assert.equal(category(s), '待处理')
-  assert.equal(category('completed', 'failed'), '待处理')
-  assert.equal(category('completed', 'passed'), '已结束')
-  assert.equal(category('cancelled'), '已结束')
+test('work labels distinguish execution outcomes and incomplete plans', () => {
+  const single = { rootCount: 1, cancelled: 0, failed: 0 }
+  assert.equal(workLabel({ ...single, phase: 'completed' }), '已完成')
+  assert.equal(workLabel({ ...single, phase: 'failed', failed: 1 }), '执行失败')
+  assert.equal(workLabel({ ...single, phase: 'cancelled', cancelled: 1 }), '已取消')
+  assert.equal(workLabel({ ...single, phase: 'waiting_input' }), '等待处理')
+  assert.equal(workLabel({ ...single, phase: 'needs_check' }), '执行状态未知')
+  assert.equal(workLabel({ ...single, phase: 'pending' }), '进行中')
+  assert.equal(workLabel({ ...single, phase: 'running' }), '进行中')
+  const mixed = { rootCount: 3, completed: 1, failed: 1, cancelled: 1, finished: 3 }
+  assert.equal(workLabel({ ...mixed, phase: 'failed' }), '部分失败（1 项）')
+  assert.equal(workLabel({ ...mixed, phase: 'cancelled', failed: 0 }), '部分取消（1 项）')
+  assert.equal(workCounts(mixed), '已登记 3 项 · 已结束 3 / 3 · 完成 1 项 · 失败 1 项 · 取消 1 项')
+  assert.match(workCounts({ ...mixed, expected: 5 }), /待登记 2 项 · 已结束 3 \/ 5/)
+  assert.equal(workCounts({ ...mixed, expected: 2 }), workCounts(mixed))
 })
 
 test('delivery distinguishes waiting, expiry, retries and platform acknowledgment', () => {

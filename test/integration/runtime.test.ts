@@ -189,7 +189,8 @@ test('A14 A16 A17 new chat recovery, ambiguous history, no guidance injection', 
   assert.ok(head.decisions.some((d: Data) => d.text === '不发布'))
   const h = await call('get_task', { job_id: j.job_id })
   assert.equal(h.result.token, undefined)
-  assert.equal(h.acceptance, 'pending')
+  assert.equal(head.phase, 'completed')
+  assert.ok(!('acceptance' in h))
   const search = await call('search', { query: 'same', limit: 1 })
   assert.equal(search.ambiguous, true)
   assert.equal(search.truncated, true)
@@ -287,7 +288,7 @@ test('slow DSH test evidence enriches one event when the final snapshot is avail
   assert.equal(detail.checks[0].matches_delivery, true)
   assert.equal(detail.checks[0].revision, detail.result.revision)
   assert.equal(detail.checks[0].source_revision, 'manifest')
-  assert.notEqual(detail.acceptance, 'passed')
+  assert.equal(detail.status, 'completed')
 })
 
 test('read_result only serves a completed job, follows a bound cursor and drops bytes after revocation', async (t) => {

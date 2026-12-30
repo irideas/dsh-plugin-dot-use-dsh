@@ -299,6 +299,11 @@ export function Heading({
   guide: () => void
   returning: boolean
 }) {
+  if (returning)
+    return spread(
+      box('flow dw-heading', box('feature', icon('link', 21)), h('h2', null, '使用指南')),
+      button('tab-guide', '返回管理页', guide, 'flat', 'back', busy),
+    )
   const count = connections.filter((c) => c.status.state === 'ready').length
   return spread(
     box(
@@ -310,14 +315,7 @@ export function Heading({
     ),
     box(
       'flow',
-      button(
-        'tab-guide',
-        returning ? '返回管理页' : '使用指南',
-        guide,
-        'flat',
-        returning ? 'back' : undefined,
-        busy,
-      ),
+      button('tab-guide', '使用指南', guide, 'flat', undefined, busy),
       h(
         'button',
         {

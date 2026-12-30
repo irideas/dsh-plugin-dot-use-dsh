@@ -1,4 +1,5 @@
-import { stateName, type Job, type Delivery } from './model.ts'
+import type { Work } from '../src/admin/panel-types.ts'
+import { stateName, type Delivery } from './model.ts'
 export type Sessions = {
   status: (id: string, workspace: string) => string
   open: (id: string, workspace: string) => void
@@ -23,10 +24,36 @@ export function sessionAccess(host: any): Sessions {
   }
 }
 
-export function workGroup(j: Job) {
-  if (['failed', 'needs_check', 'waiting_input'].includes(j.status) || j.acceptance === 'failed')
-    return '待处理'
-  return ['completed', 'cancelled'].includes(j.status) ? '已结束' : '进行中'
+export function workLabel(w: Pick<Work, 'phase' | 'cancelled' | 'failed' | 'rootCount'>) {
+  switch (w.phase) {
+    case 'running':
+    case 'pending':
+      return '进行中'
+    case 'failed':
+      return w.failed < w.rootCount ? `部分失败（${w.failed} 项）` : '执行失败'
+    case 'cancelled':
+      return w.cancelled < w.rootCount ? `部分取消（${w.cancelled} 项）` : '已取消'
+    case 'completed':
+      return '已完成'
+    default:
+      return stateName(w.phase)
+  }
+}
+
+export function workCounts(
+  w: Pick<Work, 'rootCount' | 'expected' | 'finished' | 'completed' | 'failed' | 'cancelled'>,
+) {
+  const total = Math.max(w.rootCount, w.expected ?? 0)
+  return [
+    `已登记 ${w.rootCount} 项`,
+    total > w.rootCount && `待登记 ${total - w.rootCount} 项`,
+    `已结束 ${w.finished} / ${total}`,
+    `完成 ${w.completed} 项`,
+    `失败 ${w.failed} 项`,
+    `取消 ${w.cancelled} 项`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export function deliveryLabel(d: Delivery) {

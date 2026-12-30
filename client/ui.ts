@@ -52,7 +52,7 @@ export function fields(...rows: any[][]) {
   )
 }
 export function badge(status: string, label = stateName(status)) {
-  const tone = ['received', 'completed', 'success', 'ready', 'passed', 'ok'].includes(status)
+  const tone = ['received', 'completed', 'success', 'ready', 'ok'].includes(status)
     ? 'good'
     : ['failed', 'error', 'rejected'].includes(status)
       ? 'bad'

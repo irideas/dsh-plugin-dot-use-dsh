@@ -158,7 +158,7 @@ export async function fixtureScenario({ ctx, endpoint, token, workspaceId, root,
       [1, 0, 0, 0, 0, 0],
     )
     assert.ok(evidence.every((item: Data) => item.isolated && !item.matches_delivery))
-    assert.notEqual(job.acceptance, 'passed')
+    assert.equal(job.status, 'completed')
     using cut = await ctx
       .get('sessionQuery')
       .observeSession(job.session_id, { projectionMode: 'none', signal: AbortSignal.timeout(5000) })

@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { redact } from '../redact.ts'
-import { Fault, type Access, type Data, type Job, type SearchHit } from '../types.ts'
+import { Fault, type Access, type Data, type Job, type Status, type SearchHit } from '../types.ts'
 import { atomic, openStore } from '../storage/database.ts'
 import { schemaSQL, viewSQL } from '../storage/schema.ts'
 import { digest, excerpt, taskSummary, terminal } from './helpers.ts'
@@ -17,15 +17,34 @@ function scope(access: Access, requested?: string): [string, string] {
 
 function readJob(row?: Data): Job {
   if (!row) throw new Fault('NOT_FOUND')
-  return { ...JSON.parse(row.data), work_revision: row.work_revision }
+  const job = JSON.parse(row.data) as Job
+  job.work_revision = row.work_revision
+  job.checks = (job.checks ?? []).filter(
+    (check: Data) => check.source === 'tool' && check.type === 'evidence',
+  )
+  return job
 }
 
-function priority(job: Job) {
-  if (job.status === 'needs_check') return 0
-  if (job.status === 'waiting_input') return 1
-  if (job.status === 'failed' || job.acceptance === 'failed') return 2
-  if (['running', 'cancel_requested', 'starting'].includes(job.status)) return 3
-  return job.status === 'accepted' ? 4 : 5
+const phases = [
+  'needs_check',
+  'waiting_input',
+  'running',
+  'pending',
+  'failed',
+  'cancelled',
+  'completed',
+] as const
+
+function phaseOf(status: Status) {
+  switch (status) {
+    case 'starting':
+    case 'cancel_requested':
+      return 'running'
+    case 'accepted':
+      return 'pending'
+    default:
+      return status
+  }
 }
 
 export class WorkViews {
@@ -46,7 +65,7 @@ export class WorkViews {
           .prepare(
             `SELECT 1 FROM works w LEFT JOIN work_heads h USING(work_id)
         LEFT JOIN revisions r USING(stamp)
-        WHERE r.stamp IS NULL OR h.payload->>'group_finished' IS NULL OR w.work_revision!=r.work_revision OR w.work_id!=r.work_id
+        WHERE r.stamp IS NULL OR h.payload->>'cancelled' IS NULL OR w.work_revision!=r.work_revision OR w.work_id!=r.work_id
         OR h.payload->>'work_id' IS NOT w.work_id OR h.payload->>'workspace_id' IS NOT w.workspace_id
         OR h.payload->>'work_revision' IS NOT w.work_revision LIMIT 1`,
           )
@@ -219,7 +238,8 @@ export class WorkViews {
       .map((r) => JSON.parse(String(r.data)) as Job)
     const current = JSON.parse(
       String(
-        this.db.prepare('SELECT data FROM jobs WHERE work_id=? ORDER BY seq DESC LIMIT 1').get(workId)!.data,
+        this.db.prepare('SELECT data FROM jobs WHERE work_id=? ORDER BY rowid DESC LIMIT 1').get(workId)!
+          .data,
       ),
     )
     const archived = !this.db
@@ -227,36 +247,27 @@ export class WorkViews {
       .get(workId)
     const finished = latest.filter((j) => terminal(j.status)).length
     const expected = work.expected_jobs == null ? undefined : Number(work.expected_jobs)
-    const complete = expected !== undefined && expected === latest.length && finished === latest.length
-    const acceptance = latest.some((j) => j.acceptance === 'failed')
-      ? 'failed'
-      : (expected === undefined || complete) && latest.every((j) => j.acceptance === 'passed')
-        ? 'passed'
-        : 'pending'
-    const highest = latest.reduce((p, j) => Math.min(p, priority(j)), 5)
-    const attention = latest.find((j) => priority(j) === highest)!
+    const missing = expected !== undefined && latest.length < expected
+    const complete = !missing && finished === latest.length
+    const currentPhase = phases.find(
+      (phase) => (phase === 'pending' && missing) || latest.some((j) => phaseOf(j.status) === phase),
+    )!
+    const attention = latest.find((j) => phaseOf(j.status) === currentPhase) ?? latest[0]
+    const requiresAttention = currentPhase === 'needs_check' || currentPhase === 'waiting_input'
+    const priority = archived ? 4 : requiresAttention ? 0 : currentPhase === 'failed' ? 1 : complete ? 3 : 2
     const decisions = this.db
       .prepare(
         `SELECT decision_id,kind,text,source_ref,work_revision FROM decisions
       WHERE work_id=? ORDER BY kind='constraint' DESC, work_revision DESC, rowid LIMIT 5`,
       )
       .all(workId)
-    const gaps = (attention.checks ?? [])
-      .filter((c: Data) => c.status !== 'passed')
-      .map((c: Data) =>
-        excerpt(
-          c.criterion ||
-            c.reason ||
-            (c.status === 'failed' ? '工具检查失败，请核对版本与输出' : '缺少当前版本的验证依据'),
-          90,
-        ),
-      )
-    if (attention.reason && attention.reason !== 'completed') gaps.unshift(excerpt(attention.reason))
-    if (attention.result?.change_gap) gaps.unshift(excerpt(attention.result.change_gap))
-    if (attention.status === 'completed' && attention.acceptance !== 'passed' && !gaps.length)
-      gaps.push('本次执行结束，尚未确认验收')
-    if (expected !== undefined && expected !== latest.length)
-      gaps.unshift(`已登记 ${latest.length} 项，计划 ${expected} 项，请核对工作范围`)
+    const gaps: string[] = []
+    if (missing) gaps.push(`已登记 ${latest.length} 项，计划 ${expected} 项`)
+    for (const j of latest) {
+      if (j.reason && j.reason !== j.status) gaps.push(excerpt(j.reason))
+      if (j.result?.change_gap) gaps.push(excerpt(j.result.change_gap))
+      if (gaps.length > 3) break
+    }
     const head = {
       work_id: workId,
       workspace_id: work.workspace_id,
@@ -264,11 +275,10 @@ export class WorkViews {
       as_of: work.updated_at,
       title: work.title,
       objective: excerpt(String(work.objective), 200),
-      phase: ['needs_check', 'waiting_input', 'blocked', 'running', 'pending', 'review'][highest],
-      stale: highest === 0,
+      phase: currentPhase,
+      stale: currentPhase === 'needs_check',
       latest_job: { job_id: current.job_id, status: current.status },
       attention_job: attention.job_id,
-      acceptance,
       archived,
       report_policy: work.report_policy ?? undefined,
       expected_jobs: expected,
@@ -276,12 +286,12 @@ export class WorkViews {
       finished,
       group_finished: complete,
       root_count: latest.length,
-      roots: latest
-        .slice(0, 5)
-        .map(({ job_id, root_job_id, status, acceptance }) => ({ job_id, root_job_id, status, acceptance })),
-      running: latest.filter((j) => priority(j) === 3).length,
-      blocked: latest.filter((j) => priority(j) < 3).length,
-      requires_attention: highest <= 2 || highest === 5,
+      roots: latest.slice(0, 5).map(({ job_id, root_job_id, status }) => ({ job_id, root_job_id, status })),
+      running: latest.filter((j) => phaseOf(j.status) === 'running').length,
+      blocked: latest.filter((j) => j.status === 'needs_check' || j.status === 'waiting_input').length,
+      failed: latest.filter((j) => j.status === 'failed').length,
+      cancelled: latest.filter((j) => j.status === 'cancelled').length,
+      requires_attention: requiresAttention,
       decisions: decisions.slice(0, 4).map((row) => ({ ...row, text: excerpt(String(row.text)) })),
       interactions: (attention.interactions ?? [])
         .slice(0, 2)
@@ -293,7 +303,6 @@ export class WorkViews {
       delivery: {
         job_id: attention.job_id,
         revision: attention.result?.revision,
-        acceptance: attention.acceptance,
       },
       gaps: gaps.slice(0, 3),
       truncated:
@@ -307,7 +316,7 @@ export class WorkViews {
         `INSERT INTO work_heads VALUES(?,?,?,?) ON CONFLICT(work_id) DO UPDATE SET
       stamp=excluded.stamp,priority=excluded.priority,payload=excluded.payload`,
       )
-      .run(workId, work.stamp, highest, JSON.stringify(head))
+      .run(workId, work.stamp, priority, JSON.stringify(head))
   }
 
   rebuild() {

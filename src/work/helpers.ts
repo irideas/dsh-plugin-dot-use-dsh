@@ -61,7 +61,6 @@ export function taskSummary(job: Job) {
     stage: job.stage,
     created_at: job.created_at,
     updated_at: job.updated_at,
-    acceptance: job.acceptance,
     reason: job.reason && excerpt(job.reason),
   }
 }

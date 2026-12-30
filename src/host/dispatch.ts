@@ -97,7 +97,6 @@ export class Dispatch {
     const content = [
       latest.task,
       latest.constraints.length ? '工作限制\n' + latest.constraints.join('\n') : '',
-      latest.criteria.length ? '验收条件\n' + latest.criteria.join('\n') : '',
     ]
       .filter(Boolean)
       .join('\n\n')

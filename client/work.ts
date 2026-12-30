@@ -1,5 +1,6 @@
 import type { Page, Work as Row, WorkDetail, Job, Interaction, Answer } from '../src/admin/panel-types.ts'
 import { date, errorMessage, stateName, text } from './model.ts'
+import { workCounts, workLabel } from './records.ts'
 import { filter, pager, pages, report, request, scope, type Nav } from './navigation.ts'
 import {
   h,
@@ -14,7 +15,6 @@ import {
   message,
   pending,
   search,
-  section,
   spread,
   title,
   useEffect,
@@ -170,19 +170,16 @@ function Attention({ n, j }: { n: Nav; j: Job }) {
   )
 }
 
-export function verification(j: Job) {
+export function toolRuns(j: Job) {
+  if (!j.checks.length) return null
   return group(
-    h(
-      'strong',
-      null,
-      j.acceptance === 'passed' ? '验收通过' : j.acceptance === 'failed' ? '验收未通过' : '尚未确认验收',
-    ),
+    h('strong', null, '工具执行记录'),
     ...j.checks.map((c, i) =>
       h(
         'div',
         { className: 'dw-flow', key: i },
-        badge(c.status),
-        text(c.criterion || c.reason || c.source, 450),
+        text(c.tool),
+        fine(c.isolated ? '隔离执行 · ' : '', '退出码 ', c.exitCode),
         c.revision && fine('修订 ' + text(c.revision)),
       ),
     ),
@@ -225,7 +222,7 @@ function JobRow({ n, j }: { n: Nav; j: Job }) {
             ['更新', date(j.updatedAt)],
             ['结果修订', j.contentRevision],
           ),
-          verification(j),
+          toolRuns(j),
           j.preview && group(fine(j.truncated ? '结果节选' : '结果预览'), box('preview', j.preview)),
           box(
             'flow',
@@ -264,64 +261,46 @@ function Detail({ n, row }: { n: Nav; row: Row }) {
   )
   if (!result.value) return pending(result)
   const { work: w, items, decisions, nextCursor } = result.value
-  const total = Math.max(w.expected ?? 0, w.rootCount, 1)
-  const progress =
-    total === items.length && w.jobCount === w.rootCount
-      ? items.map((j) =>
-          h('span', {
-            key: j.jobId,
-            className:
-              j.status === 'completed'
-                ? 'done'
-                : ['failed', 'waiting_input', 'needs_check'].includes(j.status)
-                  ? 'hold'
-                  : 'busy',
-          }),
-        )
-      : total <= 30
-        ? Array.from({ length: total }, (_, i) =>
-            h('span', {
-              key: i,
-              className:
-                i < w.completed
-                  ? 'done'
-                  : i < w.completed + w.blocked
-                    ? 'hold'
-                    : i < w.rootCount
-                      ? 'busy'
-                      : '',
-            }),
-          )
-        : [
-            h('span', { key: 'done', className: 'done', style: { flex: w.completed } }),
-            h('span', { key: 'rest', style: { flex: total - w.completed } }),
-          ]
+  const total = Math.max(w.expected ?? 0, w.rootCount)
+  const progress = {
+    done: w.completed,
+    failed: w.failed,
+    cancelled: w.cancelled,
+    hold: w.blocked,
+    busy: w.running,
+    pending: total - w.finished - w.blocked - w.running,
+  }
   const waiting = items.filter((j) => !j.archived && j.status === 'waiting_input')
   return box(
     'work-detail dw-column',
     spread(
       group(
-        h('h3', null, text(w.title)),
+        box(
+          'flow',
+          h('h3', null, text(w.title)),
+          badge(w.phase, workLabel(w)),
+          w.archived && badge('archived'),
+        ),
         fine(text(w.workspaceName), ' · ', w.jobCount, ' 项委派 · 修订 ', w.revision),
       ),
       copy('复制工作号', w.workId),
     ),
     group(
-      h('div', { className: 'dw-progress', 'aria-hidden': true }, ...progress),
-      spread(
-        fine(w.completed, ' / ', total, ' 项已完成', w.groupFinished ? ' · 整组已结束' : ''),
-        fine(report(w.reportPolicy)),
+      h(
+        'div',
+        { className: 'dw-progress', 'aria-hidden': true },
+        ...Object.entries(progress)
+          .filter(([, count]) => count > 0)
+          .map(([name, count]) => h('span', { key: name, className: name, style: { flex: count } })),
       ),
+      spread(fine(workCounts(w)), fine(report(w.reportPolicy))),
     ),
     ...waiting.map((j) => h(Attention, { n, j, key: j.jobId })),
-    !waiting.length && w.gaps?.length
+    w.gaps.length
       ? box(
-          'impact' + (w.group === 'attention' ? ' warn' : ''),
+          'impact' + (w.group === 'attention' || w.group === 'failed' ? ' warn' : ''),
           icon('info', 18),
-          group(
-            h('strong', null, w.group === 'attention' ? '需要核对' : '验收提示'),
-            ...w.gaps.map((g, i) => h('span', { key: i }, text(g, 350))),
-          ),
+          group(h('strong', null, '执行情况'), ...w.gaps.map((g, i) => h('span', { key: i }, text(g, 350)))),
         )
       : null,
     group(
@@ -329,7 +308,7 @@ function Detail({ n, row }: { n: Nav; row: Row }) {
       ...items.map((j) => h(JobRow, { key: j.jobId, j, n })),
       pager(history, nextCursor, (jobPages) => n.change({ jobPages, expanded: undefined })),
       spread(
-        button('work-artifacts', '查看成果与验收', () => n.go('artifacts', w.workId), 'link'),
+        button('work-artifacts', '查看成果', () => n.go('artifacts', w.workId), 'link'),
         button('work-events', '核对回报', () => n.go('events', w.workId), 'link'),
       ),
     ),
@@ -366,9 +345,11 @@ export function Work(n: Nav) {
         fine('最近工作'),
         filter(n, {
           all: '全部',
-          attention: '待我处理',
+          attention: '待处理',
           running: '进行中',
-          review: '待复核',
+          completed: '已完成',
+          failed: '执行失败',
+          cancelled: '已取消',
           archived: '已归档',
         }),
       ),
@@ -398,10 +379,21 @@ export function Work(n: Nav) {
                   onClick: () => n.change({ selected: w.workId, expanded: undefined, jobPages: [] }, true),
                 },
                 spread(h('strong', null, text(w.title)), icon('chevron', 14)),
-                fine(stateName(w.group), ' · ', w.jobCount, ' 项委派 · ', date(w.updatedAt)),
+                fine(
+                  workLabel(w),
+                  w.archived ? ' · 已归档' : '',
+                  ' · ',
+                  w.jobCount,
+                  ' 项委派 · ',
+                  date(w.updatedAt),
+                ),
                 fine(
                   text(w.workspaceName),
-                  w.group === 'attention' && w.gaps?.[0] ? ' · ' + text(w.gaps[0], 50) : '',
+                  (w.group === 'attention' || w.group === 'failed' || w.phase === 'pending') &&
+                    !w.archived &&
+                    w.gaps[0]
+                    ? ' · ' + text(w.gaps[0], 50)
+                    : '',
                 ),
               ),
             ),

@@ -130,7 +130,7 @@ export async function reviewDelivery(rt: Runtime, args: Data): Promise<Data> {
     has_more: more,
     next_offset: more ? offset + items.length : undefined,
     group_finished: head.group_finished,
-    acceptance: job?.acceptance ?? head.acceptance,
+    phase: head.phase,
     gaps: head.gaps ?? [],
     unavailable: items.filter((i) => i.availability === 'unavailable').length,
   }

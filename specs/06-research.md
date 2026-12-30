@@ -2,7 +2,7 @@
 
 [总览](../README.md) · [架构](02-architecture.md) · [工具表](03-contracts.md) · [部署与升级](05-operations.md) · [Backlog](backlog.md)
 
-核查日期 2026-12-29。以下把上游文档、当前已安装包源码、历史实验和拟实现能力分开。GitHub 的 master 与 main 会变，实际开发以精确发布包、锁文件和独立联调为准。找到方法签名只证明存在接入点，尚不能证明 Web profile 注入成功、权限正确或 ChatGPT Dots 已可调用。文中 A 编号对应[基线验收](04-delivery.md)，B、C 编号分别对应 [Backlog](backlog.md) 的 `base minor + 1` 与 `base minor + 2`。
+核查日期 2026-12-29。以下把上游文档、当前已安装包源码、历史实验和拟实现能力分开。GitHub 的 master 与 main 会变，实际开发以精确发布包、锁文件和独立联调为准。找到方法签名只证明存在接入点，尚不能证明 Web profile 注入成功、权限正确或 ChatGPT Dots 已可调用。文中 A 编号对应[基线验收](04-delivery.md)。
 
 ## 一、原版对标范围
 
@@ -45,11 +45,11 @@
 | 配置持久化 | `dsh-storage-domain/src/index.ts`、`dsh-schedule/src/index.ts` | 宿主按 domain 名路由存储后端，`ctx.storageDomain.open` 打开结构化配置。避免按每条连接重复打开同一 domain |
 | 秘密材料 | `dsh-credentials/src/index.ts` | `describe` 查询引用状态，`resolve` 用于按需解析。凭据记录按所属插件与标识寻址。取到值不证明有权连接指定 Tunnel |
 | 子进程 | `dsh-subprocess/src/index.ts` | `ctx.subprocess.spawn` 提供受管进程句柄。用实际退出状态及宿主的终止、等待机制管理生命周期。就绪须独立探测 |
-| 通道 | [官方发行物](https://github.com/openai/tunnel-client/releases/tag/v0.0.23)、[权限](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md)、[配置](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md) | 0.5 固定官方客户端 0.0.23。创建、关联、运行和入口认证分别核验，不将管理权限作为客户端常驻运行要求 |
+| 通道 | [官方发行物](https://github.com/openai/tunnel-client/releases/tag/v0.0.23)、[权限](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md)、[配置](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md) | 基线固定官方客户端 0.0.23。创建、关联、运行和入口认证分别核验，不将管理权限作为客户端常驻运行要求 |
 
 ### 复用的两层工具
 
-**面向 ChatGPT Dots 的 24 项工具**用于跨入口协调和查证，按连接绑定的工作区提供。将这些动作放在 MCP 层，让使用者能指定对象、查进度、纠正方向和判断是否验收。查询类操作尽量不产生模型调用。
+**面向 ChatGPT Dots 的 24 项工具**用于跨入口协调和查证，按连接绑定的工作区提供。将这些动作放在 MCP 层，让使用者能指定对象、查进度、纠正方向并判断是否需要续做。查询类操作尽量不产生模型调用。
 
 **在 DSH 内部执行**的委派通过受控预设使用 list、read、edit、write、run_tests、ask_user_question，Linux 的隔离工程命令由连接显式开启。DSH 宿主的其他工具不自动成为这组委派的能力。
 
@@ -59,9 +59,9 @@
 
 | 已观察的代码 | 采纳规则 | 对应验收 |
 |---|---|---|
-| 云端 dist/work-board.js 的待核验、审阅和版本证据 | 工作执行完、证据成立、验收通过分别表示 | C03、C04 |
+| dist/work-board.js 的版本证据 | 插件记录执行结果和版本，ChatGPT Dots 判断是否满足要求 | A03、A09 |
 | dist/attempt-journal.js 记录尝试与观察 | 保留投递意图、尝试和可恢复的外部事实。网络重试不能等价于重做 | A07、A08 |
-| dist/ticket-artifacts.js 及工作修订 | 文件版本和验收绑定，返工保留原结果 | B05、C04 |
+| dist/ticket-artifacts.js 及工作修订 | 保留原委派和文件版本引用，返工产生新委派 | A05、A15 |
 
 本设计不调用 bots 服务，不复制它的身份、工作板或整套运行时。DSH 保存原生会话与团队任务，插件只保留跨入口工作、关联与核验所需的记录。
 
@@ -83,7 +83,7 @@ yan5xu 的[《从 CLI 回到 MCP》原文](https://x.com/yan5xu/article/21349764
 | 操作失败应帮助下一步决策 | guidance 依据当前状态和授权生成，外部文本不进入控制字段，冲突时先读后写 | A16、A17 |
 | 关键变化主动通知 | 内部事件从基线交付。回调接收、真实触发和用户实际处理分别核验 | A18–A20 |
 
-[Atlassian 的 Jira MCP 工程案例](https://www.atlassian.com/blog/how-we-build/jira-depth-on-demand)将高频工作与专业能力分开，服务端协调多项 API。本项目采用七个基线高频入口，交付复核用清单与固定版本引用。实际加载方式取决于目标客户端。通过 A01 和[问法对照评测](04-delivery.md)校验效果，不把第三方的性能收益当作本项目结果。
+[Atlassian 的 Jira MCP 工程案例](https://www.atlassian.com/blog/how-we-build/jira-depth-on-demand)将高频工作与专业能力分开，服务端协调多项 API。本项目采用七个基线高频入口，查阅成果用清单与固定版本引用。实际加载方式取决于目标客户端。通过 A01 和[问法对照评测](04-delivery.md)校验效果，不把第三方的性能收益当作本项目结果。
 
 [OpenAI 自定义 MCP 说明](https://developers.openai.com/api/docs/guides/custom-mcp-server)描述了连接级发现与工具设置。[提示缓存说明](https://developers.openai.com/api/docs/guides/prompt-caching)解释了共享前缀的作用。保持工具结构稳定，避免用工具定义反复传入变化状态。不得从服务端清单直接推算模型实际加载工具的数量、缓存命中和费用。
 

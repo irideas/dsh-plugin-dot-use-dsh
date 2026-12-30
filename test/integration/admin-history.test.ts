@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import { mkdtempSync, mkdirSync, realpathSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -7,14 +7,25 @@ import { History, activity } from '../../src/admin/history.ts'
 import { delivery } from '../../src/admin/delivery.ts'
 import { RuntimePool } from '../../src/host/pool.ts'
 import { parseConfig, pin } from '../../src/policy/config.ts'
-import type { NativeHost, Data } from '../../src/types.ts'
+import type { Data } from '../../src/types.ts'
 
-test('owner history is scoped, searchable, stable across inserts, and expires on scope change', async (t) => {
+function fixture(t: TestContext) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'dsh-panel-')))
   const root = join(dir, 'example'),
     stateDir = join(dir, 'state')
   mkdirSync(root)
-  const pool = new RuntimePool(stateDir, { async verify() {} } as NativeHost)
+  const unexpected = () => assert.fail('Unexpected host call from history')
+  const pool = new RuntimePool(stateDir, {
+    async verify() {},
+    listModels: unexpected,
+    listSessions: unexpected,
+    readSession: unexpected,
+    searchMessages: unexpected,
+    create: unexpected,
+    prompt: unexpected,
+    observe: unexpected,
+    cancel: unexpected,
+  })
   t.after(async () => {
     await pool.close()
     rmSync(dir, { recursive: true, force: true })
@@ -37,6 +48,11 @@ test('owner history is scoped, searchable, stable across inserts, and expires on
   const history = (action: string, args: Data = {}, rt = a) =>
     new History(rt, action, { id: rt.access.connectionId, revision: 'initial', ...args })
   const j = pool.journal
+  return { root, a, b, history, j }
+}
+
+test('owner history is scoped, searchable, stable across inserts, and expires on scope change', async (t) => {
+  const { root, a, b, history, j } = fixture(t)
   function add(i: number, rt = a) {
     const task = '交付 ' + i
     const saved = j.submit(rt.access, {
@@ -70,10 +86,10 @@ test('owner history is scoped, searchable, stable across inserts, and expires on
   const first = add(1)
   const other = add(1, b)
   for (let i = 2; i <= 19; i++) add(i)
-  assert.equal(activity(a).attention, 1)
+  assert.equal(activity(a).attention, 0)
   const begin = history('works.page').works()
   assert.equal(begin.items.length, 12)
-  assert.equal(begin.items[0].group, 'attention')
+  assert.equal(begin.items[0].group, 'failed')
   assert.ok(begin.nextCursor)
   add(20)
   const tail = history('works.page', { cursor: begin.nextCursor }).works()
@@ -141,4 +157,82 @@ test('owner history is scoped, searchable, stable across inserts, and expires on
   })
   a.setPolicyCheck(() => false)
   assert.throws(() => history('works.page').works(), { code: 'BINDING_CHANGED' })
+})
+
+test('filters follow the work phase and keep archived execution facts', (t) => {
+  const { root, a, history, j } = fixture(t)
+  const params = { workspace_id: 'demo', binding_key: pin(root) }
+  const submit = (task: string, extra: Data = {}) =>
+    j.submit(a.access, { ...params, task, request_id: task, ...extra })
+  const by = (filter: string) => history('works.page', { filter }).works().items
+  const mixed = submit('batch', { parallel_tasks: ['A', 'B'] })
+  const [first, second] = mixed.items
+  j.claim(first.job_id)
+  j.observe(first.job_id, {
+    status: 'completed',
+    seq: 3,
+    checks: [{ source: 'tool', tool: 'shell', exit_code: 2, isolated: true, seq: 2 }],
+  })
+  assert.equal(by('running')[0].phase, 'pending')
+  j.claim(second.job_id)
+  assert.equal(by('running')[0].phase, 'running')
+  j.observe(second.job_id, { status: 'cancelled', seq: 2 })
+  const cancelled = by('cancelled')[0]
+  assert.equal(cancelled.phase, 'cancelled')
+  assert.deepEqual(
+    [cancelled.rootCount, cancelled.finished, cancelled.completed, cancelled.failed, cancelled.cancelled],
+    [2, 2, 1, 0, 1],
+  )
+  const archive = (job_id: string, archived: boolean) =>
+    j.archive(a.access, { ...params, job_id, archived, request_id: job_id + archived })
+  archive(first.job_id, true)
+  assert.equal(by('cancelled')[0].archived, false)
+  archive(second.job_id, true)
+  assert.equal(by('cancelled').length, 0)
+  assert.equal(by('archived')[0].phase, 'cancelled')
+  assert.equal(by('archived')[0].archived, true)
+  archive(second.job_id, false)
+  assert.equal(by('cancelled')[0].archived, false)
+  assert.equal(activity(a).attention, 0)
+  const missing = submit('planned', { expected_jobs: 2 })
+  j.claim(missing.job_id)
+  j.observe(missing.job_id, { status: 'completed', seq: 2 })
+  assert.equal(by('running')[0].phase, 'pending')
+  assert.equal(by('running')[0].groupFinished, false)
+  for (const status of ['completed', 'failed', 'waiting_input', 'needs_check'] as const) {
+    const job = submit(status)
+    j.claim(job.job_id)
+    j.observe(job.job_id, { status, seq: 2 })
+  }
+  assert.deepEqual(
+    by('attention').map((w) => w.phase),
+    ['needs_check', 'waiting_input'],
+  )
+  assert.equal(activity(a).attention, 2)
+  assert.equal(by('completed').length, 1)
+  assert.equal(by('failed').length, 1)
+  j.db
+    .prepare(
+      `UPDATE jobs SET data=json_insert(data,'$.checks[#]',json(?),'$.checks[#]',json(?)) WHERE job_id=?`,
+    )
+    .run(
+      JSON.stringify({ type: 'criterion', source: 'tool', tool: 'shell', exit_code: 0 }),
+      JSON.stringify({ type: 'evidence', source: 'human', tool: 'shell', exit_code: 0 }),
+      first.job_id,
+    )
+  const data = history('work.detail', { workId: mixed.work_id }).detail()
+  const job = data.items.find((item) => item.jobId === first.job_id)!
+  assert.equal(job.status, 'completed')
+  assert.equal(job.checks.length, 1)
+  assert.equal(job.checks[0].tool, 'shell')
+  assert.equal(job.checks[0].exitCode, 2)
+  j.db
+    .prepare(
+      `INSERT INTO dw_events SELECT 'old', owner,workspace,work,job,revision,'obsolete.event',fingerprint,cause,occurred FROM dw_events WHERE job=? LIMIT 1`,
+    )
+    .run(first.job_id)
+  const events = history('events.page', { jobId: first.job_id }).events().items
+  assert.ok(events.some((e) => e.event === 'work.accepted'))
+  assert.ok(events.some((e) => e.event === 'work.completed'))
+  assert.ok(!events.some((e) => e.event === 'obsolete.event'))
 })

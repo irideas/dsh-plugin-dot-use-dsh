@@ -231,7 +231,6 @@ export class Journal extends WorkViews {
         .map((d) => String(d.text))
       if (constraints.length > 64 || constraints.join('\n').length > 16000)
         throw new Fault('SCOPE_DENIED', '累计限制过长，需先核对')
-      const criteria = args.acceptance ?? parent?.criteria ?? []
       const job: Job = {
         job_id: jobId,
         work_id: target,
@@ -253,7 +252,6 @@ export class Journal extends WorkViews {
           : task.trim(),
         title: excerpt(task),
         constraints,
-        criteria,
         attempt_id: id('try'),
         rpc_id: randomUUID(),
         model_id: parent?.model_id ?? args.model_id,
@@ -262,12 +260,7 @@ export class Journal extends WorkViews {
         created_at: now,
         turns: [],
         interactions: [],
-        acceptance: 'pending',
-        checks: criteria.map((criterion: string, i: number) => ({
-          id: 'c' + (i + 1),
-          criterion,
-          status: 'unverified',
-        })),
+        checks: [],
       }
       if (parallel) {
         const items = parallel.map((part, index) => {

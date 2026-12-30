@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { auditScope, readAuditDb } from '../audit/store.ts'
+import { internal, published } from '../events/protocol.ts'
 import { Fault, type Data } from '../types.ts'
 import { excerpt } from '../work/helpers.ts'
 import { sanitize } from '../redact.ts'
@@ -13,7 +14,17 @@ const parameters = z.strictObject({
   revision: z.string().min(1).max(100),
   query: z.string().trim().max(120).default(''),
   filter: z
-    .enum(['all', 'attention', 'running', 'review', 'archived', 'failed', 'success', 'samples'])
+    .enum([
+      'all',
+      'attention',
+      'running',
+      'completed',
+      'cancelled',
+      'archived',
+      'failed',
+      'success',
+      'samples',
+    ])
     .default('all'),
   workId: ref.optional(),
   jobId: ref.optional(),
@@ -21,7 +32,12 @@ const parameters = z.strictObject({
   limit: z.number().int().min(1).max(30).default(12),
 })
 const scope = 'w.connection_id=? AND w.workspace_id IN (SELECT value FROM json_each(?))'
-const groupSQL = `CASE WHEN h.payload->>'archived' THEN 'archived' WHEN h.priority<=2 THEN 'attention' WHEN h.priority<5 THEN 'running' ELSE 'review' END`
+const groupSQL = `CASE
+  WHEN h.payload->>'archived' THEN 'archived'
+  WHEN h.payload->>'phase' IN ('needs_check','waiting_input') THEN 'attention'
+  WHEN h.payload->>'phase'='pending' THEN 'running'
+  ELSE h.payload->>'phase' END`
+const eventKinds = JSON.stringify([...internal, ...Object.keys(published)])
 const utc = (time: unknown) => (typeof time === 'number' ? new Date(time).toISOString() : undefined)
 const now = () => new Date().toISOString()
 const signingKey = randomBytes(32)
@@ -56,7 +72,6 @@ function jobView(j: Data): Job {
     createdAt: j.created_at,
     updatedAt: j.updated_at,
     archived: !!j.archived,
-    acceptance: j.acceptance ?? 'pending',
     revision: j.result?.revision,
     contentRevision: j.result?.content_revision,
     preview: j.result?.text?.slice(0, 1800),
@@ -74,13 +89,21 @@ function jobView(j: Data): Job {
         allowCustom: true,
       })),
     })),
-    checks: (j.checks ?? []).slice(0, 20).map((c: Data) => ({
-      status: c.status,
-      source: c.source,
-      criterion: c.criterion,
-      reason: c.reason,
-      revision: c.revision,
-    })),
+    checks: (j.checks ?? [])
+      .filter(
+        (c: Data) =>
+          c.type === 'evidence' &&
+          c.source === 'tool' &&
+          typeof c.tool === 'string' &&
+          Number.isInteger(c.exit_code),
+      )
+      .slice(-20)
+      .map((c: Data) => ({
+        tool: c.tool,
+        exitCode: c.exit_code,
+        revision: c.revision,
+        isolated: !!c.isolated,
+      })),
   })
 }
 
@@ -155,11 +178,14 @@ export class History {
       rootCount: w.root_count,
       expected: w.expected_jobs,
       groupFinished: w.group_finished,
-      completed: w.completed ?? 0,
+      archived: w.archived,
+      finished: w.finished,
+      completed: w.completed,
+      failed: w.failed,
+      cancelled: w.cancelled,
       blocked: w.blocked,
       running: w.running,
       gaps: w.gaps,
-      acceptance: w.acceptance,
       reportPolicy: w.report_policy,
     })
   }
@@ -169,7 +195,7 @@ export class History {
     const rows = this.rt.journal.db
       .prepare(
         `SELECT h.payload,h.stamp AS pos,${groupSQL} AS category,
-    CASE ${groupSQL} WHEN 'attention' THEN 0 WHEN 'archived' THEN 2 ELSE 1 END AS rank,
+    h.priority AS rank,
     (SELECT count(*) FROM jobs WHERE work_id=w.work_id) AS jobs,
     max(h.stamp) OVER () AS high
     FROM works w JOIN work_heads h USING(work_id) WHERE ${scope} AND h.stamp<=?
@@ -235,12 +261,13 @@ export class History {
      j.data->>'title' AS title,h.payload->>'report_policy' AS policy FROM dw_events e
      JOIN works w ON w.work_id=e.work AND w.workspace_id=e.workspace AND w.connection_id=e.owner
      JOIN jobs j ON j.job_id=e.job AND j.work_id=w.work_id JOIN work_heads h ON h.work_id=e.work
-     WHERE ${scope} AND e.rowid<? AND (? IS NULL OR e.work=?) AND (? IS NULL OR e.job=?)
+     WHERE ${scope} AND e.kind IN (SELECT value FROM json_each(?)) AND e.rowid<? AND (? IS NULL OR e.work=?) AND (? IS NULL OR e.job=?)
      AND (?='' OR instr(lower(e.work||' '||e.job||' '||e.id||' '||e.kind||' '||w.title||' '||(j.data->>'title')),lower(?)))
      ORDER BY e.rowid DESC LIMIT ?`,
       )
       .all(
         ...this.args,
+        eventKinds,
         this.cursor.before,
         workId ?? null,
         workId ?? null,

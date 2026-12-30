@@ -1,8 +1,8 @@
-# 0.5 安装与运维
+# 0.6 安装与运维
 
 [图文接入](getting-started.md) · [通道和通知排障](tunnel.md) · [验收](acceptance.md)
 
-版本组合为 `dot-use-dsh 0.5.0`、DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、ARM64。已有经核验的 tgz 可直接从第 2 节开始。
+版本组合为 `dot-use-dsh 0.6.0`、DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、ARM64。已有经核验的 tgz 可直接从第 2 节开始。
 
 ## 1. 构建与验包
 
@@ -14,7 +14,7 @@ npm run check
 npm test
 OUT="$(mktemp -d)"
 npm pack --pack-destination "$OUT"
-PKG="$OUT/dot-use-dsh-0.5.0.tgz"
+PKG="$OUT/dot-use-dsh-0.6.0.tgz"
 node scripts/fixture-package.ts "$PKG"
 ```
 
@@ -69,7 +69,7 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 - 如有站点预配置，用 `excludedNames` 指定工作区根下须屏蔽的一级名称。必须排除宿主实际加载的插件目录、调试记录及含私有资料的目录。此规则保护文件访问和工程快照，无法抹掉已有会话中的引用。新增链接或发布源目录时先复核保护范围。
 - `shell` 的 cwd 为相对目录，默认取工作区根。复制合法可见文本，忽略隐藏项、软硬链接、敏感内容、会触发脱敏的文件（包括含 URL 的清单）、node_modules 和大于 2 MiB 的文件。累计达到 1000 个文件或 32 MiB 时拒绝。选子项目只复制该子树。
 - 使用经校验的 Linux x64 bubblewrap 和无凭据的环境。通过 `/bin/sh -c` 在临时副本中执行命令文本。隔离由文件挂载、进程与网络命名空间提供，不按命令名称筛选。禁用外网，30 秒墙钟上限，单进程 CPU 15 秒，累计输出超过 128 KiB 中止。仅适用本机已有工具和不需要安装外部依赖的项目。Git 可在副本内初始化并检查，原仓库历史、索引与远程凭据均不进入副本。命令产生的变更在退出后丢弃。要保存源码仍用 write、edit。
-- 验证命令为 `DOT_USE_DSH_TEST_ENGINEERING=1 DOT_USE_DSH_BWRAP="$BWRAP" node --test test/integration/engineering-host.test.ts`。更换 DSH 安装树、系统工具或 bwrap 时复核程序来源、摘要和运行权限。验证失败时关闭工程命令，不得回退到宿主机直接执行。shell 退出码单独留证，不证明交付版本通过验收。
+- 验证命令为 `DOT_USE_DSH_TEST_ENGINEERING=1 DOT_USE_DSH_BWRAP="$BWRAP" node --test test/integration/engineering-host.test.ts`。更换 DSH 安装树、系统工具或 bwrap 时复核程序来源、摘要和运行权限。验证失败时关闭工程命令，不得回退到宿主机直接执行。shell 退出码只说明临时副本里那次命令的结果。
 - 工程执行要求非 root 用户、Linux 用户命名空间、`/usr/bin/prlimit`、`/usr/bin/ps`、Git、Node 和同目录的 npm。默认从 DSH CLI 安装树查找 `.bin/bwrap`，也可用 `DOT_USE_DSH_BWRAP` 指定绝对路径，测试宿主须显式指定。默认校验内置摘要，其他发行构建须先独立审查并通过 `DOT_USE_DSH_BWRAP_SHA256` 固定其 SHA-256。任何前置不满足时拒绝执行。
 
 ### 可选的站点预配置
@@ -95,16 +95,20 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 | --- | --- |
 | `harness_start_task` | `{"workspace_id":"WS","request_id":"calc-fix-01","task":"修复 calculator.js 的加法，补充 test.js 并运行测试"}`。保存返回的 `work_id` 和 `job_id`。 |
 | `harness_list_tasks` | `{"request_id":"calc-fix-01"}`。断线后先找回回执，重传必须保持请求号与参数一致。 |
-| `harness_get_task` | `{"job_id":"JOB"}`。核对原生会话、检查结果、版本和证据缺口。`completed` 只代表执行结束，仍须独立验收。 |
+| `harness_get_task` | `{"job_id":"JOB"}`。核对原生会话、答复和 `checks` 中的实际工具记录。`completed` 代表委派正常结束，测试命令仍可能返回非零退出码。 |
+| `harness_review_delivery` | `{"job_id":"JOB"}`。只读答复和文件清单，按其中的参数取原文。由 ChatGPT Dots 对照任务目标判断是否需要补做。 |
 | `harness_list_changes`、`harness_read_diff` | 先传 `{"job_id":"JOB"}`，再传 `{"job_id":"JOB","change_id":"CHANGE","revision":"REV"}`。 |
 | `harness_overview`、`harness_followup_task` | 用 `{"work_id":"WORK"}` 取得最新修订。完成后传 `{"job_id":"JOB","expected_work_revision":3,"request_id":"calc-more-02","task":"追加负数测试"}`，将 3 换成实际修订。沿原生会话生成新委派。 |
 | `harness_cancel_task` | 用户明确要求停止时传 `{"job_id":"JOB","request_id":"calc-stop-03"}`，再查最终状态。取消不会撤回已写文件。 |
+| `harness_archive_task` | `{"job_id":"JOB","request_id":"calc-archive-04","archived":true}`。只归档已结束的委派。恢复时换新请求号、传 `false`。 |
 
 ## 5. 完成通知
 
 原生模式默认支持向官方回调地址投递事件。请在 ChatGPT Dots 中明确要求「完成后在这里通知我」。客户端须建立并验证订阅。按 `job_id` 对照「工作」、`harness_get_task` 的 `notifications` 和原对话中的实际回复。详见[回调与延迟排查](tunnel.md#完成通知)。
 
 ## 6. 维护、停用和恢复
+
+从旧版升级到 0.6.0 时，让客户端重新发现工具和事件。将目标、限制与需要运行的测试直接写入 `task`，删除旧版单列的验收条件。按[事件目录](../specs/03-contracts.md#七事件与订阅契约)调整订阅，先查原工作号，再判断是否需要新的委派。不要通过重派来刷新历史列表。
 
 1. **维护前**确认没有新委派，核对在途任务、未决交互和订阅。维护单条连接时在界面断开该连接。断开通道无法撤销已送入 DSH 的操作。删除本地连接不会删除 OpenAI 的 Tunnel，弃用时另行撤销平台授权。
 2. **备份**在宿主停稳后保存 Web profile 登记与锁文件、制品、StorageDomain 配置、完整插件状态目录、原生会话和工作区。凭据另行受控保管。不要只复制运行中的 SQLite 主文件。站点模式另存配置和引用。重启可能刷新 DSH Web 登录链接。

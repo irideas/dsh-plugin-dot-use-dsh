@@ -154,7 +154,7 @@ test('B06 archive is terminal-only, scoped, reversible, and never re-emits compl
   assert.equal(j.overview(owner).items[0].archived, false)
 })
 
-test('D04/D05 reporting counts independent roots in the explicit work only and never infers acceptance', (t) => {
+test('D04/D05 reporting counts independent roots in the explicit work only and distinguishes failure from active work', (t) => {
   const { open } = fixture(t)
   const j = open()
   const first = j.claim(j.submit(owner, { ...input, report_policy: 'all', expected_jobs: 2 }).job_id)
@@ -185,7 +185,9 @@ test('D04/D05 reporting counts independent roots in the explicit work only and n
   assert.equal(head().root_count, 2)
   assert.equal(head().completed, 1)
   assert.equal(head().finished, 2)
-  assert.notEqual(head().acceptance, 'passed')
+  assert.equal(head().phase, 'failed')
+  assert.equal(head().failed, 1)
+  assert.equal(head().requires_attention, false)
   j.archive(owner, { job_id: first.job_id, binding_key: 'pin' })
   assert.equal(head().roots.find((r: Job) => r.root_job_id === first.job_id).job_id, followup.job_id)
   j.rebuild()

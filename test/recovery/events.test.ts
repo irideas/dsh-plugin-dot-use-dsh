@@ -74,19 +74,17 @@ test('internal events persist without a webhook or outbound capabilities', async
     'work.input_required',
     'work.approval_required',
     'work.blocked',
-    'work.milestone_reached',
     'connection.recovered',
-    'verification.failed',
-    'verification.passed',
-    'artifact.ready',
     'work.completed',
     'work.failed',
     'work.cancelled',
   ].entries()) {
-    events.record(event(name, n + 1, { jobId: 'job_' + n }))
+    const jobId = 'job_' + n
+    events.record(event(name, n + 1, { jobId }))
+    if (name === 'work.completed') events.record(event('artifact.ready', n + 1, { jobId }))
   }
   await events.drain()
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM dw_events').get()!.n, 14)
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM dw_events').get()!.n, 11)
   assert.equal(db.prepare('SELECT COUNT(*) n FROM dw_outbox').get()!.n, 0)
   events.recovered(sender)
   assert.equal(
@@ -104,7 +102,24 @@ test('A18 100 ordinary updates, duplicate blocks, Web takeover and stale events'
   const { db, rpc, events, sent } = fixture()
   assert.deepEqual(rpc.capabilities, { events: {} })
   const list = await rpc.handle('events/list', {})
-  assert.equal((list.events as unknown[]).length, 10)
+  const definitions = list.events as { name: string; payloadSchema: { properties: object } }[]
+  assert.deepEqual(definitions.map((d) => d.name).sort(), [
+    'artifact.ready',
+    'work.approval_required',
+    'work.blocked',
+    'work.cancelled',
+    'work.completed',
+    'work.failed',
+    'work.input_required',
+  ])
+  for (const definition of definitions)
+    assert.deepEqual(Object.keys(definition.payloadSchema.properties).sort(), [
+      'job_id',
+      'reason',
+      'requires_user_decision',
+      'work_id',
+      'work_revision',
+    ])
   for (const name of ['work.blocked', 'work.approval_required', 'work.completed']) {
     await rpc.handle('events/subscribe', params(name))
   }
@@ -134,29 +149,99 @@ test('A18 100 ordinary updates, duplicate blocks, Web takeover and stale events'
   db.close()
 })
 
-test('A18 completion reports failed verification once and freezes job-only subscriptions', async () => {
-  for (const order of [
-    ['verification.failed', 'work.completed'],
-    ['work.completed', 'verification.failed'],
-  ]) {
-    const { db, rpc, events, sent } = fixture()
-    for (const name of order) await rpc.handle('events/subscribe', params(name, job))
-    db.exec('BEGIN')
-    for (const name of order) events.record(event(name, 2))
-    db.exec('COMMIT')
-    events.record(event('work.completed', 3, { jobId: 'job_2' }))
-    await events.drain()
-    assert.equal(sent.length, 1)
-    assert.equal(JSON.parse(sent[0].body).name, 'work.completed')
-    assert.equal(JSON.parse(sent[0].body).data.verification_failed, true)
+test('A18 a completed job ends its subscriptions without replaying the same notification', async () => {
+  const { db, rpc, events, sent } = fixture()
+  await rpc.handle('events/subscribe', params('work.completed', job))
+  events.record(event('work.completed', 2))
+  events.record(event('work.completed', 3, { jobId: 'job_2' }))
+  await events.drain()
+  assert.equal(sent.length, 1)
+  assert.equal(JSON.parse(sent[0].body).name, 'work.completed')
+  assert.equal(events.status(sender).state, 'not_subscribed')
+  for (const name of ['work.completed', 'work.blocked']) {
+    await rpc.handle('events/subscribe', params(name, job))
     assert.equal(events.status(sender).state, 'not_subscribed')
-    await rpc.handle('events/subscribe', params('work.completed', job))
-    await events.drain()
-    assert.equal(sent.length, 1)
-    await rpc.handle('events/subscribe', params('work.blocked', job))
-    assert.equal(events.status(sender).state, 'not_subscribed')
-    db.close()
   }
+  await events.drain()
+  assert.equal(sent.length, 1)
+  db.close()
+})
+
+test('reopening an older queue retires obsolete subscriptions and keeps real pending completions', async () => {
+  const { db, rpc, events, sent, create, receiver } = fixture()
+  await rpc.handle('events/subscribe', params('work.completed'))
+  events.record(event('work.completed', 2))
+  const original = events.notifications(sender, workspace, work, job).event_id
+  const retired = ['verification.passed', 'verification.failed', 'work.milestone_reached']
+  for (const kind of retired) {
+    await assert.rejects(rpc.handle('events/subscribe', params(kind)), { code: -32602 })
+    assert.throws(() => events.record(event(kind, 2)), /Invalid work event/)
+  }
+  events.close()
+  db.exec(
+    'ALTER TABLE dw_outbox ADD COLUMN failedCheck INTEGER NOT NULL DEFAULT 0; UPDATE dw_outbox SET failedCheck=1',
+  )
+  for (const [i, kind] of retired.entries()) {
+    const id = 'old_' + i
+    db.prepare(
+      `INSERT INTO dw_subscriptions(id,owner,workspace,work,job,kind,destination,expires,target,state)
+      SELECT ?,owner,workspace,work,job,?,destination,expires,target,? FROM dw_subscriptions WHERE kind='work.completed'`,
+    ).run(id, kind, i === 0 ? 'finishing' : 'active')
+    db.prepare(
+      `INSERT INTO dw_events SELECT ?,owner,workspace,work,job,revision,?,fingerprint,cause,occurred
+      FROM dw_events WHERE id=?`,
+    ).run(id, kind, original)
+    db.prepare("INSERT INTO dw_outbox(subscription,event,status,nextAttempt) VALUES(?,?,'pending',0)").run(
+      id,
+      id,
+    )
+    db.prepare("INSERT INTO dw_receipts VALUES(?,?,?,2,?,'processed',?)").run(
+      sender,
+      id,
+      job,
+      id,
+      receiver.now,
+    )
+    db.prepare(
+      "INSERT INTO dw_subscription_history(subscription,action,changed_at,expires_at) VALUES(?,'activated',?,?)",
+    ).run(id, receiver.now, receiver.now + 1000)
+  }
+  const next = create()
+  assert.deepEqual(next.status(sender).delivery, { pending: 1 })
+  assert.equal(next.status(sender).state, 'active')
+  await next.drain()
+  assert.equal(sent.length, 1)
+  const message = JSON.parse(sent[0].body)
+  assert.equal(message.eventId, original)
+  assert.deepEqual(message.data, {
+    job_id: job,
+    work_id: work,
+    work_revision: 2,
+    requires_user_decision: false,
+    reason: '本次委派已正常完成',
+  })
+  assert.equal(
+    db.prepare("SELECT count(*) n FROM dw_subscriptions WHERE state='ended' AND target IS NULL").get()!.n,
+    3,
+  )
+  assert.equal(db.prepare("SELECT count(*) n FROM dw_outbox WHERE status='suppressed'").get()!.n, 3)
+  assert.equal(db.prepare('SELECT count(*) n FROM dw_events').get()!.n, 4)
+  assert.deepEqual(next.notifications(sender, workspace, work, job).receipts, [])
+  const history = eventHistory(db, job, receiver.now)
+  assert.deepEqual(
+    history.subscriptions.map((s) => s.event),
+    ['work.completed'],
+  )
+  assert.deepEqual(
+    history.deliveries.map((s) => s.event),
+    ['work.completed'],
+  )
+  next.close()
+  const restart = create()
+  await restart.drain()
+  assert.equal(sent.length, 1)
+  restart.close()
+  db.close()
 })
 
 test('A19 a late multi-event subscription batch keeps both completed jobs without inventing failures', async () => {
@@ -341,7 +426,6 @@ test('A19 restart, catch-up retry, re-subscription and delivery use one original
       send: async (_, body) => {
         const msg = JSON.parse(body)
         if (msg.type === 'verification') return { status: 200, body }
-        assert.equal(msg.data.verification_failed, true)
         ids.push(msg.eventId)
         return { status: ids.length === 1 ? 503 : 200 }
       },
@@ -356,7 +440,6 @@ test('A19 restart, catch-up retry, re-subscription and delivery use one original
   }
   let c = connect()
   c.events.record(event('work.completed', 3))
-  c.events.record(event('verification.failed', 3))
   await c.events.rpc(sender)!.handle('events/subscribe', params('work.completed'))
   c.close()
   c = connect()
@@ -720,7 +803,7 @@ test('A20 Streamable HTTP advertises discovery and authenticates event RPC on th
     clientInfo: { name: 'fixture', version: '1' },
   })
   assert.deepEqual(init.result.capabilities.events, {})
-  assert.equal((await call('events/list', {})).result.events.length, 10)
+  assert.equal((await call('events/list', {})).result.events.length, 7)
   assert.equal((await call('events/subscribe', params('work.progress'))).error.code, -32602)
   const response = await call('events/subscribe', params('work.completed'))
   assert.match(response.result.id, /^sub_/)
@@ -943,21 +1026,23 @@ test('bounded subscription history prunes old changes and keeps existing receipt
   db.close()
 })
 
-test('E01 artifact events follow the terminal event, deduplicate each source and never reopen a job', async () => {
+test('E01 artifact events follow completion once per job and never reopen it', async () => {
   const { db, events, rpc, sent } = fixture()
   for (const name of ['artifact.ready', 'work.completed'])
     await rpc.handle('events/subscribe', params(name, job))
   db.exec('BEGIN')
+  events.record(event('artifact.ready', 1))
   events.record(event('work.completed', 2))
   for (const sourceId of ['v1', 'v1', 'v2']) events.record(event('artifact.ready', 2, { sourceId }))
   db.exec('COMMIT')
   events.record(event('work.blocked', 3))
+  events.record(event('artifact.ready', 4, { sourceId: 'v3' }))
   await events.drain()
   assert.deepEqual(
     sent.map((e) => JSON.parse(e.body).name),
-    ['work.completed', 'artifact.ready', 'artifact.ready'],
+    ['work.completed', 'artifact.ready'],
   )
-  assert.equal(db.prepare('SELECT count(*) n FROM dw_events').get()!.n, 3)
+  assert.equal(db.prepare('SELECT count(*) n FROM dw_events').get()!.n, 2)
   assert.equal(events.status(sender).state, 'not_subscribed')
   db.close()
 })

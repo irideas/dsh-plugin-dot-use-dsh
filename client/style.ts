@@ -191,6 +191,8 @@ export const panelStyle = `
 [data-dot-page] .dw-progress {display:flex;gap:3px;height:5px;border-radius:6px;overflow:hidden;margin-bottom:5px}
 [data-dot-page] .dw-progress span {flex:1;background:var(--dw-stroke)}
 [data-dot-page] .dw-progress .busy {background:var(--dw-brand)}
+[data-dot-page] .dw-progress .failed {background:var(--dw-red)}
+[data-dot-page] .dw-progress .cancelled {background:var(--dw-muted)}
 [data-dot-page] .dw-progress .hold {background:#f3b950}
 [data-dot-page] .dw-progress .done {background:#21b17f}
 [data-dot-page] .dw-impact {display:flex;align-items:flex-start;gap:10px;background:var(--dw-soft);padding:16px;border-radius:11px}

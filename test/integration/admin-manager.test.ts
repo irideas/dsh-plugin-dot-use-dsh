@@ -116,7 +116,7 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
       }
     }
     const current = await detail(list[0])
-    assert.equal(current.version, '0.5.0')
+    assert.equal(current.version, '0.6.0')
     assert.equal(current.clientVersion, '0.0.23')
     assert.equal(current.auditDisabled, false)
     const [a, b] = [current.connection, (await detail(list[1])).connection]

@@ -41,7 +41,7 @@ async function examples(home: string, root: string, workspace: string, ids: stri
           ? ['接口测试', 'SQL 查询', 'Git 协作']
           : i === 1
             ? ['测试通道 · 复核数据库版本']
-            : ['协作组 · 校对术语']
+            : ['协作组 · 校对术语', '协作组 · 整理附录']
       if (!i)
         for (const task of ['发布前检查', '结算异常复盘']) {
           const job = journal.submit(owner, { ...args, task, request_id: task })
@@ -68,19 +68,20 @@ async function examples(home: string, root: string, workspace: string, ids: stri
               }),
         })
         journal.claim(j.job_id)
-        const failed = task === 'SQL 查询' || i === 2
+        const failed = task === 'SQL 查询'
+        const cancelled = task === '协作组 · 整理附录'
         const file = task === '接口测试'
         const observed = journal.observe(j.job_id, {
-          status: failed ? 'failed' : 'completed',
+          status: failed ? 'failed' : cancelled ? 'cancelled' : 'completed',
           stage: 'turn_end',
           seq: 6,
-          reason: failed
-            ? i
-              ? '工作区写入冲突，稍后重试'
-              : '未指定目标数据库。请确认版本后继续。'
-            : undefined,
+          reason: failed ? '未指定目标数据库。请确认版本后继续。' : undefined,
+          checks: file ? [{ source: 'tool', tool: 'shell', isolated: true, exit_code: 0, seq: 4 }] : [],
           changes: file ? [{ ...diff, attributed: true }] : [],
-          result: failed ? undefined : { text: '题目已整理，请核对原始交付物。', revision: after.revision },
+          result:
+            failed || cancelled
+              ? undefined
+              : { text: '题目已整理，请核对原始交付物。', revision: after.revision },
         })
         work = { work_id: j.work_id, expected_work_revision: observed.work_revision }
         if (!file) continue
@@ -151,6 +152,20 @@ export async function exerciseRecords(
   await control('edit').click()
   const workspace = await input('workspace').first().inputValue()
   const root = await panel.locator('.dw-list .dw-row .dw-fine').first().innerText()
+  assert.equal(await rows.count(), 3)
+  assert.equal(await control('tab-settings').getAttribute('aria-pressed'), 'true')
+  assert.equal(await panel.getByRole('navigation', { name: '当前连接' }).getByRole('button').count(), 5)
+  await capture('14-edit')
+  await input('name').fill('草稿名称')
+  await control('tab-work').click()
+  await control('stay').click()
+  assert.equal(await input('name').inputValue(), '草稿名称')
+  await control('tab-work').click()
+  await control('leave').click()
+  assert.equal(await control('tab-work').getAttribute('aria-pressed'), 'true')
+  await control('tab-settings').click()
+  await control('edit').click()
+  assert.equal(await input('name').inputValue(), '协作组 · 主通道')
   await input('key').fill(key + '-not-saved')
   await rows.first().click()
   await control('stay').click()
@@ -160,6 +175,8 @@ export async function exerciseRecords(
   await rows.first().click()
   const find = (s: string) => panel.getByText(s, { exact: true }).first().waitFor()
   await find('SQL 查询')
+  await find('部分失败（1 项）')
+  await find('已登记 3 项 · 已结束 3 / 3 · 完成 2 项 · 失败 1 项 · 取消 0 项')
   await capture('07-work')
   assert.ok(
     await rows.evaluateAll((buttons: HTMLElement[]) =>
@@ -169,6 +186,28 @@ export async function exerciseRecords(
       }),
     ),
   )
+  const filter = panel.getByLabel('筛选状态')
+  await filter.selectOption('attention')
+  await find('没有匹配的工作')
+  await filter.selectOption('completed')
+  await panel.locator('.dw-work-detail').getByText('已完成', { exact: true }).waitFor()
+  await control('job').first().click()
+  await control('archive').click()
+  await find('已归档委派，原会话与交付物仍保留。')
+  await filter.selectOption('archived')
+  await panel.locator('.dw-work-detail').getByText('已归档', { exact: true }).waitFor()
+  await panel.locator('.dw-work-detail').getByText('已完成', { exact: true }).waitFor()
+  await control('job').first().click()
+  await control('archive').click()
+  await find('委派已恢复。')
+  await find('没有匹配的工作')
+  await filter.selectOption('all')
+  await find('SQL 查询')
+  await rows.nth(2).click()
+  await filter.selectOption('cancelled')
+  await find('部分取消（1 项）')
+  await find('已登记 2 项 · 已结束 2 / 2 · 完成 1 项 · 失败 0 项 · 取消 1 项')
+  await rows.first().click()
   await page.setViewportSize({ width: 1440, height: 710 })
   const workSearch = panel.getByLabel('搜索工作')
   await workSearch.fill('培训')
@@ -190,6 +229,15 @@ export async function exerciseRecords(
   await page.waitForFunction(() => document.querySelector('.dw-scroll')!.scrollTop >= 119)
   await page.setViewportSize({ width: 1440, height: 1000 })
   await rows.nth(1).click()
+  assert.equal(await control('tab-events').getAttribute('aria-pressed'), 'true')
+  await control('tab-guide').click()
+  await panel.getByRole('region', { name: '使用指南' }).waitFor()
+  assert.equal(await rows.count(), 0)
+  assert.equal(await panel.locator('[role=tablist], [role=tabpanel], .dw-count').count(), 0)
+  for (const action of ['refresh', 'add', 'tab-events']) assert.equal(await control(action).count(), 0)
+  await control('tab-guide').click()
+  await rows.nth(1).waitFor()
+  assert.equal(await rows.nth(1).getAttribute('aria-selected'), 'true')
   assert.equal(await control('tab-events').getAttribute('aria-pressed'), 'true')
   await rows.first().click()
   const rpc = '**/api/dotUseDshAdmin/call'
@@ -232,7 +280,9 @@ export async function exerciseRecords(
     await page.unroute(rpc, delay)
   }
   await control('tab-artifacts').click()
+  await find('成果与变更')
   await control('versions').last().click()
+  await find('隔离执行 · 退出码 0')
   await control('read-artifact').first().click()
   await panel.locator('pre').waitFor()
   const pageOne = await panel.locator('pre').textContent()
@@ -271,7 +321,7 @@ export async function exerciseRecords(
       [
         '运营排期',
         '培训复核',
-        '业务验收',
+        '业务运营',
         '文档维护',
         '市场活动',
         '反馈整理',

@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { WorkEvent } from './index.ts'
 import { digest } from './webhook.ts'
 import { historySchema, pruneHistory, track } from './history.ts'
-import { id, internal, published, terminal, urgent, type Published } from './protocol.ts'
+import { id, internal, published, publishedKindsJson, terminal, urgent, type Published } from './protocol.ts'
 
 export type Subscriber = {
   id: string
@@ -22,7 +22,6 @@ export type Delivery = Subscriber & {
   jobId: string
   revision: number
   occurred: number
-  failedCheck: number
   attempts: number
 }
 
@@ -61,7 +60,7 @@ export class Ledger {
       CREATE TABLE IF NOT EXISTS dw_outbox(
         subscription TEXT REFERENCES dw_subscriptions(id), event TEXT REFERENCES dw_events(id),
         status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, nextAttempt INTEGER NOT NULL,
-        failedCheck INTEGER NOT NULL DEFAULT 0, lastCode INTEGER,
+        lastCode INTEGER,
         queued_at INTEGER, sent_at INTEGER, acknowledged_at INTEGER, delivery_reason TEXT, last_error TEXT,
         PRIMARY KEY(subscription,event)
       ) STRICT;
@@ -69,6 +68,17 @@ export class Ledger {
       CREATE INDEX IF NOT EXISTS dw_work_events ON dw_events(owner,workspace,work,kind,revision DESC);
       CREATE INDEX IF NOT EXISTS dw_delivery_event ON dw_outbox(event,status);`)
       db.exec(historySchema)
+      db.prepare(
+        `UPDATE dw_subscriptions SET state='ended',target=NULL
+         WHERE state IN ('active','finishing') AND kind NOT IN (SELECT value FROM json_each(?))`,
+      ).run(publishedKindsJson)
+      db.prepare(
+        `UPDATE dw_outbox SET status='suppressed' WHERE status='pending' AND NOT EXISTS (
+          SELECT 1 FROM dw_events e JOIN dw_subscriptions s ON s.id=dw_outbox.subscription
+          WHERE e.id=dw_outbox.event AND s.owner=e.owner AND s.workspace=e.workspace AND s.work=e.work
+            AND (s.job='' OR s.job=e.job) AND s.kind=e.kind AND s.state IN ('active','finishing')
+            AND e.kind IN (SELECT value FROM json_each(?)))`,
+      ).run(publishedKindsJson)
     })
   }
 
@@ -102,7 +112,7 @@ export class Ledger {
     if (job)
       return this.db
         .prepare(
-          'SELECT id,job,revision FROM dw_events WHERE owner=? AND workspace=? AND work=? AND job=? AND kind=? LIMIT 1',
+          'SELECT id,job FROM dw_events WHERE owner=? AND workspace=? AND work=? AND job=? AND kind=? LIMIT 1',
         )
         .get(...scope, job, row.kind)
   }
@@ -167,12 +177,8 @@ export class Ledger {
           now,
         )
       track(this.db, row.id, action?.renewed_at == null ? 'activated' : 'renewed', now)
-      if (finished && !missed) this.finishIfIdle(row.id, now)
-      if (missed) {
-        this.enqueue(row, String(missed.id), now, 'catch_up')
-        if (row.kind === 'work.completed')
-          this.combine([...scope, String(missed.job)], Number(missed.revision))
-      }
+      if (missed) this.enqueue(row, String(missed.id), now, 'catch_up')
+      if (finished) this.finishIfIdle(row.id, now)
     })
   }
 
@@ -258,9 +264,18 @@ export class Ledger {
     const current = this.db
       .prepare('SELECT * FROM dw_signals WHERE owner=? AND workspace=? AND work=? AND job=?')
       .get(...scope)
-    const verification = name.startsWith('verification.')
-    const afterTerminal = verification || name === 'artifact.ready'
-    if (current && (Number(current.revision) > revision || (current.terminal && !afterTerminal))) return
+    const artifact = name === 'artifact.ready'
+    if (current && (Number(current.revision) > revision || (current.terminal && !artifact))) return
+    if (
+      artifact &&
+      this.db
+        .prepare(
+          `SELECT kind FROM dw_events WHERE owner=? AND workspace=? AND work=? AND job=?
+         AND kind IN ('work.completed','artifact.ready') ORDER BY rowid DESC LIMIT 1`,
+        )
+        .get(...scope)?.kind !== 'work.completed'
+    )
+      return
     const event = 'evt_' + randomUUID()
     const cause = digest(name, e.interactionId || e.reason || e.to)
     const key = digest(cause, e.sourceId)
@@ -301,18 +316,9 @@ export class Ledger {
         .prepare(
           `UPDATE dw_outbox SET status='suppressed' WHERE status='pending' AND event IN (
         SELECT id FROM dw_events WHERE owner=? AND workspace=? AND work=? AND job=?
-        AND kind IN ('work.blocked','work.approval_required','work.input_required','work.milestone_reached'))`,
+        AND kind IN ('work.blocked','work.approval_required','work.input_required'))`,
         )
         .run(...scope)
-    }
-    if (verification) {
-      this.db
-        .prepare(
-          `UPDATE dw_outbox SET status='suppressed' WHERE status='pending' AND event IN (
-        SELECT id FROM dw_events WHERE owner=? AND workspace=? AND work=? AND job=? AND revision<?
-        AND kind IN ('verification.failed','verification.passed'))`,
-        )
-        .run(...scope, revision)
     }
     if (!Object.hasOwn(published, name)) return
     const subs = this.db
@@ -320,7 +326,7 @@ export class Ledger {
         `SELECT * FROM dw_subscriptions WHERE owner=? AND workspace=? AND work=?
        AND (job='' OR job=?) AND kind=? AND expires>? AND (state='active' OR (state='finishing' AND ?))`,
       )
-      .all(...scope, name, now, Number(afterTerminal)) as Subscriber[]
+      .all(...scope, name, now, Number(artifact)) as Subscriber[]
     for (const sub of subs) this.enqueue(sub, event, now, 'live')
     if (done) {
       this.db
@@ -328,34 +334,6 @@ export class Ledger {
           "UPDATE dw_subscriptions SET state='finishing' WHERE owner=? AND workspace=? AND work=? AND job=? AND state='active'",
         )
         .run(...scope)
-    }
-    if (name === 'work.completed' || name === 'verification.failed') this.combine(scope, revision)
-  }
-
-  private combine(scope: string[], revision: number) {
-    const failure = this.db
-      .prepare(
-        "SELECT id FROM dw_events WHERE owner=? AND workspace=? AND work=? AND job=? AND revision=? AND kind='verification.failed'",
-      )
-      .get(...scope, revision)
-    if (!failure) return
-    const matching = this.db
-      .prepare(
-        `SELECT o.subscription,o.event,s.destination FROM dw_outbox o JOIN dw_events e ON e.id=o.event
-      JOIN dw_subscriptions s ON s.id=o.subscription WHERE e.owner=? AND e.workspace=? AND e.work=? AND e.job=?
-      AND e.revision=? AND e.kind='work.completed' AND o.status='pending' AND o.attempts=0`,
-      )
-      .all(...scope, revision)
-    for (const row of matching) {
-      this.db
-        .prepare('UPDATE dw_outbox SET failedCheck=1 WHERE subscription=? AND event=?')
-        .run(row.subscription, row.event)
-      this.db
-        .prepare(
-          `UPDATE dw_outbox SET status='suppressed' WHERE status='pending' AND event=?
-        AND subscription IN (SELECT id FROM dw_subscriptions WHERE destination=?)`,
-        )
-        .run(failure.id, row.destination)
     }
   }
 
@@ -371,21 +349,21 @@ export class Ledger {
         `SELECT s.kind,s.state,s.expires,s.requested_at,s.verified_at,s.activated_at,s.renewed_at,
         o.status,o.queued_at,o.sent_at,o.acknowledged_at,o.attempts,o.delivery_reason,o.last_error
        FROM dw_subscriptions s
-       LEFT JOIN dw_outbox o ON o.subscription=s.id AND o.event IN
-         (SELECT id FROM dw_events WHERE owner=? AND workspace=? AND work=? AND job=?)
+       LEFT JOIN dw_outbox o ON o.subscription=s.id AND o.event=?
        WHERE s.owner=? AND s.workspace=? AND s.work=? AND (s.job='' OR s.job=?)
          AND s.kind IN ('work.completed','work.failed','work.cancelled') AND (? IS NULL OR s.kind=?)
        ORDER BY o.queued_at DESC,s.expires DESC LIMIT 4`,
       )
-      .all(...scope, ...scope, end?.kind ?? null, end?.kind ?? null)
+      .all(end?.id ?? null, ...scope, end?.kind ?? null, end?.kind ?? null)
     const receipts = this.db
       .prepare(
         `SELECT r.event_id,r.revision,r.outcome,r.handled_at,e.kind
       FROM dw_receipts r JOIN dw_events e ON e.id=r.event_id AND e.owner=r.owner
       AND e.revision=r.revision AND e.job=r.job_id WHERE e.owner=? AND e.workspace=? AND e.work=? AND e.job=?
+      AND e.kind IN (SELECT value FROM json_each(?))
       ORDER BY r.handled_at DESC,r.rowid DESC LIMIT 11`,
       )
-      .all(...scope)
+      .all(...scope, publishedKindsJson)
     const time = (n: unknown) => (typeof n === 'number' ? new Date(n).toISOString() : null)
     return {
       event: end?.kind ?? null,
@@ -403,7 +381,8 @@ export class Ledger {
       dot_trigger: 'unverified',
       deliveries: rows.slice(0, 3).map((r) => ({
         event: r.kind,
-        subscription: r.state === 'active' && Number(r.expires) <= now ? 'expired' : r.state,
+        subscription:
+          (r.state === 'active' || r.state === 'finishing') && Number(r.expires) <= now ? 'expired' : r.state,
         requested_at: time(r.requested_at),
         verified_at: time(r.verified_at),
         activated_at: time(r.activated_at),
@@ -423,13 +402,15 @@ export class Ledger {
   due(now: number, owner?: string) {
     return this.db
       .prepare(
-        `SELECT s.*,o.event,o.attempts,o.failedCheck,e.occurred,e.job AS jobId,e.revision
+        `SELECT s.*,o.event,o.attempts,e.occurred,e.job AS jobId,e.revision
       FROM dw_outbox o JOIN dw_events e ON e.id=o.event JOIN dw_subscriptions s ON s.id=o.subscription
-      WHERE o.status='pending' AND o.nextAttempt<=? AND s.owner=e.owner
+      WHERE o.status='pending' AND o.nextAttempt<=? AND s.owner=e.owner AND s.workspace=e.workspace
+        AND s.work=e.work AND (s.job='' OR s.job=e.job) AND s.kind=e.kind AND s.state IN ('active','finishing')
+        AND e.kind IN (SELECT value FROM json_each(?))
         AND (? IS NULL OR s.owner=?)
       ORDER BY o.nextAttempt,e.rowid LIMIT 1`,
       )
-      .get(now, owner ?? null, owner ?? null) as Delivery | undefined
+      .get(now, publishedKindsJson, owner ?? null, owner ?? null) as Delivery | undefined
   }
   result(
     row: Delivery,

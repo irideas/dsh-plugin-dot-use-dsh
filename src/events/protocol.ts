@@ -14,16 +14,14 @@ export const published = {
   'work.input_required': '任务正在等候回答，请回读委派确认最新问题和可用渠道',
   'work.approval_required': '任务正在等待你在 DSH Web 中审批',
   'work.blocked': '任务受阻，需要核对当前进度',
-  'work.completed': '本次委派已结束，仍需核对验收证据',
+  'work.completed': '本次委派已正常完成',
   'work.failed': '任务执行失败',
   'work.cancelled': '任务已取消，需核对可能已产生的修改',
-  'work.milestone_reached': '到达所关注的里程碑',
-  'verification.passed': '指定成果版本的验证条件已经通过',
-  'verification.failed': '至少一项验证条件未通过',
-  'artifact.ready': '已有可取回的成果版本，请核对来源和验收证据',
+  'artifact.ready': '本次委派已有可取回的答复或文件版本',
 } as const
 
 export type Published = keyof typeof published
+export const publishedKindsJson = JSON.stringify(Object.keys(published))
 export const internal = ['work.accepted', 'work.started', 'work.progress', 'connection.recovered']
 export const terminal = ['work.completed', 'work.failed', 'work.cancelled']
 export const urgent = ['work.input_required', 'work.approval_required', 'work.blocked']
@@ -74,7 +72,6 @@ const payloadSchema = z.toJSONSchema(
     work_revision: z.number().int().positive(),
     reason: z.string(),
     requires_user_decision: z.boolean(),
-    verification_failed: z.boolean(),
   }),
 )
 export function definitions() {
@@ -83,7 +80,9 @@ export function definitions() {
     description:
       description +
       '。按 workspace_id 和 work_id 订阅，可附 job_id 限定一次委派。' +
-      (terminal.includes(name) ? '订阅晚于执行结束时会补发匹配的终态，已结束的委派只补发真实结果，其他订阅正常结束。每项都要收到通知时请逐项指定 job_id，省略时只核对最新委派。' : ''),
+      (terminal.includes(name)
+        ? '订阅晚于执行结束时会补发匹配的终态，已结束的委派只补发真实结果，其他订阅正常结束。每项都要收到通知时请逐项指定 job_id，省略时只核对最新委派。'
+        : ''),
     delivery: ['webhook'],
     inputSchema,
     payloadSchema,

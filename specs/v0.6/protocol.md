@@ -6,7 +6,7 @@
 | 引用可复查的原件 | `resources/list`、`resources/templates/list`、`resources/read` | 列出有权查看的工作、四种模板与只读交付卡。资源不能发起委派 |
 | 复用两种容易遗漏步骤的问法 | `prompts/list`、`prompts/get` | `parallel_work(goal)` 与 `review_delivery(work_id)`。只返回可审阅的消息，不执行、不订阅 |
 | 工作发生重要变化 | `events/list`、`events/subscribe`、`events/unsubscribe` | 支持回调验证与 Webhook 投递，客户端负责订阅。插件无法代替客户端创建任务唤醒能力 |
-| 看本次交付物 | `ui://dot-use-dsh/delivery.html` | 仅交付复核工具声明只读卡片。由支持 MCP Apps 的宿主选择渲染，其余客户端可用文本和结构化数据 |
+| 看本次交付物 | `ui://dot-use-dsh/delivery.html` | 仅 `harness_review_delivery` 声明只读成果卡片。由支持 MCP Apps 的宿主选择渲染，其余客户端可用文本和结构化数据 |
 
 <a id="resources"></a>
 
@@ -29,7 +29,7 @@
 |---|---|---|
 | 工作 | `harness_start_task`、`harness_overview` 的 `uri` | 展示当前进展，包括第二次委派 |
 | 第一次的答复 | `harness_read_result.uri` 或交付清单中 `kind=result` 的 `uri` | 仍指向第一次答复。原文和版本须可验证 |
-| 第一次的测试文件 | `harness_review_delivery.items[]` 中 `kind=file` 的 `uri` | 文件版本已变，拒绝返回旧地址对应的内容。要保存旧文件请另用 Git 或归档 |
+| 第一次的测试文件 | `harness_review_delivery.items[]` 中 `kind=file` 的 `uri` | 文件版本已变，拒绝返回旧地址对应的内容。要保留旧文件请用 Git 或另存副本，委派归档不保存文件快照 |
 | 第一次的代码差异 | `harness_list_changes.items[]` 中可读差异的 `uri` | 已保存的历史差异可以继续查看。文件已改时标记 `stale` |
 
 只读一次答复时，使用 `harness_read_result` 已经足够。**需要把不同种类的东西放进同一份交付清单，或让下一项工作指定引用哪一版时，统一地址才有额外价值。**
@@ -79,7 +79,7 @@ console.log(page.revision, page.start_byte, page.end_byte, page.has_more)
 
 工作状态更新与事件记录同一事务提交。一次委派产生多个可取回成果时只发一条 `artifact.ready`，由调用方决定是否订阅。通常只需关注完成、失败和待处理。终态回调只证明该次执行结束。工作级订阅与任务级订阅的补发范围不同，要求逐项核对时按 `job_id` 订阅。
 
-对一组并行任务，用回执中每个 `items[].job_id` 分别订阅。需要全部完成才汇报时，收到事件后再核对 `group_finished`、`completed` 和失败项。
+对一组并行任务，用回执中每个 `items[].job_id` 分别订阅。需要汇总时，收到事件后调用 `harness_overview`，核对 `group_finished`、`completed`、`failed` 和 `cancelled`。事件范围见[七类可订阅事件](../03-contracts.md#七事件与订阅契约)。
 
 同一批可同时订阅完成、失败和取消。假如甲题已成功，仍可登记它的失败订阅。该订阅正常结束，不发送虚假的失败通知。甲题的完成事件按原事件号补发，乙题的订阅可以继续。诊断页可搜索具体事件名，如 `work.failed`。
 

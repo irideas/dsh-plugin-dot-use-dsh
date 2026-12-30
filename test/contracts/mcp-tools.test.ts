@@ -68,7 +68,7 @@ async function api(t: TestContext, opts: Partial<McpOptions> = {}, legacy = fals
   })
   t.after(service.close)
   const url = new URL('http://127.0.0.1:' + service.port + '/mcp')
-  const metadata = { name: 'dot-offline-test', version: '0.5.0' }
+  const metadata = { name: 'dot-offline-test', version: '0.6.0' }
   const client = legacy ? new Old(metadata) : new Client(metadata, { versionNegotiation: { mode: 'auto' } })
   t.after(() => client.close())
   const transport = legacy
@@ -151,8 +151,7 @@ test('A02 A14 A17 rejects ambiguous, oversized, unsafe and future-version argume
       { request_id: 'has/slash' },
       { request_id: 'x'.repeat(101) },
       { workspace_id: 'ws\r1' },
-      { acceptance: Array(13).fill('abc') },
-      { acceptance: ['z'.repeat(501)] },
+      { acceptance: ['removed'] },
       { context_update: { approved: true } },
       { context_update: { constraints: ['x'], supersedes: 'server' } },
     ],
@@ -206,7 +205,6 @@ test('A02 A14 A17 rejects ambiguous, oversized, unsafe and future-version argume
     work_id: 'work_2',
     expected_work_revision,
     task: '  测试回车  ',
-    acceptance: ['先复现'],
     context_update: { constraints: ['暂不发布'], source_ref: 'ref_1', rationale: '待验证' },
   })
   assert.equal(start.structuredContent?.args.task, '测试回车')

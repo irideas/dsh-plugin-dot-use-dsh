@@ -3,7 +3,7 @@ import type { Runtime } from '../host/runtime.ts'
 import { atomic } from '../storage/database.ts'
 import { Fault, type Data } from '../types.ts'
 import { digest } from '../work/helpers.ts'
-import { id, published, urgent } from './protocol.ts'
+import { id, published, publishedKindsJson, urgent } from './protocol.ts'
 
 const lifetime = 7 * 86400_000
 const received = `EXISTS (
@@ -34,7 +34,6 @@ export function acknowledge(rt: Runtime, args: Data): Data {
     if (prior) {
       rt.journal.get(rt.access, String(prior.job_id))
       if (prior.fingerprint !== fingerprint) throw new Fault('ID_CONFLICT')
-      return { ...JSON.parse(String(prior.receipt)), duplicate: true }
     }
     const event = db
       .prepare(
@@ -43,6 +42,7 @@ export function acknowledge(rt: Runtime, args: Data): Data {
       )
       .get(event_id, owner, job.workspace_id, job.work_id, job_id, revision)
     if (!event || !Object.hasOwn(published, String(event.kind))) throw new Fault('NOT_FOUND')
+    if (prior) return { ...JSON.parse(String(prior.receipt)), duplicate: true }
     const now = Date.now()
     if (Number(event.occurred) + lifetime <= now) throw new Fault('EVENT_EXPIRED')
     const receipt = {
@@ -90,17 +90,12 @@ export function changesPage(rt: Runtime, args: Data): Data {
       .get(work_id, connectionId, JSON.stringify(spaces))
   )
     throw new Fault('NOT_FOUND')
-  const filter = `FROM dw_events e JOIN works w ON w.work_id=e.work AND w.connection_id=e.owner AND w.workspace_id=e.workspace
+  const scope = `FROM dw_events e JOIN works w ON w.work_id=e.work AND w.connection_id=e.owner AND w.workspace_id=e.workspace
     JOIN jobs j ON j.job_id=e.job AND j.work_id=e.work
-    WHERE e.owner=? AND e.workspace IN (SELECT value FROM json_each(?)) AND (? IS NULL OR e.work=?)
-    AND e.kind IN (SELECT value FROM json_each(?))`
-  const params = [
-    connectionId,
-    JSON.stringify(spaces),
-    work_id ?? null,
-    work_id ?? null,
-    JSON.stringify(Object.keys(published)),
-  ]
+    WHERE e.owner=? AND e.workspace IN (SELECT value FROM json_each(?)) AND (? IS NULL OR e.work=?)`
+  const filter = scope + ' AND e.kind IN (SELECT value FROM json_each(?))'
+  const bindingParams = [connectionId, JSON.stringify(spaces), work_id ?? null, work_id ?? null]
+  const params = [...bindingParams, publishedKindsJson]
   const key = db.prepare("SELECT value FROM metadata WHERE key='cursor'").get()!.value as Uint8Array
   const binding = digest(['changes', connectionId, [...workspaceIds].sort(), workspace_id, work_id])
   const sign = (body: string) => createHmac('sha256', key).update(binding).update(body).digest('base64url')
@@ -124,7 +119,8 @@ export function changesPage(rt: Runtime, args: Data): Data {
   const [anchor, until] = JSON.parse(Buffer.from(body, 'base64url').toString())
   if (until <= Date.now()) expired()
   const after = anchor
-    ? db.prepare('SELECT e.rowid AS position ' + filter + ' AND e.id=?').get(...params, anchor)?.position
+    ? db.prepare('SELECT e.rowid AS position ' + scope + ' AND e.id=?').get(...bindingParams, anchor)
+        ?.position
     : 0
   if (after === undefined) expired()
   const rows = db

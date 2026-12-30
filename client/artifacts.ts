@@ -1,7 +1,8 @@
 import type { Artifact, ArtifactRead, Job, Page, Work, WorkDetail } from '../src/admin/panel-types.ts'
 import { date, text } from './model.ts'
 import { pager, pages, request, scope, type Nav } from './navigation.ts'
-import { verification } from './work.ts'
+import { workLabel } from './records.ts'
+import { toolRuns } from './work.ts'
 import {
   h,
   box,
@@ -98,7 +99,7 @@ function Evidence({ n, j }: { n: Nav; j: Job }) {
     n.refresh,
   )
   return section(
-    verification(j),
+    toolRuns(j),
     review.value
       ? group(
           ...review.value.items.map((a) =>
@@ -162,7 +163,7 @@ function Bundle({ n, row }: { n: Nav; row: Work }) {
         'div',
         { className: 'dw-line', key: j.jobId },
         spread(
-          group(h('strong', null, text(j.title)), fine(j.jobId)),
+          group(h('strong', null, text(j.title)), fine(j.jobId, j.archived ? ' · 已归档' : '')),
           box(
             'flow',
             badge(j.status),
@@ -186,7 +187,7 @@ export function Artifacts(n: Nav) {
   const selected = n.page.selected ?? data?.items[0]?.workId
   return section(
     spread(
-      title('成果与验收'),
+      title('成果与变更'),
       search(
         n.page.query,
         '搜索成果',
@@ -194,7 +195,7 @@ export function Artifacts(n: Nav) {
         '工作标题、委派号或会话号',
       ),
     ),
-    fine('执行完成与验收通过分别记录。读取原文时核对版本，历史差异不代表当前文件。'),
+    fine('读取原文时核对版本，历史差异不代表当前文件。'),
     data
       ? group(
           ...data.items.map((w) =>
@@ -212,9 +213,9 @@ export function Artifacts(n: Nav) {
                 },
                 group(
                   h('strong', null, text(w.title)),
-                  fine(text(w.workspaceName), ' · ', w.jobCount, ' 项委派'),
+                  fine(text(w.workspaceName), ' · ', w.jobCount, ' 项委派', w.archived ? ' · 已归档' : ''),
                 ),
-                badge(w.group),
+                badge(w.phase, workLabel(w)),
                 h('span', null, w.workId === selected ? '−' : '＋'),
               ),
               w.workId === selected ? h(Bundle, { n, row: w }) : null,

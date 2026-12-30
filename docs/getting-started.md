@@ -30,7 +30,7 @@
   cd "$DEMO"
   git clone https://github.com/irideas/dsh-plugin-dot-use-dsh.git source
   cd source
-  node -e "if (require('./package.json').version !== '0.5.0') throw Error('请使用与源码版本匹配的文档')"
+  node -e "if (require('./package.json').version !== '0.6.0') throw Error('请使用与源码版本匹配的文档')"
   npm ci --include=dev --ignore-scripts
   npm run check
   npm pack --pack-destination "$DEMO"
@@ -40,7 +40,7 @@
   cd "$DEMO/培训样例"
   test "$(dsh --version)" = "0.2.2-rc.5"
   pnpm --version
-  dsh plugin --profile web add "$DEMO/dot-use-dsh-0.5.0.tgz"
+  dsh plugin --profile web add "$DEMO/dot-use-dsh-0.6.0.tgz"
 )
 ```
 
@@ -89,8 +89,12 @@
 
 按[ChatGPT 接入步骤](openai/configure-chatgpt.md)为同一条通道安装 MCP 插件。选中它后，先问「请列出这条连接能访问的 DSH 工作区，先别派任务」。只用 Codex 时，确认该会话实际加载了插件即可，无需另建 Dot。
 
+点击「使用指南」可单独阅读配置步骤。点「返回管理页」可回到之前的连接和栏目。
+
 ![在 DSH Web 的连接标签间切换，选择本次测试的连接](screenshots/tabs.png)
 
 在 DSH 选中「培训联调」，到 **诊断 → 调用记录** 核对 `harness_list_workspaces` 的时间和结果。应只返回「培训样例」。范围不符时先断开，复查绑定和插件共享范围。HTTP 200 仍可能包含工具错误。
 
 范围正确后，按[委派示例](openai/configure-chatgpt.md#verify)继续。在 **工作** 查委派号，在 **成果** 核对原文，在 **通知** 看平台是否接收了事件。主动汇报还需在原对话确认。
+
+工作显示「已完成」时，DSH 已正常结束执行。请你的 Dot 对照原要求检查答复，例如「逐科数一数题目，只列还缺的题，先别重做」。若显示「执行状态未知」，说明还无法确认执行结果，先查原委派和会话，避免重复派发。已结束的委派可归档，归档不删除会话。

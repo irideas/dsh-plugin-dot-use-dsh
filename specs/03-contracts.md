@@ -2,7 +2,7 @@
 
 [总览](../README.md) · [运行原理](02-architecture.md) · [验收](04-delivery.md) · [原版注册源码](https://github.com/oxmumu3/dot-dsh-connector/blob/d4b0ddcef02a7a6544f31cadc2bc40f3fd107983/src/mcp.js) · [Backlog](backlog.md)
 
-本页描述 0.5 的接口。表中列出调用参数，后文的响应示例只展示部分字段。采用上游同名工具便于核对实际行为，扩展参数和状态单独定义。未承诺与原插件二进制或协议无缝互换。工具列表按授权发布，数量为完整授权下的上限。在客户端刷新前必须由服务端拒绝无权调用，工具注解只供客户端识别。
+本页描述 0.6 的接口。表中列出调用参数，后文的响应示例只展示部分字段。采用上游同名工具便于核对实际行为，扩展参数和状态单独定义。未承诺与原插件二进制或协议无缝互换。工具列表按授权发布，数量为完整授权下的上限。在客户端刷新前必须由服务端拒绝无权调用，工具注解只供客户端识别。
 
 ## DSH 管理界面
 
@@ -32,41 +32,39 @@
 
 | 基线 | MCP 名称 | 对标 | 类型 | 关键参数 | 返回值和必须成立的行为 |
 |---|---|---|---|---|---|
-| 0.5 | `harness_overview` | 增强 | 读 | workspace_id?, work_id?, since?, changes_cursor?, limit? | 当前授权范围的待办、变化、阶段和下一步。指定工作时取得该项 HEAD，返回时间、修订与证据缺口 |
-| 0.5 | `harness_search` | 增强 | 读 | query, workspace_id?, work_id?, kinds?, cursor?, limit? | 跨工作、委派、决定、会话、消息、成果查找。给有来源的候选、时间、修订和后续定位信息 |
-| 0.5 | `harness_status` | 原版 | 读 | 无 | 入口、Host、能力版本、工具数、暂停和同步时间。不得虚报通道另一端在线 |
-| 0.5 | `harness_list_workspaces` | 原版 | 读 | page | 稳定 ID、名称、类别、是否可委派。记忆、技能和指令等只读上下文根须分别授权，不能执行 |
-| 0.5 | `harness_list_sessions` | 原版 | 读 | workspace_id?, query?, page | 限定范围内的标题、更新时间、ID。注明只检索元数据还是支持正文 |
-| 0.5 | `harness_read_session` | 原版 | 读 | session_id, page 或 message_seq 与 content_mode?, max_bytes?, start_byte?, query?, occurrence?, revision?, cursor? | 默认按 next_offset 回看最近可见消息及工具摘要。指定消息后用 content_mode 分段读正文，不唤醒 Agent |
-| 0.5 | `harness_list_directory` | 原版 | 读 | workspace_id, path?, revision?, page | 目录条目、类型及可读取性。默认登记根，不列隐私项 |
-| 0.5 | `harness_read_file` | 原版 | 读 | workspace_id, path, offset?, max_bytes?, revision? | 读取普通文本的有限字节区间，返回实际区间、下一偏移和版本标识 |
-| 0.5 | `harness_start_task` | 原版 | 写 | workspace_id, task, request_id, parallel_tasks?, inputs?, report_policy?, expected_jobs?, work_id?, expected_work_revision?, context_update?, acceptance?, model_id?, effort? | 新建 Work 或在指定 Work 下独立开会话，返回 work_id 与 job_id。修改与测试须符合用户的要求 |
-| 0.5 | `harness_get_task` | 原版 | 读 | job_id | 指定委派的回执、轮次、结果预览、待办和验证缺口。工作全貌用 overview |
-| 0.5 | `harness_read_result` | 增强 | 读 | job_id, mode?, start_byte?, query?, occurrence?, max_bytes?, revision?, cursor? | 精确定位完成该次委派的可见助手正文。支持末尾、全文、指定位置和原文查找。按 UTF-8 字节区间和版本续读 |
-| 0.5 | `harness_list_tasks` | 原版 | 读 | workspace_id?, work_id?, status?, request_id?, query?, archived?, page | 可从原请求号找回失落回执。默认近期未归档，archived=true 查询已归档委派 |
-| 0.5 | `harness_followup_task` | 原版 | 写 | job_id, task, request_id, expected_work_revision, context_update?, mode?, acceptance?, inputs?, report_policy? | after_complete 沿用原会话。queue 在运行或等待输入时排队，前项成功再执行 |
-| 0.5 | `harness_cancel_task` | 原版 | 写 | job_id, request_id?, expected_work_revision? | 只取消明确归属的输入或执行。重复请求返回相同决定，不回滚已写文件 |
-| 0.5 | `harness_search_messages` | 增强 | 读 | workspace_id, query, cursor? | 在可见用户和助手消息正文找原话，给会话、事件位置及有界摘要。标记搜索范围及是否截断 |
-| 0.5 | `harness_search_files` | 增强 | 读 | workspace_id, query, limit? | 按文件名或路径定位文件，保留忽略规则，标明不完整结果。文件内容检索交给获准的 Agent |
-| 0.5 | `harness_list_changes` | 增强 | 读 | job_id, turn?, page | 定位轮次内的文件变化、来源、行数、截断和可否查看差异 |
-| 0.5 | `harness_read_diff` | 增强 | 读 | job_id, change_id, revision, page | 限定某次变更和文件，输出受限差异。当前文件已变化或历史快照缺失时明确报告 |
-| 0.5 | `harness_list_models` | 增强 | 读 | workspace_id, page | 当前可选择的模型、推理选项和默认值。不探测余额、不试扣费、不显示密钥或内部端点 |
-| 0.5 | `harness_review_delivery` | 增强 | 读 | work_id 或 job_id, page | 对照答复、文件、当前可用性、来源、版本与缺口，返回可直接使用的读取参数 |
-| 0.5 | `harness_wait_tasks` | 增强 | 读 | items[{job_id, after_revision?}], timeout_ms? | 1–20 项，默认 5 秒，上限 15 秒。首次显著变化、终态或需介入时返回，过时结束等待 |
-| 0.5 | `harness_answer_question` | 增强 | 写 | job_id, interaction_id, request_id, answers[{id, selected, custom?}] | 回答开放的普通问题。要求逐题回答，selected 使用候选原文。过期、审批、重复抢答均拒绝 |
-| 0.5 | `harness_archive_task` | 增强 | 写 | job_id, archived, request_id | 归档或恢复已结束的委派，不删除成果和会话 |
-| 0.5 | `harness_acknowledge_event` | 增强 | 写 | event_id, job_id, revision, request_id, outcome | 记录 processed、merged 或 skipped_stale。需匹配已接收事件，不推断用户可见性 |
+| 0.6 | `harness_overview` | 增强 | 读 | workspace_id?, work_id?, since?, changes_cursor?, limit? | 列出工作和变化。指定工作时返回当前阶段、修订、执行计数与归档状态 |
+| 0.6 | `harness_search` | 增强 | 读 | query, workspace_id?, work_id?, kinds?, cursor?, limit? | 跨工作、委派、决定、会话、消息、成果查找。给有来源的候选、时间、修订和后续定位信息 |
+| 0.6 | `harness_status` | 原版 | 读 | 无 | 入口、Host、能力版本、工具数、暂停和同步时间。不得虚报通道另一端在线 |
+| 0.6 | `harness_list_workspaces` | 原版 | 读 | page | 稳定 ID、名称、类别、是否可委派。记忆、技能和指令等只读上下文根须分别授权，不能执行 |
+| 0.6 | `harness_list_sessions` | 原版 | 读 | workspace_id?, query?, page | 限定范围内的标题、更新时间、ID。注明只检索元数据还是支持正文 |
+| 0.6 | `harness_read_session` | 原版 | 读 | session_id, page 或 message_seq 与 content_mode?, max_bytes?, start_byte?, query?, occurrence?, revision?, cursor? | 默认按 next_offset 回看最近可见消息及工具摘要。指定消息后用 content_mode 分段读正文，不唤醒 Agent |
+| 0.6 | `harness_list_directory` | 原版 | 读 | workspace_id, path?, revision?, page | 目录条目、类型及可读取性。默认登记根，不列隐私项 |
+| 0.6 | `harness_read_file` | 原版 | 读 | workspace_id, path, offset?, max_bytes?, revision? | 读取普通文本的有限字节区间，返回实际区间、下一偏移和版本标识 |
+| 0.6 | `harness_start_task` | 原版 | 写 | workspace_id, task, request_id, parallel_tasks?, inputs?, report_policy?, expected_jobs?, work_id?, expected_work_revision?, context_update?, model_id?, effort? | 新建工作或在既有工作下开独立会话。单项返回 work_id 与 job_id，整组返回 work_id 与 items 中各项的 job_id |
+| 0.6 | `harness_get_task` | 原版 | 读 | job_id | 指定委派的回执、轮次、结果预览、工具记录和交互。工作全貌用 overview |
+| 0.6 | `harness_read_result` | 增强 | 读 | job_id, mode?, start_byte?, query?, occurrence?, max_bytes?, revision?, cursor? | 精确定位完成该次委派的可见助手正文。支持末尾、全文、指定位置和原文查找。按 UTF-8 字节区间和版本续读 |
+| 0.6 | `harness_list_tasks` | 原版 | 读 | workspace_id?, work_id?, status?, request_id?, query?, archived?, page | 可从原请求号找回失落回执。默认近期未归档，archived=true 查询已归档委派 |
+| 0.6 | `harness_followup_task` | 原版 | 写 | job_id, task, request_id, expected_work_revision, context_update?, mode?, inputs?, report_policy? | after_complete 沿用原会话。queue 在运行或等待输入时排队，前项正常完成再执行 |
+| 0.6 | `harness_cancel_task` | 原版 | 写 | job_id, request_id?, expected_work_revision? | 只取消明确归属的输入或执行。重复请求返回相同决定，不回滚已写文件 |
+| 0.6 | `harness_search_messages` | 增强 | 读 | workspace_id, query, cursor? | 在可见用户和助手消息正文找原话，给会话、事件位置及有界摘要。标记搜索范围及是否截断 |
+| 0.6 | `harness_search_files` | 增强 | 读 | workspace_id, query, limit? | 按文件名或路径定位文件，保留忽略规则，标明不完整结果。文件内容检索交给获准的 Agent |
+| 0.6 | `harness_list_changes` | 增强 | 读 | job_id, turn?, page | 定位轮次内的文件变化、来源、行数、截断和可否查看差异 |
+| 0.6 | `harness_read_diff` | 增强 | 读 | job_id, change_id, revision, page | 限定某次变更和文件，输出受限差异。当前文件已变化或历史快照缺失时明确报告 |
+| 0.6 | `harness_list_models` | 增强 | 读 | workspace_id, page | 当前可选择的模型、推理选项和默认值。不探测余额、不试扣费、不显示密钥或内部端点 |
+| 0.6 | `harness_review_delivery` | 增强 | 读 | work_id 或 job_id, page | 只读答复和文件清单，给出来源、版本、可用性和读取参数 |
+| 0.6 | `harness_wait_tasks` | 增强 | 读 | items[{job_id, after_revision?}], timeout_ms? | 1–20 项，默认 5 秒，上限 15 秒。首次显著变化、终态或需介入时返回，过时结束等待 |
+| 0.6 | `harness_answer_question` | 增强 | 写 | job_id, interaction_id, request_id, answers[{id, selected, custom?}] | 回答开放的普通问题。要求逐题回答，selected 使用候选原文。过期、审批、重复抢答均拒绝 |
+| 0.6 | `harness_archive_task` | 增强 | 写 | job_id, archived, request_id | 归档或恢复已结束的委派，不删除成果和会话 |
+| 0.6 | `harness_acknowledge_event` | 增强 | 写 | event_id, job_id, revision, request_id, outcome | 记录 processed、merged 或 skipped_stale。需匹配已接收事件，不推断用户可见性 |
 
-**0.5.0 基线**　24 项工具。[整组交办](v0.5/README.md)沿用 start_task。[资源、提示、事件与工作卡](v0.5/protocol.md)单独协商。运行时精确约束以 `src/mcp/catalog.ts` 为准。
-
+**0.6.0 基线**　24 项工具。[整组交办](v0.6/README.md)沿用 start_task。[资源、提示、事件与工作卡](v0.6/protocol.md)单独协商。运行时精确约束以 `src/mcp/catalog.ts` 为准。
 
 ## 二、从概览到原始依据
 
-- `harness_overview` 不带参数时先返回本连接可见的待决定、受阻和近期变化，按紧急程度及更新时间排序。默认最多 5 项，上限 10 项。指定 work_id 时给出单项概览。since 为上次返回的范围绑定变化游标，过期则明确要求刷新。查询不改变已读状态，不登记订阅。
+- `harness_overview` 不带参数时返回本连接可见的工作和近期变化，按紧急程度及更新时间排序。默认最多 5 项，上限 10 项。指定 work_id 时给出单项概览。用 since 翻工作列表，用 changes_cursor 获取事件增量，过期后重新查询。查询不改变已读状态，不登记订阅。
 - `harness_search` 先限定权限和工作区，再按 kinds 选取 work、job、decision、session、message、artifact。1–200 字符的查询默认返回最多 5 个命中，上限 20。按确切标识、名称、内容命中以及更新时间排序，通过稳定 ID 破同分。每项含 kind、id、title、时间、可见短摘录、source_ref 和可用的下一步。尚无可用索引的来源标注 partial 与缺失范围，不能把检索不全说成没有记录。
-- 搜索可定位获准的成果引用及验证缺口。用 `harness_read_result` 读取指定 Job 的可见助手正文，或按命中位置用 `harness_read_session` 回看。读取不启动模型、重新跑测试或代验收。
-- 读取大文件默认优先给带行号的章节或符号索引，定位可靠时提供匹配段落。无法解析时给有界首尾片段及偏移。显式字节范围按原契约执行。日志给失败位置、必要前后行及继续读取位置。变更先列文件和统计，按需返回具体差异。目录和摘要的引用须按使用时权限复核。
-- HEAD 初始预算为 300–800 Token，单项委派详情为 500–1,500 Token。短回复无需填满。优先保留待用户决定的操作、风险和缺口。超出预算给 next_cursor、truncated 和保留范围。Token 为评测估算，独立于字节硬限制。
+- 搜索可定位获准的成果引用。用 `harness_read_result` 读取指定 Job 的可见助手正文，或按命中位置用 `harness_read_session` 回看。读取不启动模型、不重跑测试、不改变工作阶段。
+- 大文件按版本与字节偏移分段读取。变更先列文件和统计，再按需返回具体差异。每次读取都重新核对权限。
 
 **概览示例**　用户换了一个空白对话，已授权连接按工作号查询。以下均为合成数据。
 
@@ -78,13 +76,17 @@
   "stale": false,
   "title": "计算器键盘输入",
   "objective": "每次回车只触发一次计算",
-  "phase": "review",
+  "phase": "completed",
+  "root_count": 1,
+  "finished": 1,
+  "completed": 1,
+  "failed": 0,
+  "cancelled": 0,
+  "group_finished": true,
+  "archived": false,
   "latest_job": {"job_id": "job_A", "status": "completed"},
   "decisions": [{"decision_id": "dec_1", "text": "暂不发布", "source_ref": "ref_1"}],
-  "delivery": {"revision": "rev_a", "acceptance": "pending"},
-  "gaps": ["尚无真实浏览器键盘验证"],
-  "requires_attention": true,
-  "guidance": [{"action": "harness_get_task", "args": {"job_id": "job_A"}, "reason": "查看此轮测试依据"}]
+  "requires_attention": false
 }
 ```
 
@@ -96,13 +98,13 @@
 | 忙碌或等待批准 | 说明当前阶段和 DSH 处理位置。显式选择 queue 可排队续做，不改写执行中的输入，也不能替代审批 |
 | 工作或文件发生变化 | 返回当前可见修订与差异定位，要求先核对。不得自动套用原写入 |
 | 回执丢失或状态未知 | 按 request_id 找回，给安全查询路径。禁止直接重建或重派 |
-| 证据不足、内容截断 | 标出缺失条件、可读的证据位置和下一页参数。无新变化不重复催促 |
+| 内容截断 | 给出进一步读取原文的位置或下一页参数 |
 
 ## 三、请求约束和一次完整回执
 
 - 每项工具都采用严格 JSON Schema，拒绝额外字段。标识符不得有控制字符。work_id、request_id 与 job_id 为 1–100 个英文字母、数字、下划线或连字符。session_id 和 workspace_id 保留宿主格式，不接受以目录名替代 ID。
 - offset 为非负整数，limit 为 1–100，默认 20。query 上限 200 字符。目录和文件只接受相对路径。单次文本读取最多 32,768 字节，UTF-8 边界由返回偏移指示。分页期间版本有变化则要求重新定位。
-- task 去除两端空白后 1–8,000 字符。acceptance 最多 12 条，每条 500 字符。新任务用目标、约束和验收条件描述工作。续做的 mode 仅表示投递时机。
+- `task` 去除两端空白后 1–8,000 字符，写明目标、约束和需要执行的检查。`parallel_tasks` 仅用于新工作，不能同时指定 `work_id` 或 `expected_jobs`。详见[整组交办](v0.6/README.md)。续做的 `mode` 仅表示投递时机。
 - model_id 和 effort 仅可用于新会话，省略时沿用 DSH 已生效的默认值。显式选择必须在允许目录内，创建后回读实际选择，无法确认则不发指令。不得写回全局配置或静默切换其他模型。
 - 结果同时给出 MCP structuredContent 和等价短文本。单次响应目标上限 64 KiB，超出给分页与截断标记。敏感内容在返回前过滤。对工具执行错误用 isError 和稳定业务码，协议层错误按 MCP 处理。
 
@@ -117,8 +119,7 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
   "workspace_id": "ws-demo",
   "request_id": "dot-enter-01",
   "context_update": {"objective": "每次回车只触发一次计算", "constraints": ["暂不发布"]},
-  "task": "修复回车重复计算，补回归测试并运行，禁止发布。",
-  "acceptance": ["修复前可复现，修复后用例通过", "真实浏览器按一次回车只计算一次"]
+  "task": "复现并修复回车重复计算，补回归测试并运行。说明是否在真实浏览器中按键验证。禁止发布。"
 }
 ```
 
@@ -128,7 +129,7 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 {"work_id":"work_enter","work_revision":1,"job_id":"job_A","request_id":"dot-enter-01","status":"accepted","duplicate":false}
 ```
 
-稍后查询 harness_get_task 的结果示意。此时应向用户说明单测通过、真实浏览器仍待验证。
+稍后查询 `harness_get_task`。根据下列片段，Dot 可以报告单测通过。是否实际在浏览器按过回车，需另查原答复和操作记录。
 
 ```json
 {
@@ -142,15 +143,13 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
   "turns": [1],
   "result": {"changed": ["src/input.js", "test/enter.js"], "revision": "rev_a"},
   "checks": [
-    {"id": "c1", "status": "passed", "source": "tool", "revision": "rev_a", "evidence": "ev_a"},
-    {"id": "c2", "status": "unverified", "reason": "没有真实浏览器事件"}
+    {"source": "tool", "tool": "run_tests", "turn": 1, "seq": 12, "exit_code": 0, "status": "passed", "revision": "rev_a"}
   ],
-  "acceptance": "pending",
   "interactions": []
 }
 ```
 
-追加要求时，该 Dot 使用上次看到的工作修订和新的请求号调用 harness_followup_task。
+追加要求时，该 Dot 使用上次看到的工作修订和新的请求号调用 harness_followup_task。续做受理后，回执中的查询提示指向本次新委派，原委派号仅用于追溯。
 
 ```json
 {"job_id":"job_A","expected_work_revision":5,"request_id":"dot-enter-02","task":"在原限制下补一条长按回车的测试","mode":"after_complete"}
@@ -160,11 +159,31 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 {"work_id":"work_enter","work_revision":6,"job_id":"job_B","parent_job_id":"job_A","root_job_id":"job_A","session_id":"session-demo","request_id":"dot-enter-02","status":"accepted","duplicate":false}
 ```
 
-若产生 rev_b 必须有自己的证据。work_revision 指工作记录修订，revision 在成果、差异、目标等接口分别指该对象的版本，不能相互代用。
+若文件发生变化，先前的测试记录仍对应原版本。`work_revision` 指工作记录修订，`revision` 指具体成果或差异的版本。
 
 ## 四、状态、所有权和恢复
 
-下表只描述 Job。Work 的 phase 从本工作当前有效的委派及决定归纳，优先级为 needs_check、waiting_input、blocked、running、pending、review。归档由 archived 单独标识。只要存在多个并行委派，概览列出阻塞和运行数。roots 最多列出五项，完整清单用 harness_list_tasks 按 work_id 翻页获取。已被新委派明确解决的历史失败不反复触发提醒。验收状态 acceptance 独立取 pending、passed 或 failed。review 表示等待复核，closed 只能来自明确的工作收尾记录。只有已定义的全部验收条件有对应版本的合格证据，且要求人工确认的条件已被明确确认，才可以报告通过。无验收条件时保持待确认。
+### 工作与委派
+
+插件记录执行事实。ChatGPT Dots 根据用户要求、答复、变更和实际命令输出决定是否接受、追问或续做。要求直接写入任务正文。读取成果、订阅通知、用户口头认可都不改变执行状态。协议不提供验收字段、验收事件、自动里程碑或人工收尾步骤。
+
+工作以每条独立委派链的当前有效项计算。执行中的项优先于排队项，队列撤回不覆盖原结果；同一链的续做取代旧结果，历史仍可按委派号查阅。概览按以下顺序选取首个满足的阶段，完整列表可按工作号查询。
+
+| 条件 | 工作 phase | 页面 |
+|---|---|---|
+| 存在无法确定执行结果的项 | needs_check | 执行状态未知 |
+| 存在等待回答或审批的项 | waiting_input | 等待处理 |
+| 存在启动、执行或取消中的项 | running | 进行中 |
+| 存在已受理的项，或已登记数量尚未达到明确计划 | pending | 进行中，列明缺项 |
+| 全部结束，有失败 | failed | 执行失败，混合结果显示部分失败和数量 |
+| 全部结束，无失败，有取消 | cancelled | 已取消，混合结果显示部分取消和数量 |
+| 全部执行完成 | completed | 已完成 |
+
+`root_count` 为实际登记的独立项数。`finished` 等于 `completed`、`failed` 和 `cancelled` 之和。未指定 `expected_jobs` 时以登记数为准。指定时，登记数至少达到计划数且所有当前有效项都结束，`group_finished` 才为真。追加独立项后仍需等新增项结束。只有 `needs_check` 和 `waiting_input` 使 `requires_attention` 为真。
+
+归档只适用于已经结束的委派。全部委派归档后工作归入已归档，不覆盖原执行阶段。恢复或新增委派后按当前执行状态展示。归档、恢复、启动时重建历史概览不得重派、产生终态通知或改动原会话。连接断开、事件投递和任务执行分别记录。
+
+### 委派执行依据
 
 | 运行状态 | 状态成立的充分依据 | 下一步 |
 |---|---|---|
@@ -173,7 +192,7 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 | running | 已匹配本次用户消息与原生执行活动 | 按事件序号增量核对，不能靠忙闲推断结果 |
 | waiting_input | 有属于本工作的有效交互 | 给出可答渠道、处理端、到期时间或未知 |
 | cancel_requested | 取消请求已经持久登记 | 核对原生移除、终止或已自然结束，禁止抢先报成功 |
-| completed | 关联输入、轮次终止、回复或可核实结果一致，结束原因 completed | 单独列出任务结果和验收缺口。命令失败时不得汇报测试通过 |
+| completed | 关联输入、轮次终止、回复或可核实结果一致，结束原因 completed | 展示原始结果、命令退出码与文件版本 |
 | failed / cancelled | 明确失败、长度耗尽等终止，或确证取消生效 | 指出副作用、剩余步骤和可否由人决定续做 |
 | needs_check | 中断、超时、事件缺页、输入归属不明或答复是否生效未知 | 只读核对，保留写锁。得到确证后转换，无法确定时转人工 |
 
@@ -188,7 +207,7 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 ## 五、交互、成果和错误
 
 1. 普通追问只在有效交互标记为 `channel: dot` 时允许经 `harness_answer_question` 回答。审批留在 DSH，普通答复不能代批。
-2. 验收逐项区分模型自述、真实工具、独立复验和用户确认。文件变化后旧证据仅代表旧版。
+2. `checks` 仅列实际观察到的 `run_tests` 和隔离 `shell` 执行结果。未执行时不生成占位项。工具退出码、DSH 执行状态、Dot 对成果的判断分别说明。
 3. 错误响应提供错误码、可采取的动作和是否适合用原 ID 再查。NOT_FOUND 统一表示不可见或不存在。BUSY、PAUSED、HOST_UNAVAILABLE、STORE_UNAVAILABLE 提示等待。SCOPE_DENIED、BINDING_CHANGED、REVISION_CHANGED 要求更新选择。EXECUTION_UNKNOWN 和 SHARED_TURN 禁止自动重试副作用。
 
 ## 六、长篇结果与调用记录
@@ -203,26 +222,23 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 
 `artifact.ready` 指这次委派已有可定位的答复或可信文件版本。一批成果产生一条事件，订阅方按委派号查清单。`work.input_required` 先核对交互通道，仅 `kind=question` 且 `channel=dot` 的普通问题可经工具答复。受理后以原生工具结果中的 `question_receipts` 核实实际应用。
 
-当前基线对外发布 10 类事件，另有 4 类内部记录。发现事件和订阅权限分别核对。work.* 描述工作中一次委派产生的变化，其中 completed 只表示对应 job_id 正常结束。一个 Work 内可以有多次合法完成，不能凭事件名关闭 Work。
+当前基线对外发布 7 类事件，另有 4 类内部记录。`work.completed` 只表示对应 `job_id` 正常结束。汇总时查询工作概览，同一工作可以有多次委派完成。
 
 | 范围 | 事件名 | 产生条件 | 默认通知建议 |
 |---|---|---|---|
 | 内部 | `work.accepted` | 新委派持久受理 | 静默 |
 | 内部 | `work.started` | 匹配到原生输入与实际运行 | 静默 |
 | 内部 | `work.progress` | 执行阶段或计数发生变化 | 合并，只更新概览 |
-| 发布 | `work.milestone_reached` | 到达用户关注的阶段 | 按需 |
-| 发布 | `work.input_required` | 新的有效追问，引导到 DSH | 关键 |
+| 发布 | `work.input_required` | 新的有效追问，按交互通道处理 | 关键 |
 | 发布 | `work.approval_required` | 新的有效审批，引导到 DSH | 关键 |
 | 发布 | `work.blocked` | 新进入阻塞或原因实质变化 | 关键 |
 | 发布 | `work.failed` | 已确认失败 | 关键 |
 | 发布 | `work.completed` | 核实本次委派正常结束 | 关键 |
 | 发布 | `work.cancelled` | 核实目标已取消 | 按需 |
-| 发布 | `verification.failed` | 具体条件有明确失败证据，缺证据不算失败 | 关键 |
-| 发布 | `verification.passed` | 指定版本通过全部适用条件 | 按需 |
 | 发布 | `artifact.ready` | 委派有可取回的成果版本，每次委派至多一次 | 按需 |
 | 内部 | `connection.recovered` | 已观察的连接从不可用恢复 | 仅供连接诊断 |
 
-**关键**表示可进入已订阅范围的通知候选，不能替用户订阅。一个状态变化同时触发多条候选时，保留完整的内部事实，对外优先送达可处理的阻塞、失败或决定。输入请求和审批优先于泛化的 blocked。完成伴随验证失败时合并呈现，不能只报喜。进度心跳和相同原因不重复触发。
+**关键**表示可进入已订阅范围的通知候选，不能替用户订阅。一个状态变化同时触发多条候选时，保留完整的内部事实，对外优先送达可处理的阻塞、失败或决定。输入请求和审批优先于泛化的 blocked。进度心跳和相同原因不重复触发。
 
 **示例事件**　由订阅适配器按平台约定封装。外部标识仅在授权范围内有效。
 
@@ -236,9 +252,8 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
     "work_id": "work_enter",
     "work_revision": 8,
     "job_id": "job_B",
-    "reason": "任务正在等待你在 DSH 中回答问题",
-    "requires_user_decision": true,
-    "verification_failed": false
+    "reason": "任务正在等候回答，请回读委派确认最新问题和可用渠道",
+    "requires_user_decision": true
   }
 }
 ```
@@ -246,7 +261,7 @@ context_update 可随正常交办提交 objective、constraints、rationale 和�
 1. `events/list` 返回允许发现的事件、过滤条件和字段结构。`events/subscribe` 按可信连接、工作区、work_id、job_id、类别和有效期取授权交集。`events/unsubscribe` 立即停止对应订阅。发现、续订和取消是协议操作，不增加 MCP 工具数。
 2. 使用官方支持的回调方式。交付前校验目标、订阅所有者、授权、期限和当前修订。只带必要的变化原因和受限引用，排除原始日志、路径、密钥和未授权的内部正文。消息只作线索，答复和批准须重新核对交互是否仍然有效。
 3. 同一事件重试保留 eventId。按连接、订阅及 eventId 去重，以 work_revision 防止旧状态覆盖新状态。游标断档、无法回放或接收顺序未知时，用 overview 和 get_task 恢复当前事实，再决定是否提醒。禁止从旧事件自动重发用户要求。
-4. 内部 Job 与 MCP Tasks 的 taskId 分开。仅在双方明确协商扩展时映射异步任务和 input_required。常规回执始终保留 work_id、job_id 或其可查询映射。MCP Tasks 状态变化不能代替已确认的独立通知。
+4. 插件使用自己的工作号和委派号，未声明通用 MCP Tasks 支持。
 5. 回传通知状态时区分 unavailable、not_subscribed、active、finishing、expired、revoked。对单次投递分别记录 pending、received、failed、suppressed。received 仅指回调接收，不能宣称已唤醒目标 Dot、已读或已作出决定。
 6. 允许迟到的 work.completed、work.failed、work.cancelled 订阅补发匹配终态。合法订阅先核验授权与回调。委派已结束时，未发生的分支正常结束，不投递，也不影响同批其他订阅。按工作订阅时只找最近受理的委派，按 job_id 订阅时只找指定委派。补发使用原事件编号、修订及发生时间。对同一连接内的同一回调目标和事件，已有待发或确认记录时不重复入队。不同合法目标独立投递。服务启动不会主动补扫旧订阅，已持久化的待发项仍按原策略恢复。
 7. 查询 harness_get_task、单项 harness_overview 或按 request_id 查询 harness_list_tasks 时，notifications 返回终态事件、发生时间和最多三条相关订阅与投递信息。无匹配订阅为 deliveries 空数组。waiting 表示尚未产生终态，not_queued 表示存在匹配订阅但没有该订阅对应的投递记录。delivery_reason 为 live 或 catch_up。回调地址、签名材料和原始错误不得进入结果。

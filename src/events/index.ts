@@ -20,6 +20,7 @@ import {
   invalid,
   parse,
   published,
+  publishedKindsJson,
   schemas,
   urgent,
   type EventRpc,
@@ -306,10 +307,10 @@ export class Events {
     const db = this.#store.db
     const row = db
       .prepare(
-        `SELECT state,expires FROM dw_subscriptions WHERE owner=? ORDER BY
+        `SELECT state,expires FROM dw_subscriptions WHERE owner=? AND kind IN (SELECT value FROM json_each(?)) ORDER BY
       CASE WHEN state IN ('active','finishing') AND expires>? THEN 0 ELSE 1 END,expires DESC LIMIT 1`,
       )
-      .get(owner, this.#now())
+      .get(owner, publishedKindsJson, this.#now())
     const state =
       this.#closed || this.#options.mode !== 'probe'
         ? 'unavailable'
@@ -323,9 +324,9 @@ export class Events {
     const counts = db
       .prepare(
         `SELECT status,count(*) AS n FROM dw_outbox o JOIN dw_subscriptions s ON s.id=o.subscription
-      WHERE s.owner=? GROUP BY status`,
+      WHERE s.owner=? AND s.kind IN (SELECT value FROM json_each(?)) GROUP BY status`,
       )
-      .all(owner)
+      .all(owner, publishedKindsJson)
     const pending = db
       .prepare(
         "SELECT MIN(occurred) oldest FROM dw_outbox o JOIN dw_events e ON e.id=o.event WHERE e.owner=? AND o.status='pending'",
@@ -384,9 +385,8 @@ export class Events {
         work_id: row.work,
         job_id: row.jobId,
         work_revision: row.revision,
-        reason: row.failedCheck ? '委派已结束，存在验证失败项' : published[row.kind],
+        reason: published[row.kind],
         requires_user_decision: urgent.includes(row.kind),
-        verification_failed: !!row.failedCheck || row.kind === 'verification.failed',
       },
     }
     const body = JSON.stringify(event)

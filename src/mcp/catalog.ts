@@ -74,9 +74,8 @@ const briefing = {
     .enum(['each', 'all', 'exceptions'])
     .optional()
     .describe('告知发起方逐项、汇总或只报异常。收到通知后先核对同一工作下的实际进度。'),
-  task: text(8000).describe('用户委派的具体目标、步骤或验收要求。'),
+  task: text(8000).describe('用户委派的具体目标、要求及操作范围。'),
   request_id,
-  acceptance: z.array(text(500)).max(12).optional(),
   context_update: z
     .strictObject({
       objective: text(1000).optional(),
@@ -134,7 +133,7 @@ export const catalog: Entry[] = [
   entry(
     'overview',
     '查看工作概览',
-    '先查待处理事项、近期变化、决定和证据缺口。给 work_id 可恢复单项工作的上下文。since 只用同一范围内的上次游标。',
+    '查执行进度、等待处理的问题、近期变化和决定。给 work_id 可恢复单项工作的上下文。since 只用同一范围内的上次游标。',
     z.strictObject({
       ...work,
       since: cursor,
