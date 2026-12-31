@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { readArtifact } from '../artifacts/index.ts'
 import { pluginVersion } from '../version.ts'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -30,6 +31,7 @@ type Instance = {
   check?: Data
   pending?: Promise<void>
   status: Data
+  enabled: boolean
   retired: boolean
 }
 const keyId = (id: string) => 'connection:' + id
@@ -50,6 +52,14 @@ async function eventOptions(settings: Settings, site?: Config) {
     callbackHosts: ['connectors.api.openai.com'],
     proxy: process.env.DOT_USE_DSH_TUNNEL_PROXY,
   }
+}
+
+export function sameRuntime(a: Connection, b: Connection) {
+  const runtime = ({ name, autoStart, workspaceIds, ...rest }: Connection) => ({
+    ...rest,
+    workspaceIds: [...workspaceIds].sort(),
+  })
+  return isDeepStrictEqual(runtime(a), runtime(b))
 }
 
 export class Manager {
@@ -115,7 +125,7 @@ export class Manager {
       },
     })
     this.router = await openRouter(this.site?.port ?? 0, () => this.health())
-    for (const c of this.configs) this.load(c, c.enabled && c.autoStart)
+    for (const c of this.configs) this.load(c, c.autoStart)
     this.remove = listenNative(this.ctx, this.wake)
     this.timer = setInterval(() => {
       this.wake()
@@ -158,7 +168,7 @@ export class Manager {
       const next = expand(c, list)
       if (c === next) continue
       runtimeConfig(next, list, this.stateDir, this.site)
-      const active = !!this.live.get(c.id)?.detach
+      const active = !!this.live.get(c.id)?.enabled
       await this.persist(this.configs.map((v) => (v.id === c.id ? next : v)))
       await this.unload(c.id, false)
       this.load(next, active)
@@ -169,6 +179,7 @@ export class Manager {
       token: randomBytes(32).toString('hex'),
       revision: randomUUID(),
       status: { state: 'stopped' },
+      enabled: start,
       retired: false,
     }
     this.live.set(c.id, entry)
@@ -281,15 +292,11 @@ export class Manager {
     if (requested && !old) throw new Fault('NOT_FOUND')
     if (old && this.live.get(old.id)?.revision !== revision) throw new Fault('REVISION_CHANGED')
     const id = requested ?? randomUUID()
-    if (this.busy(id)) throw new Fault('BUSY')
     if (this.configs.some((v) => v.id !== id && v.tunnelId === fields.tunnelId))
       throw new Fault('TUNNEL_DUPLICATE')
     if (old && old.tunnelId !== fields.tunnelId) throw new Fault('TUNNEL_IMMUTABLE')
     const list = this.list()
-    const connection = expand(
-      { ...fields, id, pins: pins(fields.workspaceIds, list), enabled: connect },
-      list,
-    )
+    const connection = expand({ ...fields, id, pins: pins(fields.workspaceIds, list) }, list)
     const config = runtimeConfig(connection, list, this.stateDir, this.site)
     if (
       connection.engineering &&
@@ -298,6 +305,13 @@ export class Manager {
         !config.workspaceBindings.some((b) => b.engineering))
     )
       throw new Fault('SCOPE_DENIED')
+    const current = this.live.get(id)
+    if (old && current && !key && sameRuntime(old, connection)) {
+      await this.persist(this.configs.map((v) => (v.id === id ? connection : v)))
+      current.revision = randomUUID()
+      return { id }
+    }
+    if (this.busy(id)) throw new Fault('BUSY')
     const ref = keyId(id)
     if (connection.source === 'dsh') {
       if (key || !(await this.settings.describe()).configured) throw new Fault('CREDENTIAL_UNAVAILABLE')
@@ -312,7 +326,7 @@ export class Manager {
       throw e
     }
     if (old) await this.unload(id, false)
-    this.load(connection, connect)
+    this.load(connection, current?.enabled ?? connect)
     if (old?.source === 'dedicated' && connection.source === 'dsh') await this.settings.erase(ref)
     return { id }
   }
@@ -329,7 +343,7 @@ export class Manager {
       if (c.source === 'dedicated') await this.settings.erase(keyId(c.id))
     } else if (action === 'connect' || action === 'disconnect') {
       const enabled = action === 'connect'
-      await this.persist(this.configs.map((v) => (v.id === c.id ? { ...v, enabled } : v)))
+      entry.enabled = enabled
       entry.revision = randomUUID()
       if (enabled) this.connect(c, entry)
       else await this.stop(entry)
@@ -393,7 +407,7 @@ export class Manager {
     return {
       ok: !this.closing,
       connections: this.configs.length,
-      enabled: this.configs.filter((c) => c.enabled).length,
+      enabled: states.filter((e) => e.enabled).length,
       ready: states.filter((e) => e.detach && e.client?.status().ready).length,
     }
   }
@@ -407,7 +421,8 @@ export class Manager {
       name: c.name,
       order: this.configs.indexOf(c),
       revision: entry?.revision ?? 'unknown',
-      scopeLabel: c.workspaceIds.length + ' 个工作区' + (c.includeFuture ? ' · 含未来新增' : ''),
+      workspaceCount: c.workspaceIds.length,
+      includeFuture: c.includeFuture,
       status: {
         state: status.state,
         code: status.code,
@@ -453,7 +468,7 @@ export class Manager {
     const rt = this.pool.get(c.id)
     const { pins: _pins, ...settings } = c
     const attached = !!entry.detach
-    const state = rt?.current() ? new History(rt, 'connection.detail', p).diagnostics(attached) : undefined
+    const state = rt?.current() ? new History(rt, 'connection.detail', p).diagnostics() : undefined
     const active = this.pool.journal
       .active()
       .filter((j) => j.connection_id === c.id && c.workspaceIds.includes(j.workspace_id)).length
@@ -467,6 +482,7 @@ export class Manager {
         active,
         subscriptions: state?.subscriptions ?? 0,
         attached,
+        enabled: entry.enabled,
         tools: rt?.tools().length ?? 0,
         check: entry.check as NonNullable<ConnectionDetail['connection']>['check'],
       },

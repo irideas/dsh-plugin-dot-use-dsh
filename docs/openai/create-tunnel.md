@@ -1,5 +1,7 @@
 # 创建 OpenAI Tunnel 并关联 ChatGPT 工作区
 
+中文 · [English](create-tunnel.en.md)
+
 [接入总览](../getting-started.md) · **创建通道** → [准备运行密钥](create-runtime-key.md) → [添加 DSH 连接](../getting-started.md#dsh) → [安装 ChatGPT 插件](configure-chatgpt.md)
 
 在 OpenAI Platform 创建一条私有通道，让 ChatGPT 能通过它访问 DSH 提供的工具。已有专属通道时，核对组织、工作区和权限即可。下文以 ChatGPT Dots 为例，使用支持插件的 Codex 时也应核对实际登录的 ChatGPT 工作区。
@@ -51,4 +53,4 @@
 
 同一 DSH 实例不能重复绑定一个 Tunnel ID。不同团队需要隔离资料时，分别准备独立的 DSH 工作区、Tunnel 和 ChatGPT 插件。
 
-**下一步**　[为客户端准备受限运行密钥](create-runtime-key.md)。如果密钥已经准备好，回到 [DSH 添加连接](../getting-started.md#dsh)。
+**下一步**　[为客户端准备受限运行密钥](create-runtime-key.md)。如果密钥已经准备好，回到 [DSH 创建连接](../getting-started.md#dsh)。

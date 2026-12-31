@@ -1,8 +1,10 @@
 # 03　MCP 工具与运行契约
 
+中文 · [English](03-contracts.en.md)
+
 [总览](../README.md) · [运行原理](02-architecture.md) · [验收](04-delivery.md) · [原版注册源码](https://github.com/oxmumu3/dot-dsh-connector/blob/d4b0ddcef02a7a6544f31cadc2bc40f3fd107983/src/mcp.js) · [Backlog](backlog.md)
 
-本页描述 0.6 的接口。表中列出调用参数，后文的响应示例只展示部分字段。采用上游同名工具便于核对实际行为，扩展参数和状态单独定义。未承诺与原插件二进制或协议无缝互换。工具列表按授权发布，数量为完整授权下的上限。在客户端刷新前必须由服务端拒绝无权调用，工具注解只供客户端识别。
+本页描述 0.7 的接口。表中列出调用参数，后文的响应示例只展示部分字段。采用上游同名工具便于核对实际行为，扩展参数和状态单独定义。未承诺与原插件二进制或协议无缝互换。工具列表按授权发布，数量为完整授权下的上限。在客户端刷新前必须由服务端拒绝无权调用，工具注解只供客户端识别。
 
 ## DSH 管理界面
 
@@ -32,32 +34,32 @@
 
 | 基线 | MCP 名称 | 对标 | 类型 | 关键参数 | 返回值和必须成立的行为 |
 |---|---|---|---|---|---|
-| 0.6 | `harness_overview` | 增强 | 读 | workspace_id?, work_id?, since?, changes_cursor?, limit? | 列出工作和变化。指定工作时返回当前阶段、修订、执行计数与归档状态 |
-| 0.6 | `harness_search` | 增强 | 读 | query, workspace_id?, work_id?, kinds?, cursor?, limit? | 跨工作、委派、决定、会话、消息、成果查找。给有来源的候选、时间、修订和后续定位信息 |
-| 0.6 | `harness_status` | 原版 | 读 | 无 | 入口、Host、能力版本、工具数、暂停和同步时间。不得虚报通道另一端在线 |
-| 0.6 | `harness_list_workspaces` | 原版 | 读 | page | 稳定 ID、名称、类别、是否可委派。记忆、技能和指令等只读上下文根须分别授权，不能执行 |
-| 0.6 | `harness_list_sessions` | 原版 | 读 | workspace_id?, query?, page | 限定范围内的标题、更新时间、ID。注明只检索元数据还是支持正文 |
-| 0.6 | `harness_read_session` | 原版 | 读 | session_id, page 或 message_seq 与 content_mode?, max_bytes?, start_byte?, query?, occurrence?, revision?, cursor? | 默认按 next_offset 回看最近可见消息及工具摘要。指定消息后用 content_mode 分段读正文，不唤醒 Agent |
-| 0.6 | `harness_list_directory` | 原版 | 读 | workspace_id, path?, revision?, page | 目录条目、类型及可读取性。默认登记根，不列隐私项 |
-| 0.6 | `harness_read_file` | 原版 | 读 | workspace_id, path, offset?, max_bytes?, revision? | 读取普通文本的有限字节区间，返回实际区间、下一偏移和版本标识 |
-| 0.6 | `harness_start_task` | 原版 | 写 | workspace_id, task, request_id, parallel_tasks?, inputs?, report_policy?, expected_jobs?, work_id?, expected_work_revision?, context_update?, model_id?, effort? | 新建工作或在既有工作下开独立会话。单项返回 work_id 与 job_id，整组返回 work_id 与 items 中各项的 job_id |
-| 0.6 | `harness_get_task` | 原版 | 读 | job_id | 指定委派的回执、轮次、结果预览、工具记录和交互。工作全貌用 overview |
-| 0.6 | `harness_read_result` | 增强 | 读 | job_id, mode?, start_byte?, query?, occurrence?, max_bytes?, revision?, cursor? | 精确定位完成该次委派的可见助手正文。支持末尾、全文、指定位置和原文查找。按 UTF-8 字节区间和版本续读 |
-| 0.6 | `harness_list_tasks` | 原版 | 读 | workspace_id?, work_id?, status?, request_id?, query?, archived?, page | 可从原请求号找回失落回执。默认近期未归档，archived=true 查询已归档委派 |
-| 0.6 | `harness_followup_task` | 原版 | 写 | job_id, task, request_id, expected_work_revision, context_update?, mode?, inputs?, report_policy? | after_complete 沿用原会话。queue 在运行或等待输入时排队，前项正常完成再执行 |
-| 0.6 | `harness_cancel_task` | 原版 | 写 | job_id, request_id?, expected_work_revision? | 只取消明确归属的输入或执行。重复请求返回相同决定，不回滚已写文件 |
-| 0.6 | `harness_search_messages` | 增强 | 读 | workspace_id, query, cursor? | 在可见用户和助手消息正文找原话，给会话、事件位置及有界摘要。标记搜索范围及是否截断 |
-| 0.6 | `harness_search_files` | 增强 | 读 | workspace_id, query, limit? | 按文件名或路径定位文件，保留忽略规则，标明不完整结果。文件内容检索交给获准的 Agent |
-| 0.6 | `harness_list_changes` | 增强 | 读 | job_id, turn?, page | 定位轮次内的文件变化、来源、行数、截断和可否查看差异 |
-| 0.6 | `harness_read_diff` | 增强 | 读 | job_id, change_id, revision, page | 限定某次变更和文件，输出受限差异。当前文件已变化或历史快照缺失时明确报告 |
-| 0.6 | `harness_list_models` | 增强 | 读 | workspace_id, page | 当前可选择的模型、推理选项和默认值。不探测余额、不试扣费、不显示密钥或内部端点 |
-| 0.6 | `harness_review_delivery` | 增强 | 读 | work_id 或 job_id, page | 只读答复和文件清单，给出来源、版本、可用性和读取参数 |
-| 0.6 | `harness_wait_tasks` | 增强 | 读 | items[{job_id, after_revision?}], timeout_ms? | 1–20 项，默认 5 秒，上限 15 秒。首次显著变化、终态或需介入时返回，过时结束等待 |
-| 0.6 | `harness_answer_question` | 增强 | 写 | job_id, interaction_id, request_id, answers[{id, selected, custom?}] | 回答开放的普通问题。要求逐题回答，selected 使用候选原文。过期、审批、重复抢答均拒绝 |
-| 0.6 | `harness_archive_task` | 增强 | 写 | job_id, archived, request_id | 归档或恢复已结束的委派，不删除成果和会话 |
-| 0.6 | `harness_acknowledge_event` | 增强 | 写 | event_id, job_id, revision, request_id, outcome | 记录 processed、merged 或 skipped_stale。需匹配已接收事件，不推断用户可见性 |
+| 0.7 | `harness_overview` | 增强 | 读 | workspace_id?, work_id?, since?, changes_cursor?, limit? | 列出工作和变化。指定工作时返回当前阶段、修订、执行计数与归档状态 |
+| 0.7 | `harness_search` | 增强 | 读 | query, workspace_id?, work_id?, kinds?, cursor?, limit? | 跨工作、委派、决定、会话、消息、成果查找。给有来源的候选、时间、修订和后续定位信息 |
+| 0.7 | `harness_status` | 原版 | 读 | 无 | 入口、Host、能力版本、工具数、暂停和同步时间。不得虚报通道另一端在线 |
+| 0.7 | `harness_list_workspaces` | 原版 | 读 | page | 稳定 ID、名称、类别、是否可委派。记忆、技能和指令等只读上下文根须分别授权，不能执行 |
+| 0.7 | `harness_list_sessions` | 原版 | 读 | workspace_id?, query?, page | 限定范围内的标题、更新时间、ID。注明只检索元数据还是支持正文 |
+| 0.7 | `harness_read_session` | 原版 | 读 | session_id, page 或 message_seq 与 content_mode?, max_bytes?, start_byte?, query?, occurrence?, revision?, cursor? | 默认按 next_offset 回看最近可见消息及工具摘要。指定消息后用 content_mode 分段读正文，不唤醒 Agent |
+| 0.7 | `harness_list_directory` | 原版 | 读 | workspace_id, path?, revision?, page | 目录条目、类型及可读取性。默认登记根，不列隐私项 |
+| 0.7 | `harness_read_file` | 原版 | 读 | workspace_id, path, offset?, max_bytes?, revision? | 读取普通文本的有限字节区间，返回实际区间、下一偏移和版本标识 |
+| 0.7 | `harness_start_task` | 原版 | 写 | workspace_id, task, request_id, parallel_tasks?, inputs?, report_policy?, expected_jobs?, work_id?, expected_work_revision?, context_update?, model_id?, effort? | 新建工作或在既有工作下开独立会话。单项返回 work_id 与 job_id，整组返回 work_id 与 items 中各项的 job_id |
+| 0.7 | `harness_get_task` | 原版 | 读 | job_id | 指定委派的回执、轮次、结果预览、工具记录和交互。工作全貌用 overview |
+| 0.7 | `harness_read_result` | 增强 | 读 | job_id, mode?, start_byte?, query?, occurrence?, max_bytes?, revision?, cursor? | 精确定位完成该次委派的可见助手正文。支持末尾、全文、指定位置和原文查找。按 UTF-8 字节区间和版本续读 |
+| 0.7 | `harness_list_tasks` | 原版 | 读 | workspace_id?, work_id?, status?, request_id?, query?, archived?, page | 可从原请求号找回失落回执。默认近期未归档，archived=true 查询已归档委派 |
+| 0.7 | `harness_followup_task` | 原版 | 写 | job_id, task, request_id, expected_work_revision, context_update?, mode?, inputs?, report_policy? | after_complete 沿用原会话。queue 在运行或等待输入时排队，前项正常完成再执行 |
+| 0.7 | `harness_cancel_task` | 原版 | 写 | job_id, request_id?, expected_work_revision? | 只取消明确归属的输入或执行。重复请求返回相同决定，不回滚已写文件 |
+| 0.7 | `harness_search_messages` | 增强 | 读 | workspace_id, query, cursor? | 在可见用户和助手消息正文找原话，给会话、事件位置及有界摘要。标记搜索范围及是否截断 |
+| 0.7 | `harness_search_files` | 增强 | 读 | workspace_id, query, limit? | 按文件名或路径定位文件，保留忽略规则，标明不完整结果。文件内容检索交给获准的 Agent |
+| 0.7 | `harness_list_changes` | 增强 | 读 | job_id, turn?, page | 定位轮次内的文件变化、来源、行数、截断和可否查看差异 |
+| 0.7 | `harness_read_diff` | 增强 | 读 | job_id, change_id, revision, page | 限定某次变更和文件，输出受限差异。当前文件已变化或历史快照缺失时明确报告 |
+| 0.7 | `harness_list_models` | 增强 | 读 | workspace_id, page | 当前可选择的模型、推理选项和默认值。不探测余额、不试扣费、不显示密钥或内部端点 |
+| 0.7 | `harness_review_delivery` | 增强 | 读 | work_id 或 job_id, page | 只读答复和文件清单，给出来源、版本、可用性和读取参数 |
+| 0.7 | `harness_wait_tasks` | 增强 | 读 | items[{job_id, after_revision?}], timeout_ms? | 1–20 项，默认 5 秒，上限 15 秒。首次显著变化、终态或需介入时返回，过时结束等待 |
+| 0.7 | `harness_answer_question` | 增强 | 写 | job_id, interaction_id, request_id, answers[{id, selected, custom?}] | 回答开放的普通问题。要求逐题回答，selected 使用候选原文。过期、审批、重复抢答均拒绝 |
+| 0.7 | `harness_archive_task` | 增强 | 写 | job_id, archived, request_id | 归档或恢复已结束的委派，不删除成果和会话 |
+| 0.7 | `harness_acknowledge_event` | 增强 | 写 | event_id, job_id, revision, request_id, outcome | 记录 processed、merged 或 skipped_stale。需匹配已接收事件，不推断用户可见性 |
 
-**0.6.0 基线**　24 项工具。[整组交办](v0.6/README.md)沿用 start_task。[资源、提示、事件与工作卡](v0.6/protocol.md)单独协商。运行时精确约束以 `src/mcp/catalog.ts` 为准。
+**0.7.0 基线**　24 项工具。[整组交办](v0.7/README.md)沿用 start_task。[资源、提示、事件与工作卡](v0.7/protocol.md)单独协商。运行时精确约束以 `src/mcp/catalog.ts` 为准。
 
 ## 二、从概览到原始依据
 
@@ -104,7 +106,7 @@
 
 - 每项工具都采用严格 JSON Schema，拒绝额外字段。标识符不得有控制字符。work_id、request_id 与 job_id 为 1–100 个英文字母、数字、下划线或连字符。session_id 和 workspace_id 保留宿主格式，不接受以目录名替代 ID。
 - offset 为非负整数，limit 为 1–100，默认 20。query 上限 200 字符。目录和文件只接受相对路径。单次文本读取最多 32,768 字节，UTF-8 边界由返回偏移指示。分页期间版本有变化则要求重新定位。
-- `task` 去除两端空白后 1–8,000 字符，写明目标、约束和需要执行的检查。`parallel_tasks` 仅用于新工作，不能同时指定 `work_id` 或 `expected_jobs`。详见[整组交办](v0.6/README.md)。续做的 `mode` 仅表示投递时机。
+- `task` 去除两端空白后 1–8,000 字符，写明目标、约束和需要执行的检查。`parallel_tasks` 仅用于新工作，不能同时指定 `work_id` 或 `expected_jobs`。详见[整组交办](v0.7/README.md)。续做的 `mode` 仅表示投递时机。
 - model_id 和 effort 仅可用于新会话，省略时沿用 DSH 已生效的默认值。显式选择必须在允许目录内，创建后回读实际选择，无法确认则不发指令。不得写回全局配置或静默切换其他模型。
 - 结果同时给出 MCP structuredContent 和等价短文本。单次响应目标上限 64 KiB，超出给分页与截断标记。敏感内容在返回前过滤。对工具执行错误用 isError 和稳定业务码，协议层错误按 MCP 处理。
 

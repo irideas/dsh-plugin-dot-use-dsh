@@ -118,7 +118,7 @@ async function localProbe(child, dir) {
   const init = await rpc(path, 3, 'initialize', {
     protocolVersion: '2025-11-25',
     capabilities: {},
-    clientInfo: { name: 'dot-use-dsh-offline-probe', version: '0.6.0' },
+    clientInfo: { name: 'dot-use-dsh-offline-probe', version: '0.7.0' },
   })
   const events = Boolean(init.capabilities?.events)
   const available = events ? (await rpc(path, 4, 'events/list', {})).events : []

@@ -1,6 +1,7 @@
+import { t } from './locale.ts'
 import type { Page, Work as Row, WorkDetail, Job, Interaction, Answer } from '../src/admin/panel-types.ts'
-import { date, errorMessage, stateName, text } from './model.ts'
-import { workCounts, workLabel } from './records.ts'
+import { date, errorCode, errorMessage, stateName, text } from './model.ts'
+import { workGap, workCounts, workLabel } from './records.ts'
 import { filter, pager, pages, report, request, scope, type Nav } from './navigation.ts'
 import {
   h,
@@ -30,7 +31,7 @@ function Session({ n, j, label }: { n: Nav; j: Job; label?: string }) {
   const [busy, wait] = useState(false)
   useEffect(() => () => signal.current?.abort(), [])
   const session = j.sessionId
-  if (!session) return fine('暂无原生会话')
+  if (!session) return fine(t('session.none'))
   const unavailable = n.sessions.status(session, j.workspaceId)
   async function open() {
     const controller = new AbortController()
@@ -44,17 +45,17 @@ function Session({ n, j, label }: { n: Nav; j: Job; label?: string }) {
       )
       if (controller.signal.aborted) return
       const status = n.sessions.status(check.sessionId, check.workspaceId)
-      if (status) fail(status)
+      if (status) fail('session')
       else n.sessions.open(check.sessionId, check.workspaceId)
     } catch (e) {
-      if (!controller.signal.aborted) fail(errorMessage(e))
+      if (!controller.signal.aborted) fail(errorCode(e))
     } finally {
       if (!controller.signal.aborted) wait(false)
     }
   }
   return group(
-    button('session', unavailable || label || '打开原生会话', open, '', 'outside', busy || !!unavailable),
-    message(error, true),
+    button('session', unavailable || label || t('session.open'), open, '', 'outside', busy || !!unavailable),
+    message(error === 'session' ? unavailable : error ? errorMessage(error) : '', true),
   )
 }
 
@@ -70,8 +71,8 @@ function AnswerForm({ n, j, item, close }: { n: Nav; j: Job; item: Interaction; 
   }
   return h(
     Dialog,
-    { title: '回答问题', onClose: close, locked: !!n.busy },
-    fine(text(j.title), ' · 仅提交给本次委派'),
+    { title: t('work.answer'), onClose: close, locked: !!n.busy },
+    fine(text(j.title), t('work.onlyTask')),
     ...item.questions!.map((q, i) => {
       const answer = answers[i]
       return h(
@@ -106,7 +107,7 @@ function AnswerForm({ n, j, item, close }: { n: Nav; j: Job; item: Interaction; 
           ? h(
               'label',
               { className: 'dw-field' },
-              '自行填写',
+              t('work.custom'),
               h('input', {
                 value: answer.custom ?? '',
                 maxLength: 2000,
@@ -121,13 +122,13 @@ function AnswerForm({ n, j, item, close }: { n: Nav; j: Job; item: Interaction; 
           : null,
       )
     }),
-    fine('提交后请核对 DSH 是否采用；此处不能批准操作。'),
+    fine(t('work.approval')),
     box(
       'flow dw-tail',
-      button('cancel-answer', '取消', close, 'flat', undefined, !!n.busy),
+      button('cancel-answer', t('cancel'), close, 'flat', undefined, !!n.busy),
       button(
         'answer',
-        '提交回答',
+        t('work.submit'),
         async () => {
           await n.run('question.answer', {
             ...scope(n.current),
@@ -154,16 +155,12 @@ function Attention({ n, j }: { n: Nav; j: Job }) {
     icon('info', 18),
     group(
       h('strong', null, text(j.title), ' · ', stateName(j.status)),
-      h(
-        'span',
-        null,
-        text(item?.questions?.[0]?.question || j.reason, 500) || '请在原生会话核对最新状态，避免重复派发。',
-      ),
+      h('span', null, text(item?.questions?.[0]?.question || j.reason, 500) || t('work.checkSession')),
       box(
         'flow',
         item?.interactionId && item.questions?.length
-          ? button('ask', '回答问题', () => set(item), 'primary')
-          : h(Session, { n, j, label: '前往 DSH 处理' }),
+          ? button('ask', t('work.answer'), () => set(item), 'primary')
+          : h(Session, { n, j, label: t('work.handle') }),
       ),
       answer ? h(AnswerForm, { n, j, item: answer, close: () => set(undefined) }) : null,
     ),
@@ -173,14 +170,14 @@ function Attention({ n, j }: { n: Nav; j: Job }) {
 export function toolRuns(j: Job) {
   if (!j.checks.length) return null
   return group(
-    h('strong', null, '工具执行记录'),
+    h('strong', null, t('work.tools')),
     ...j.checks.map((c, i) =>
       h(
         'div',
         { className: 'dw-flow', key: i },
         text(c.tool),
-        fine(c.isolated ? '隔离执行 · ' : '', '退出码 ', c.exitCode),
-        c.revision && fine('修订 ' + text(c.revision)),
+        fine(c.isolated ? t('work.isolated') : '', t('work.exit', { code: c.exitCode })),
+        c.revision && fine(t('revision', { revision: text(c.revision) })),
       ),
     ),
   )
@@ -193,7 +190,7 @@ function JobRow({ n, j }: { n: Nav; j: Job }) {
     spread(
       group(
         h('strong', null, text(j.title)),
-        fine(text(j.reason || j.preview, 78) || date(j.updatedAt), j.archived ? ' · 已归档' : ''),
+        fine(text(j.reason || j.preview, 78) || date(j.updatedAt), j.archived ? t('archivedSuffix') : ''),
       ),
       box(
         'flow',
@@ -207,7 +204,7 @@ function JobRow({ n, j }: { n: Nav; j: Job }) {
             'aria-expanded': open,
             onClick: () => n.change({ expanded: open ? undefined : j.jobId }),
           },
-          open ? '收起' : '查看详情',
+          open ? t('collapse') : t('details'),
           icon(open ? 'down' : 'chevron', 14),
         ),
       ),
@@ -216,24 +213,25 @@ function JobRow({ n, j }: { n: Nav; j: Job }) {
       ? box(
           'inset dw-column',
           fields(
-            ['委派号', j.jobId],
-            ['会话号', j.sessionId],
-            ['创建', date(j.createdAt)],
-            ['更新', date(j.updatedAt)],
-            ['结果修订', j.contentRevision],
+            [t('taskId'), j.jobId],
+            [t('sessionId'), j.sessionId],
+            [t('created'), date(j.createdAt)],
+            [t('updated'), date(j.updatedAt)],
+            [t('work.resultRevision'), j.contentRevision],
           ),
           toolRuns(j),
-          j.preview && group(fine(j.truncated ? '结果节选' : '结果预览'), box('preview', j.preview)),
+          j.preview &&
+            group(fine(j.truncated ? t('work.excerpt') : t('work.preview')), box('preview', j.preview)),
           box(
             'flow',
             h(Session, { n, j }),
-            button('job-artifacts', '核对成果', () => n.go('artifacts', j.jobId)),
-            button('job-events', '查看通知', () => n.go('events', j.jobId)),
-            copy('复制委派号', j.jobId),
+            button('job-artifacts', t('work.review'), () => n.go('artifacts', j.jobId)),
+            button('job-events', t('work.events'), () => n.go('events', j.jobId)),
+            copy(t('work.copyTask'), j.jobId),
             ['completed', 'failed', 'cancelled'].includes(j.status)
               ? button(
                   'archive',
-                  j.archived ? '恢复委派' : '归档委派',
+                  j.archived ? t('work.restore') : t('work.archive'),
                   () =>
                     n.run('task.archive', {
                       ...scope(n.current),
@@ -281,9 +279,15 @@ function Detail({ n, row }: { n: Nav; row: Row }) {
           badge(w.phase, workLabel(w)),
           w.archived && badge('archived'),
         ),
-        fine(text(w.workspaceName), ' · ', w.jobCount, ' 项委派 · 修订 ', w.revision),
+        fine(
+          text(w.workspaceName),
+          ' · ',
+          t('tasks', { count: w.jobCount }),
+          ' · ',
+          t('revision', { revision: w.revision }),
+        ),
       ),
-      copy('复制工作号', w.workId),
+      copy(t('work.copyId'), w.workId),
     ),
     group(
       h(
@@ -300,23 +304,30 @@ function Detail({ n, row }: { n: Nav; row: Row }) {
       ? box(
           'impact' + (w.group === 'attention' || w.group === 'failed' ? ' warn' : ''),
           icon('info', 18),
-          group(h('strong', null, '执行情况'), ...w.gaps.map((g, i) => h('span', { key: i }, text(g, 350)))),
+          group(
+            h('strong', null, t('work.status')),
+            ...w.gaps.map((_, i) => h('span', { key: i }, workGap(w, i, 350))),
+          ),
         )
       : null,
     group(
-      title('委派进展'),
+      title(t('work.progress')),
       ...items.map((j) => h(JobRow, { key: j.jobId, j, n })),
       pager(history, nextCursor, (jobPages) => n.change({ jobPages, expanded: undefined })),
       spread(
-        button('work-artifacts', '查看成果', () => n.go('artifacts', w.workId), 'link'),
-        button('work-events', '核对回报', () => n.go('events', w.workId), 'link'),
+        button('work-artifacts', t('work.artifacts'), () => n.go('artifacts', w.workId), 'link'),
+        button('work-events', t('work.reports'), () => n.go('events', w.workId), 'link'),
       ),
     ),
     h(
       'details',
       null,
-      h('summary', null, '目标与决定'),
-      fields(['工作号', w.workId], ['目标', text(w.objective, 400)], ['最近更新', date(w.updatedAt)]),
+      h('summary', null, t('work.decisions')),
+      fields(
+        [t('workId'), w.workId],
+        [t('objective'), text(w.objective, 400)],
+        [t('lastUpdated'), date(w.updatedAt)],
+      ),
       ...decisions.map((d, i) => h('p', { key: i }, text(d.kind), ' · ', text(d.text, 350))),
     ),
   )
@@ -336,27 +347,27 @@ export function Work(n: Nav) {
       'side dw-column',
       search(
         p.query,
-        '搜索工作',
+        t('work.search'),
         (query) =>
           n.change({ query, cursors: [], selected: undefined, expanded: undefined, jobPages: [] }, true),
-        '搜索这条连接的工作',
+        t('work.searchHint'),
       ),
       spread(
-        fine('最近工作'),
+        fine(t('work.recent')),
         filter(n, {
-          all: '全部',
-          attention: '待处理',
-          running: '进行中',
-          completed: '已完成',
-          failed: '执行失败',
-          cancelled: '已取消',
-          archived: '已归档',
+          all: t('all'),
+          attention: t('state.pending'),
+          running: t('work.running'),
+          completed: t('work.completed'),
+          failed: t('work.failed'),
+          cancelled: t('state.cancelled'),
+          archived: t('state.archived'),
         }),
       ),
       stamp.current !== n.current.workRevision
         ? button(
             'newer',
-            '有更新，刷新工作',
+            t('work.refresh'),
             () => {
               n.change({ cursors: [], jobPages: [] })
               n.reload()
@@ -381,10 +392,10 @@ export function Work(n: Nav) {
                 spread(h('strong', null, text(w.title)), icon('chevron', 14)),
                 fine(
                   workLabel(w),
-                  w.archived ? ' · 已归档' : '',
+                  w.archived ? t('archivedSuffix') : '',
                   ' · ',
-                  w.jobCount,
-                  ' 项委派 · ',
+                  t('tasks', { count: w.jobCount }),
+                  ' · ',
                   date(w.updatedAt),
                 ),
                 fine(
@@ -392,7 +403,7 @@ export function Work(n: Nav) {
                   (w.group === 'attention' || w.group === 'failed' || w.phase === 'pending') &&
                     !w.archived &&
                     w.gaps[0]
-                    ? ' · ' + text(w.gaps[0], 50)
+                    ? ' · ' + workGap(w, 0, 50)
                     : '',
                 ),
               ),
@@ -406,12 +417,35 @@ export function Work(n: Nav) {
       : list
         ? box(
             'empty',
-            title(p.query || p.filter !== 'all' ? '没有匹配的工作' : '还没有工作记录'),
-            fine(
-              p.query || p.filter !== 'all'
-                ? '试试标题、工作号、委派号或会话号。'
-                : '在 ChatGPT Dots 中用这条连接交办任务，回到这里核对进展。',
-            ),
+            title(p.query || p.filter !== 'all' ? t('work.unmatched') : t('work.empty')),
+            p.query || p.filter !== 'all'
+              ? group(
+                  fine(t('work.searchTip')),
+                  button('reset', t('work.reset'), () =>
+                    n.change(
+                      {
+                        query: '',
+                        filter: 'all',
+                        cursors: [],
+                        selected: undefined,
+                        expanded: undefined,
+                        jobPages: [],
+                      },
+                      true,
+                    ),
+                  ),
+                )
+              : n.current.status.state === 'ready'
+                ? group(fine(t('work.start')), copy(t('guide.copy'), t('guide.promptWorkspaces')))
+                : n.current.status.state === 'stopped'
+                  ? group(
+                      fine(t('work.offline')),
+                      button('settings', t('tab.settings'), () => n.go('settings')),
+                    )
+                  : group(
+                      fine(stateName(n.current.status.state)),
+                      button('diagnostics', t('tab.diagnostics'), () => n.go('diagnostics')),
+                    ),
           )
         : null,
   )

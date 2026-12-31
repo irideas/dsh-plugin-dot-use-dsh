@@ -411,7 +411,7 @@ test('review, pin, reuse and invalidate only the exact version of a verified del
     ['work.completed', 'artifact.ready'],
   )
   assert.equal(report.notifications.event_id, report.changes[0].event_id)
-  assert.equal(report.notifications.user_visible, 'unknown')
+  assert.equal(report.notifications.user_visible, undefined)
   assert.ok(report.changes.every((e: Data) => e.job_id === job_id && !e.platform_received))
   assert.deepEqual((await call('overview', { work_id, changes_cursor: report.changes_cursor })).changes, [])
   const review = await call('review_delivery', { work_id })

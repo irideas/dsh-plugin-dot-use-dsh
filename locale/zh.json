@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Dot 连接",
+    "description": "从 ChatGPT Dots 向指定的 DeepSeek Harness 工作区派发任务，跟踪进度、查阅成果与核对通知。"
+  }
+}

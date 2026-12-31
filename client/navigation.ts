@@ -1,3 +1,4 @@
+import { t } from './locale.ts'
 import type { Summary } from '../src/admin/panel-types.ts'
 import type { Sessions } from './records.ts'
 import type { Tab } from './page.ts'
@@ -49,13 +50,13 @@ export function pager(history: string[], next: string | undefined, set: (v: stri
   return spread(
     box(
       'flow',
-      button('first', '首页', () => set([]), 'flat', undefined, !history.length),
-      fine('第 ' + (history.length + 1) + ' 页'),
+      button('first', t('first'), () => set([]), 'flat', undefined, !history.length),
+      fine(t('page', { number: history.length + 1 })),
     ),
     box(
       'flow',
-      button('prev', '上一页', () => set(history.slice(0, -1)), '', undefined, !history.length),
-      button('next', '下一页', () => next && set([...history, next]), '', undefined, !next),
+      button('prev', t('prev'), () => set(history.slice(0, -1)), '', undefined, !history.length),
+      button('next', t('next'), () => next && set([...history, next]), '', undefined, !next),
     ),
   )
 }
@@ -68,7 +69,7 @@ export function filter(n: Nav, items: Record<string, string>) {
   return h(
     'select',
     {
-      'aria-label': '筛选状态',
+      'aria-label': t('filter'),
       value: n.page.filter,
       onChange: (e: any) =>
         n.change(
@@ -87,10 +88,10 @@ export function filter(n: Nav, items: Record<string, string>) {
 }
 export function report(policy?: string) {
   return policy === 'all'
-    ? '全部结束后汇报'
+    ? t('report.all')
     : policy === 'each'
-      ? '每项分别汇报'
+      ? t('report.each')
       : policy === 'exceptions'
-        ? '仅异常时提醒'
-        : '未约定汇报方式'
+        ? t('report.exceptions')
+        : t('report.none')
 }

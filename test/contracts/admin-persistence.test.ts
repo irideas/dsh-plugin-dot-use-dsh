@@ -102,12 +102,13 @@ test('only connection settings can pass through the DSH storage domain', async (
     includeFuture: false,
     autoStart: false,
     engineering: false,
-    enabled: false,
     pins: { ws: 'f'.repeat(64) },
   }
   await store.put({ connections: [connection] })
   const unsafe = { connections: [{ ...connection, key: 'synthetic' }] }
   await assert.rejects(store.put(unsafe), sanitized('CONFIG_INVALID'))
+  assert.deepEqual(store.get(), { connections: [connection] })
+  state.saved = { connections: [{ ...connection, enabled: false, autoStart: true }] }
   assert.deepEqual(store.get(), { connections: [connection] })
   state.saved = unsafe
   assert.throws(() => store.get(), sanitized('CONFIG_INVALID'))
@@ -212,4 +213,30 @@ test('provider errors cannot cross the storage or credential boundary', async ()
   await assert.rejects(store.put({ connections: [] }), sanitized('STORAGE_UNAVAILABLE'))
   await assert.rejects(store.close(), sanitized('STORAGE_UNAVAILABLE'))
   await assert.rejects(openSettings({ get: fail }), sanitized('STORAGE_UNAVAILABLE'))
+})
+
+test('presentation and auto-start preferences do not change a live runtime', async () => {
+  const { sameRuntime } = await import('../../src/admin/manager.ts')
+  const c = {
+    id: 'a',
+    name: 'a',
+    tunnelId: 'tunnel_12345678',
+    source: 'dsh' as const,
+    scope: 'selected' as const,
+    workspaceIds: ['a', 'b'],
+    pins: { a: 'a', b: 'b' },
+    includeFuture: false,
+    autoStart: false,
+    engineering: false,
+  }
+  assert.ok(sameRuntime(c, { ...c, workspaceIds: ['b', 'a'], name: 'renamed', autoStart: true }))
+  for (const change of [
+    { pins: { a: 'updated', b: 'b' } },
+    { workspaceIds: ['b'] },
+    { source: 'dedicated' as const },
+    { engineering: true },
+    { existing: '/opt/new' },
+    { proxy: 'http://127.0.0.1:8080' },
+  ])
+    assert.ok(!sameRuntime(c, { ...c, ...change }))
 })

@@ -315,7 +315,7 @@ test('A19 quick terminal before subscription is delivered once for both work and
       assert.equal(detail.attempts, 1)
       assert.ok(detail.acknowledged_at && detail.sent_at)
       assert.ok(!JSON.stringify(view()).includes(url) && !JSON.stringify(view()).includes(key))
-      assert.equal(view().dot_trigger, 'unverified')
+      assert.equal(view().dot_trigger, undefined)
       events.close()
       db.close()
     }
@@ -746,7 +746,7 @@ test('A20 isolated HTTP receiver validates challenge and signature, rejects tamp
   await events.drain()
   assert.equal(received.size, 1)
   assert.equal(events.status(sender).delivery.received, 1)
-  assert.equal(events.status(sender).dot_trigger, 'unverified')
+  assert.equal(events.status(sender).dot_trigger, undefined)
   db.close()
 })
 

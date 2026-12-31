@@ -1,5 +1,7 @@
 # 交给谁执行，去哪里看结果
 
+中文 · [English](clients.en.md)
+
 [返回项目](../../README.md) · [接入教程](../getting-started.md) · [插件授权](configure-chatgpt.md) · [投递排查](../tunnel.md#完成通知)
 
 ## 先按你需要的结果选入口
@@ -27,7 +29,7 @@
 
 可以直接说「把刚才的完整原表交给另一个 DSH 会话做质检，挑出两项，逐条引用原话」。无需复制表格或资源地址。
 
-在一次 0.5 实测中，ChatGPT Dots 通过 `harness_read_result` 取得原答复的地址，随后在 `harness_start_task` 的 `inputs` 中指定版本和用途。插件核对后把原文交给新会话。两边正文逐字节一致，客户端全程没有单独调用 `resources/read`。这是一次实际选择，其他对话也可能只转述摘要。需要严格复核时，在新会话首条消息的「引用资料」中核对来源、版本和原文。参见[引用范围与大小限制](../../specs/v0.6/protocol.md#长文引用和失效)。
+在一次 0.5 实测中，ChatGPT Dots 通过 `harness_read_result` 取得原答复的地址，随后在 `harness_start_task` 的 `inputs` 中指定版本和用途。插件核对后把原文交给新会话。两边正文逐字节一致，客户端全程没有单独调用 `resources/read`。这是一次实际选择，其他对话也可能只转述摘要。需要严格复核时，在新会话首条消息的「引用资料」中核对来源、版本和原文。参见[引用范围与大小限制](../../specs/v0.7/protocol.md#长文引用和失效)。
 
 <a id="delivery"></a>
 
@@ -95,7 +97,7 @@ T85 先结束派发轮，随后 DSH 才产生六位核对码。云端执行线�
 | 工作区查不到，或工具仍为旧名称 | 核对 Tunnel、ChatGPT 工作区和入口，刷新插件工具目录，在目标会话重新核对。不要重派已有工作 |
 | 已受理，没有匹配的订阅 | 核对原会话能否建立原生订阅。结束后可按确切委派补订阅。要结果可直接读原文 |
 | 订阅验证失败或回调超时 | 检查 DSH 到平台的出站 HTTPS、代理与授权。工作是否完成另查 |
-| 平台已接收，没有可见汇报 | 保留委派号与时间，先取回原结果。有权限时再核对自动任务和原对话，避免反复补发 |
+| OpenAI 已接收，没有可见汇报 | 保留委派号与时间，先取回原结果。有权限时再核对自动任务和原对话，避免反复补发 |
 | 自动任务仍启用 | 结束一次性测试后检查平台「定时任务」。需要停用时仅停对应任务。DSH 订阅结束与平台自动任务停用是两项独立操作 |
 
 [OpenAI MCP Events](https://developers.openai.com/plugins/build/mcp-events) 说明了符合条件的云端会话、ChatGPT Dots、Webhook 和异步收件。[Scheduled tasks](https://learn.chatgpt.com/docs/automations) 描述了触发条件和运行指令。[ChatGPT Dots 的任务与记忆](https://learn.chatgpt.com/docs/dots/tasks-and-memory) 说明了主动跟进和通知偏好。内置应用事件、远程插件事件和本地 MCP 工具的支持范围请分别核对。

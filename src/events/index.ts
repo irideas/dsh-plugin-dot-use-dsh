@@ -341,7 +341,6 @@ export class Events {
       probe: { ...this.#probes.get(owner) },
       oldest_pending: pending?.oldest ? new Date(Number(pending.oldest)).toISOString() : null,
       delivery: Object.fromEntries(counts.map((c) => [c.status, c.n])),
-      dot_trigger: 'unverified',
     }
   }
 

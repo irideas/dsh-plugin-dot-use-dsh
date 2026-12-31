@@ -1,5 +1,7 @@
 # 配置通道运行密钥
 
+中文 · [English](create-runtime-key.en.md)
+
 [接入总览](../getting-started.md) · [创建通道](create-tunnel.md) → **准备运行密钥** → [添加 DSH 连接](../getting-started.md#dsh) → [安装 ChatGPT 插件](configure-chatgpt.md)
 
 运行密钥（Runtime Key）让 DSH 主机上的官方 `tunnel-client` 读取并使用指定通道。推荐给每条连接创建一把只授予 **Tunnels → Read + Use** 的受限密钥。在密钥权限之外，还要核对所属身份能使用哪些通道。连接名称和 Tunnel ID 本身都不会缩小密钥的授权范围。
@@ -44,6 +46,6 @@
 
 ## 3. 检查连接和换钥
 
-回到 [DSH 连接表单](../getting-started.md#dsh)，选择测试工作区，点 **保存并连接**。在 **诊断 → 检查连接** 查看客户端自检与「读取 Tunnel」结果。读取成功只能证明 Read，若仍无法连接，请[排查 Use 和网络](../tunnel.md)。显示「已连接」后再[配置 ChatGPT](configure-chatgpt.md)。
+回到 [DSH 连接表单](../getting-started.md#dsh)，选择测试工作区，打开「创建后立即连接」，点击 **创建连接**。可在「诊断」手动读取隧道信息。读取成功只能证明 Read，若仍无法连接，请[排查 Use 和网络](../tunnel.md)。显示「已连接」后再[配置 ChatGPT](configure-chatgpt.md)。
 
-计划轮换独立 Key 时，先等在途工作结束。新建同等权限的密钥，在 **设置 → 编辑连接** 输入新值，点 **保存并连接**。核对一次实际查询后再撤销旧密钥。发现泄露时立即在 Platform 撤销受影响的密钥。
+计划轮换独立 Key 时，先等在途工作结束。新建同等权限的密钥，在 **设置 → 编辑连接** 输入新值，点 **保存更改**。原先已断开时，手动连接。核对一次实际查询后再撤销旧密钥。发现泄露时立即在 Platform 撤销受影响的密钥。

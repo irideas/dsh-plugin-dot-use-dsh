@@ -50,11 +50,12 @@ const connection = z
     ...fields,
     id,
     pins: z.record(ws, z.string().regex(/^[a-f0-9]{64}$/)),
-    enabled: z.boolean(),
+    enabled: z.boolean().optional(),
   })
   .refine(
     (c) => c.workspaceIds.every((w) => Object.hasOwn(c.pins, w)) && (!c.includeFuture || c.scope === 'all'),
   )
+  .transform(({ enabled, ...c }) => ({ ...c, autoStart: c.autoStart && enabled !== false }))
 export type Connection = z.infer<typeof connection>
 export const settingsSchema = z
   .strictObject({ connections: z.array(connection).max(32) })

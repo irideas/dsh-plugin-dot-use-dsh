@@ -1,6 +1,14 @@
 # 更新日志
 
-记录 `dot-use-dsh` 自首个公开版本以来影响使用、接入和升级的变化。版本号链接到对应的源码快照，日期取自公开仓库的提交记录。
+中文 · [English](CHANGELOG.en.md)
+
+## [0.7.0] · 2026-12-31
+
+- 在 DSH Web 跟随宿主语言切换简体中文和英文。说明文档、界面截图和[项目主页](https://dot-use-dsh.irideas.pro/)同步提供两种语言。
+- 创建时分别选择是否立即连接、下次启动时是否连接。编辑时使用「保存更改」。仅改名称或自动连接偏好时保持通道运行。升级前已停用的连接保持关闭。
+- 通知展示执行、投递和实际处理回执。订阅、重试与技术编号放在投递详情。诊断展示连接状态、最近成功调用和可操作的故障提示。
+- 移除没有观测依据的 `user_visible` 和 `dot_trigger` 字段。自建客户端请以投递记录和回执为准。原有工具名称与调用方式保持不变。
+- 增加 [npm 发行](https://www.npmjs.com/package/dot-use-dsh)。GitHub Release 提供同一安装包和 SHA-256 校验文件。[安装与升级](docs/operation.md)
 
 ## [0.6.0] · 2026-12-31
 
@@ -40,7 +48,8 @@
 - 支持在 DSH Web 配置多条私有通道和工作区范围，由插件托管 Tunnel Client。
 - 支持分页读取长答复、查询工具调用记录和核对事件投递回执。
 
-[0.6.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/tree/54330785d3ad6699bb015e4a4a7bd15d32e29eea
+[0.6.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.6.0
 [0.5.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/tree/e57817fb82156131ec9a681d452804fe1fbeec6d
 [0.3.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/tree/739d22d25713dd7dbc74e3126180cd224171362e
 [0.2.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/tree/ff684b247529d1de6926ef64a3c7769ce69e37fd
+[0.7.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.7.0

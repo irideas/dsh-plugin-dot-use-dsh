@@ -376,9 +376,7 @@ export class Ledger {
         outcome: r.outcome,
         handled_at: time(r.handled_at),
       })),
-      user_visible: 'unknown',
       occurred_at: time(end?.occurred),
-      dot_trigger: 'unverified',
       deliveries: rows.slice(0, 3).map((r) => ({
         event: r.kind,
         subscription:

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 452" width="1040" height="452" role="img" aria-labelledby="title desc">
+  <title id="title">Check the identity and the key</title>
+  <desc id="desc">The identity and its restricted key both need tunnel access. Reuse a DSH key only with authorization.</desc>
+  <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#7992a4"/></marker></defs>
+  <g font-family="system-ui, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+    <rect x="1" y="1" width="1038" height="450" rx="20" fill="#f7fafb" stroke="#dce6ec" stroke-width="1.5"/>
+    <rect x="32" y="25" width="55" height="39" rx="11" fill="#182e43" stroke="#182e43" stroke-width="1.5"/>
+    <text x="59" y="52" text-anchor="middle" font-size="21" fill="#fff" font-weight="700">02</text>
+    <text x="103" y="54" text-anchor="start" font-size="27" fill="#182e43" font-weight="650">Both the identity and key need tunnel access</text>
+    <text x="1005" y="52" text-anchor="end" font-size="18" fill="#466074" font-weight="500">Setup diagram</text>
+    <rect x="32" y="96" width="458" height="100" rx="14" fill="#e8f0ff" stroke="#aac2ef" stroke-width="1.5"/>
+    <text x="261" y="134" text-anchor="middle" font-size="24" fill="#234d9e" font-weight="650">Key owner</text>
+    <text x="261" y="172" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">User or service account with Read + Use</text>
+    <rect x="550" y="96" width="458" height="100" rx="14" fill="#e3f6ef" stroke="#93cfc3" stroke-width="1.5"/>
+    <text x="779" y="134" text-anchor="middle" font-size="24" fill="#06645d" font-weight="650">Dedicated restricted key</text>
+    <text x="779" y="172" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">Tunnels only · Read + Use</text>
+    <text x="520" y="156" text-anchor="middle" font-size="28" fill="#182e43" font-weight="650">+</text>
+    <path d="M261 196 V218 H779 V196" stroke="#7992a4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+    <path d="M520 218 V246" stroke="#7992a4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none" marker-end="url(#tip)"/>
+    <rect x="32" y="249" width="976" height="172" rx="14" fill="#fff" stroke="#c6d5df" stroke-width="1.5"/>
+    <text x="520" y="287" text-anchor="middle" font-size="23" fill="#182e43" font-weight="650">DSH → Choose a tunnel credential source</text>
+    <path d="M520 308 V400" stroke="#dce6ec" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+    <text x="275" y="340" text-anchor="middle" font-size="24" fill="#06645d" font-weight="650">Dedicated key</text>
+    <text x="275" y="380" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">Enter this key in the password field</text>
+    <text x="765" y="340" text-anchor="middle" font-size="22" fill="#234d9e" font-weight="650">Reuse DSH’s OPENAI_API_KEY</text>
+    <text x="765" y="380" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">Only if it has the required permissions</text>
+  </g>
+</svg>

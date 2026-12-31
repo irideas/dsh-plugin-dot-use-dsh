@@ -297,7 +297,6 @@ export class History {
         title: r.title,
         occurred: utc(r.occurred)!,
         reportPolicy: r.policy,
-        userVisible: 'unknown' as const,
         truncated: instances.length > 16,
         receipt: receipt ? { outcome: String(receipt.outcome), at: utc(receipt.handled_at)! } : undefined,
         deliveries: instances.slice(0, 16).map((d) => ({
@@ -383,30 +382,15 @@ export class History {
       db.close()
     }
   }
-  diagnostics(attached: boolean): { subscriptions: number; diagnostics: Diagnostics } {
+  diagnostics(): { subscriptions: number; diagnostics: Diagnostics } {
     const db = this.rt.journal.db
     const d = db
       .prepare(
-        `SELECT count(DISTINCT CASE WHEN s.state IN ('active','finishing') AND s.expires>? THEN s.id END) AS n,
-       max(s.verified_at) AS verified,max(o.acknowledged_at) AS received
-       FROM dw_subscriptions s LEFT JOIN dw_outbox o ON o.subscription=s.id
-       WHERE s.owner=? AND s.workspace IN (SELECT value FROM json_each(?))`,
+        `SELECT count(*) AS n FROM dw_subscriptions
+        WHERE state IN ('active','finishing') AND expires>? AND owner=? AND workspace IN (SELECT value FROM json_each(?))`,
       )
       .get(Date.now(), ...this.args)!
-    const handled = db
-      .prepare(
-        `SELECT max(r.handled_at) AS at FROM dw_receipts r JOIN dw_events e ON e.id=r.event_id
-       WHERE r.owner=? AND e.owner=r.owner AND e.workspace IN (SELECT value FROM json_each(?))`,
-      )
-      .get(...this.args)
-    const diagnostics: Diagnostics = {
-      mcp: attached ? 'attached' : 'detached',
-      eventsEnabled: this.rt.events.status(this.p.id).mode === 'probe',
-      verifiedAt: utc(d.verified),
-      receivedAt: utc(d.received),
-      processedAt: utc(handled?.at),
-      userVisible: 'unknown',
-    }
+    const diagnostics: Diagnostics = {}
     if (this.rt.audit) {
       const sample = (filter: string) =>
         new History(this.rt, 'audit.page', { ...this.p, filter, limit: 1 }).audit().items[0]

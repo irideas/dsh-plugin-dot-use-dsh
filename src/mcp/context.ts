@@ -3,6 +3,7 @@ import type { Dispatcher } from './server.ts'
 import { parseUri, resourceBase } from './uri.ts'
 import { Fault, type Data } from '../types.ts'
 import { sanitize } from '../redact.ts'
+import { pluginVersion } from '../version.ts'
 
 export const cardUri = 'ui://dot-use-dsh/delivery.html'
 const cardMime = 'text/html;profile=mcp-app'
@@ -12,24 +13,48 @@ const card = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name
 <h2>交付清单</h2><small id="meta">正在读取…</small><ul></ul><p></p>
 <script>
 const send = obj=>parent.postMessage({jsonrpc:"2.0",...obj},"*")
-window.addEventListener("message",event=>{
- if (event.source!==parent || event.data?.jsonrpc!=="2.0")return
- const {id,method,params,result}=event.data
- if (id===1 && result)send({method:"ui/notifications/initialized",params:{}})
- if(method!=="ui/notifications/tool-result")return
- const d=params?.structuredContent
+let en=false, data
+function render(){
+ const pick=(zh,english)=>en?english:zh
+ document.documentElement.lang=pick("zh-CN","en")
+ document.title=pick("交付清单","Delivery checklist")
+ document.querySelector("h2").textContent=document.title
  const list=document.querySelector("ul")
+ const note=document.querySelector("p")
  list.replaceChildren()
- document.querySelector("#meta").textContent=d?.work_id||"请在对话中查看结果"
- if(!Array.isArray(d?.items))return
- for(const item of d.items){
+ note.textContent=""
+ document.querySelector("#meta").textContent=data===undefined ? pick("正在读取…","Loading…") : data?.work_id||pick("请在对话中查看结果","Check the chat for results.")
+ if(!Array.isArray(data?.items))return
+ for(const item of data.items){
   const li=document.createElement("li")
-  li.textContent=item.name+" · "+(item.availability==="unavailable"?"版本不可用":item.availability==="available"?"版本已核对":"读取时校验")+" · "+item.job_id
+  const status=item.availability==="unavailable"?pick("版本不可用","Version unavailable"):
+    item.availability==="available"?pick("版本已核对","Version verified"):pick("读取时校验","Verify when opened")
+  li.textContent=[item.name,status,item.job_id].join(" · ")
   list.append(li)
  }
- document.querySelector("p").textContent=[!d.items.length?"暂无可核对的交付物":"",d.has_more?"还有后续页":"",...(d.gaps||[])].filter(Boolean).join("\\n")
+ const gaps=Array.isArray(data.gaps)?data.gaps:[]
+ note.textContent=[!data.items.length?pick("暂无可核对的交付物","No artifacts to review."):"",
+   data.has_more?pick("还有后续页","More pages available."):"",...gaps].filter(Boolean).join("\\n")
+}
+function setLocale(locale){
+ if(typeof locale!=="string")return
+ en=/^en(?:-|$)/i.test(locale)
+ render()
+}
+window.addEventListener("message",event=>{
+ if(event.source!==parent || event.data?.jsonrpc!=="2.0")return
+ const {id,method,params,result}=event.data
+ if(id===1 && result){
+  setLocale(result.hostContext?.locale)
+  send({method:"ui/notifications/initialized",params:{}})
+ }else if(method==="ui/notifications/host-context-changed"){
+  setLocale(params?.locale)
+ }else if(method==="ui/notifications/tool-result"){
+  data=params?.structuredContent??null
+  render()
+ }
 })
-send({id:1,method:"ui/initialize",params:{appInfo:{name:"dot-use-dsh",version:"0.6.0"},appCapabilities:{},protocolVersion:"2026-01-26"}})
+send({id:1,method:"ui/initialize",params:{appInfo:{name:"dot-use-dsh",version:${JSON.stringify(pluginVersion)}},appCapabilities:{},protocolVersion:"2026-01-26"}})
 </script></html>`
 
 const templates = [

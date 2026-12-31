@@ -111,7 +111,6 @@ export function fromDeployment(site: Config, tunnelId: string): Connection {
     name: site.connectionId,
     tunnelId,
     source: 'dsh',
-    enabled: true,
     scope: 'selected',
     workspaceIds: work.map((w) => w.id),
     pins: Object.fromEntries(work.map((w) => [w.id, pin(w.root)])),

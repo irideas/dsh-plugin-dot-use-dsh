@@ -42,7 +42,10 @@ export function acknowledge(rt: Runtime, args: Data): Data {
       )
       .get(event_id, owner, job.workspace_id, job.work_id, job_id, revision)
     if (!event || !Object.hasOwn(published, String(event.kind))) throw new Fault('NOT_FOUND')
-    if (prior) return { ...JSON.parse(String(prior.receipt)), duplicate: true }
+    if (prior) {
+      const { user_visible, ...receipt } = JSON.parse(String(prior.receipt))
+      return { ...receipt, duplicate: true }
+    }
     const now = Date.now()
     if (Number(event.occurred) + lifetime <= now) throw new Fault('EVENT_EXPIRED')
     const receipt = {
@@ -53,7 +56,6 @@ export function acknowledge(rt: Runtime, args: Data): Data {
       outcome,
       handled_at: new Date(now).toISOString(),
       platform_received: true,
-      user_visible: 'unknown',
       duplicate: false,
     }
     db.prepare(

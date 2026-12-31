@@ -1,12 +1,16 @@
-# 0.6 安装与运维
+# 0.7 安装与运维
+
+中文 · [English](operation.en.md)
 
 [图文接入](getting-started.md) · [通道和通知排障](tunnel.md) · [验收](acceptance.md)
 
-版本组合为 `dot-use-dsh 0.6.0`、DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、ARM64。已有经核验的 tgz 可直接从第 2 节开始。
+版本组合为 `dot-use-dsh 0.7.0`、DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、ARM64。已有经核验的 tgz 可直接从第 2 节开始。
 
 ## 1. 构建与验包
 
-在确定提交的干净源码目录执行。打包前会比对编译输出与文件清单，发现额外或缺失文件时中止。
+已有 DSH Web 可按第 2 节的准备步骤停机备份，在目标环境运行 `dsh plugin --profile web add dot-use-dsh@0.7.0`，然后检查登记。使用 [GitHub Release v0.7.0](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.7.0) 时，下载 `dot-use-dsh-0.7.0.tgz` 和 `SHA256SUMS`，对照下节的摘要再安装。
+
+自行构建时，在确定提交的干净源码目录执行。打包前会比对编译输出与文件清单，发现额外或缺失文件时中止。
 
 ```bash
 npm ci --ignore-scripts
@@ -14,7 +18,7 @@ npm run check
 npm test
 OUT="$(mktemp -d)"
 npm pack --pack-destination "$OUT"
-PKG="$OUT/dot-use-dsh-0.6.0.tgz"
+PKG="$OUT/dot-use-dsh-0.7.0.tgz"
 node scripts/fixture-package.ts "$PKG"
 ```
 
@@ -52,7 +56,7 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 
 ## 3. 配置和授权
 
-**常规安装不需要设置环境变量。** 未导入站点配置时，插件首次加载尚未连接。到 DSH Web 的「Dot 连接 → ＋」添加连接。新建时「保存连接」仅保存，「保存并连接」会发起连接。自动连接另由「DSH 启动时自动连接」控制。DSH 的 `storageDomain` 保存连接清单（`dot_use_dsh`），`credentials` 管理独立 Key 或解析明确选用的 `OPENAI_API_KEY`。模型和模型凭据由 DSH 管理。配置、凭据和通道状态的核验方法见[通道指南](tunnel.md)。
+**常规安装不需要设置环境变量。** 未导入站点配置时，插件首次加载尚未连接。到 DSH Web 的「Dot 连接 → ＋」创建连接。「创建连接」时可独立选择「创建后立即连接」和「DSH 启动时自动连接」。编辑后「保存更改」保留当前启停状态。只改名称或启动时自动连接的选项不会重连。DSH 的 `storageDomain` 保存连接清单（`dot_use_dsh`），`credentials` 管理独立 Key 或解析明确选用的 `OPENAI_API_KEY`。模型和模型凭据由 DSH 管理。配置、凭据和通道状态的核验方法见[通道指南](tunnel.md)。
 
 最多保存 32 条连接，每条可选 1 至 32 个已登记工作区。工作区根要使用真实路径，不能是用户主目录、文件系统根目录，也不能与 `DSH_HOME`、站点状态目录或站点配置所在目录相互包含。若界面缺少工作区，先检查这些条件。「全部当前工作区」固定保存时的集合，只有再勾选「自动包含未来新增的工作区」才会自动扩大范围。先用不含敏感信息的副本，确认允许会话、文件、差异和工具结果发送给 ChatGPT Dots 及模型。
 
@@ -89,7 +93,7 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 
 ## 4. 核验与委派
 
-在「连接」核对目标通道，在「诊断」核对客户端与活动记录。再到目标 Dot 确认能读到正确的工作区。在独立计算器副本中，可按下表验证。大写占位符取自实际回执。先调 `harness_list_workspaces` 确认目标 ID 与 `can_dispatch`。
+在「诊断」核对连接、最近实际调用和错误。手动检查只读取隧道信息。再到目标 Dot 确认能读到正确的工作区。在独立计算器副本中，可按下表验证。大写占位符取自实际回执。先调 `harness_list_workspaces` 确认目标 ID 与 `can_dispatch`。
 
 | 调用 | 参数示例与观察点 |
 | --- | --- |
@@ -108,7 +112,7 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 
 ## 6. 维护、停用和恢复
 
-从旧版升级到 0.6.0 时，让客户端重新发现工具和事件。将目标、限制与需要运行的测试直接写入 `task`，删除旧版单列的验收条件。按[事件目录](../specs/03-contracts.md#七事件与订阅契约)调整订阅，先查原工作号，再判断是否需要新的委派。不要通过重派来刷新历史列表。
+从旧版升级到 0.7.0 时，让客户端重新发现工具和事件。升级时旧版已停用（`enabled=false`）的连接不会自行启动。新版勾选启动时自动连接后，手动断开仅影响当前运行，下次启动仍会连接。24 项工具保持不变，核对每条连接的自动连接选项和授权范围。按[事件目录](../specs/03-contracts.md#七事件与订阅契约)调整订阅，先查原工作号，再判断是否需要新的委派。不要通过重派来刷新历史列表。
 
 1. **维护前**确认没有新委派，核对在途任务、未决交互和订阅。维护单条连接时在界面断开该连接。断开通道无法撤销已送入 DSH 的操作。删除本地连接不会删除 OpenAI 的 Tunnel，弃用时另行撤销平台授权。
 2. **备份**在宿主停稳后保存 Web profile 登记与锁文件、制品、StorageDomain 配置、完整插件状态目录、原生会话和工作区。凭据另行受控保管。不要只复制运行中的 SQLite 主文件。站点模式另存配置和引用。重启可能刷新 DSH Web 登录链接。

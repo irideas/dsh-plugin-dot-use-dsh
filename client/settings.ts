@@ -1,5 +1,6 @@
+import { t } from './locale.ts'
 import type { ConnectionDetail } from '../src/admin/panel-types.ts'
-import { chosen, engineeringAvailable, sourceName, text, type Draft } from './model.ts'
+import { chosen, scopeLabel, engineeringAvailable, sourceName, text, type Draft } from './model.ts'
 import { h, group, box, section, spread, fine, message, title, link, button, copy } from './ui.ts'
 export function Editor({
   snap,
@@ -22,6 +23,7 @@ export function Editor({
   secret: { current: HTMLInputElement | null }
   dirty: () => void
 }) {
+  const [immediate, setImmediate] = useState(true)
   const clearSecret = () => {
     if (secret.current) secret.current.value = ''
   }
@@ -106,20 +108,20 @@ export function Editor({
   return h(
     'fieldset',
     { className: 'dw-column', disabled: !!busy },
-    input('name', '连接名称', '例如，开发工作区', 120),
+    input('name', t('editor.name'), t('editor.example'), 120),
     group(
       input('tunnelId', 'Tunnel ID', 'tunnel_…', 135),
       existing
-        ? fine('此连接已绑定通道。更换 Tunnel ID 请添加新连接。')
-        : fine('隧道需关联目标 ChatGPT 工作区。', link('创建隧道', 'openai/create-tunnel.md')),
+        ? fine(t('editor.tunnelBound'))
+        : fine(t('editor.link'), ' ', link(t('editor.createTunnel'), 'openai/create-tunnel.md')),
     ),
     group(
-      h('h4', null, '通道凭据'),
+      h('h4', null, t('editor.credentials')),
       box(
         'choices',
         choice(
           'source',
-          '独立 Key',
+          t('editor.dedicated'),
           d.source === 'dedicated',
           () => {
             clearSecret()
@@ -129,7 +131,7 @@ export function Editor({
         ),
         choice(
           'source',
-          '复用 DSH 的 OPENAI_API_KEY',
+          t('editor.reuse'),
           d.source === 'dsh',
           () => {
             clearSecret()
@@ -147,8 +149,9 @@ export function Editor({
               h(
                 'span',
                 { className: 'dw-fine' },
-                '仅授予 Tunnels 的 Read 和 Use 权限。',
-                link('创建受限 Key', 'openai/create-runtime-key.md'),
+                t('editor.permissions'),
+                ' ',
+                link(t('editor.restricted'), 'openai/create-runtime-key.md'),
               ),
               h('input', {
                 ref: secret,
@@ -158,115 +161,131 @@ export function Editor({
                 autoComplete: 'new-password',
                 spellCheck: false,
                 autoCapitalize: 'off',
-                'aria-label': '独立 Key',
+                'aria-label': t('editor.dedicated'),
                 'data-lpignore': 'true',
                 'data-1p-ignore': 'true',
-                placeholder: previous ? '已配置，留空保留原 Key' : '输入隧道运行 Key',
+                placeholder: previous ? t('editor.keepKey') : t('editor.enterKey'),
               }),
             ),
           )
-        : fine('只引用服务端现有密钥。复用前请确认它有隧道读取和使用权限。'),
+        : fine(t('editor.reference')),
       fine(
-        'DSH 密钥　',
-        snap.key.configured ? '检测到 · ' + sourceName(snap.key.source) : '未检测到可用来源',
+        snap.key.configured
+          ? t('editor.detected', { source: sourceName(snap.key.source) })
+          : t('editor.noKey'),
       ),
     ),
     group(
       h(
         'div',
         { className: 'dw-rule' },
-        spread(h('h4', null, '工作区范围'), fine('已选 ', selected.length, ' / ', snap.workspaces.length)),
+        spread(
+          h('h4', null, t('editor.scope')),
+          fine(t('editor.selected', { count: selected.length, total: snap.workspaces.length })),
+        ),
       ),
       box(
         'choices',
         choice(
           'scope',
-          '指定工作区',
+          t('editor.choose'),
           !all,
           () => update({ scope: 'selected', includeFuture: false, workspaceIds: selected.map((w) => w.id) }),
           'selected',
         ),
-        choice('scope', '全部当前工作区', all, chooseAll, 'all'),
+        choice('scope', t('editor.all'), all, chooseAll, 'all'),
       ),
       all
-        ? choice('includeFuture', '自动包含未来新增的工作区', d.includeFuture, () =>
+        ? choice('includeFuture', t('editor.future'), d.includeFuture, () =>
             update({ includeFuture: !d.includeFuture, workspaceIds: allIds }),
           )
         : null,
       all && !d.includeFuture && selected.length < allIds.length
-        ? button('refresh-workspaces', '将新工作区加入本次范围', chooseAll)
+        ? button('refresh-workspaces', t('editor.refresh'), chooseAll)
         : null,
-      d.includeFuture ? fine('新增工作区也会自动开放给此连接。') : null,
-      controls.length ? box('list', ...controls) : fine('请先在 DSH 中创建工作区，再返回这里刷新。'),
+      d.includeFuture ? fine(t('editor.futureNotice')) : null,
+      controls.length ? box('list', ...controls) : fine(t('editor.noWorkspaces')),
       missing.length
         ? spread(
-            h('span', { className: 'dw-attention' }, missing.length + ' 个工作区已不可用'),
-            button('remove-missing', '移除失效选择', () =>
+            h('span', { className: 'dw-attention' }, t('editor.missing', { count: missing.length })),
+            button('remove-missing', t('editor.remove'), () =>
               update({ workspaceIds: selected.map((w) => w.id) }),
             ),
           )
         : null,
-      fine('连接使用者可读取所选工作区的会话和文件，也可委派任务修改文件。内容可能发送至外部服务。'),
     ),
     group(
-      choice('autoStart', 'DSH 启动时自动连接', d.autoStart, () => update({ autoStart: !d.autoStart })),
-      d.autoStart ? fine('需先连接一次。仅保存或手动断开后，需再次连接才能恢复自动连接。') : null,
+      !existing
+        ? choice('immediate', t('editor.immediate'), immediate, () => {
+            dirty()
+            setImmediate(!immediate)
+          })
+        : null,
+      choice('autoStart', t('editor.auto'), d.autoStart, () => update({ autoStart: !d.autoStart })),
+      d.autoStart ? fine(t('editor.autoNotice')) : null,
       h(
         'details',
         { className: 'dw-rule' },
-        h('summary', null, '高级选项'),
+        h('summary', null, t('editor.advanced')),
         section(
           group(
             choice(
               'engineering',
-              '启用隔离工程命令',
+              t('editor.engineering'),
               d.engineering && supportsShell,
               () => update({ engineering: !d.engineering }),
               undefined,
               !supportsShell,
             ),
-            fine(
-              supportsShell
-                ? '在不联网的临时源码副本里运行 Shell。命令结束后丢弃副本。关闭此项仍可用文件工具修改工作区。'
-                : '仅 Linux x64 主机支持此选项。',
-            ),
+            fine(supportsShell ? t('editor.sandbox') : t('editor.linux')),
           ),
+          group(input('existing', t('editor.path'), t('editor.install'), 1024), fine(t('editor.pathHint'))),
           group(
-            input('existing', '已安装的客户端路径', '留空自动安装', 1024),
-            fine('DSH 主机上 tunnel-client 可执行文件的绝对路径。'),
-          ),
-          group(
-            input('proxy', '隧道 HTTP 代理', 'http://127.0.0.1:18000', 128),
-            fine('可选。使用 DSH 主机上的本地回环代理。'),
+            input('proxy', t('editor.proxy'), 'http://127.0.0.1:18000', 128),
+            fine(t('editor.proxyHint')),
           ),
         ),
       ),
     ),
-    existing && ['ready', 'connecting', 'installing', 'retrying'].includes(existing.status.state)
-      ? fine('「保存连接」会断开当前通道。要立即使用新配置，请选「保存并连接」。')
-      : null,
+    existing ? fine(existing.enabled ? t('editor.reconnect') : t('editor.disconnected')) : null,
     box(
       'impact',
-      h('strong', null, '保存后将开放 ' + selected.length + ' 个工作区'),
+      h('strong', null, t('editor.access', { count: selected.length })),
+      existing &&
+        fine(
+          t('editor.delta', {
+            added: selected.filter((w) => !existing.workspaceIds.includes(w.id)).length,
+            removed: existing.workspaceIds.filter((id) => !selected.some((w) => w.id === id)).length,
+          }),
+        ),
+      fine(t('editor.warning')),
       fine(
-        d.includeFuture ? '未来新增工作区也会自动开放。' : '未来新增工作区不会自动开放。',
-        d.engineering ? '允许隔离工程命令。' : '隔离工程命令已关闭。',
+        d.includeFuture ? t('editor.shareFuture') : t('editor.excludeFuture'),
+        ' ',
+        d.engineering ? t('editor.enabled') : t('editor.disabled'),
       ),
       existing &&
         fine(
-          '当前有 ',
-          existing.active,
-          ' 项未结束委派，',
-          existing.subscriptions,
-          ' 项有效订阅。保存前请核对范围。',
+          t(snap.diagnostics ? 'settings.active' : 'settings.unknown', {
+            active: existing.active,
+            subscriptions: existing.subscriptions,
+          }),
+          ' ',
+          t('editor.review'),
         ),
     ),
     message(error, true),
     box(
       'flow dw-tail dw-rule',
-      button('discard', '取消', close, 'flat'),
-      button('save', busy === 'save' ? '保存中…' : '保存连接', () => submit(false)),
-      button('save-connect', '保存并连接', () => submit(true), 'primary'),
+      button('discard', t('cancel'), close, 'flat'),
+      button(
+        'save',
+        busy === 'connection.save' ? t('editor.saving') : existing ? t('editor.save') : t('editor.create'),
+        () => submit(existing ? existing.enabled : immediate),
+        'primary',
+        undefined,
+        !!busy,
+      ),
     ),
   )
 }
@@ -274,44 +293,25 @@ export function Guide() {
   const step = (heading: string, tip: string, label: string, path: string) =>
     box('step', group(h('h4', null, heading), fine(tip), link(label, path)))
   return section(
-    spread(title('让 ChatGPT Dots 访问你的工作区'), link('完整使用指南', 'getting-started.md')),
+    spread(title(t('guide.title')), link(t('guide.full'), 'getting-started.md')),
     box(
       'column dw-steps',
-      step(
-        '创建私有隧道',
-        '在 OpenAI 平台创建隧道，关联你的 Dot 所在的 ChatGPT 工作区并复制 Tunnel ID。',
-        '创建隧道',
-        'openai/create-tunnel.md',
-      ),
-      step(
-        '配置受限密钥',
-        '为隧道单独创建具备 Tunnels Read 和 Use 权限的密钥。也可以使用已具备权限的 DSH 密钥。',
-        '创建运行密钥',
-        'openai/create-runtime-key.md',
-      ),
-      step(
-        '添加连接并选择范围',
-        '选择一个测试工作区。选择保存并连接，等待隧道就绪，再完成 ChatGPT 侧配置。',
-        '在 ChatGPT 中配置',
-        'openai/configure-chatgpt.md',
-      ),
+      step(t('guide.create'), t('guide.createHint'), t('editor.createTunnel'), 'openai/create-tunnel.md'),
+      step(t('guide.key'), t('guide.keyHint'), t('guide.createKey'), 'openai/create-runtime-key.md'),
+      step(t('guide.add'), t('guide.addHint'), t('guide.configure'), 'openai/configure-chatgpt.md'),
     ),
     box(
       'card dw-column',
-      h('h4', null, '在 ChatGPT Dots 中验证连接'),
-      ...[
-        '请列出这条连接能访问的工作区，先别派任务。',
-        '请在测试工作区出一道虚构的计算题，先告诉我委派号。',
-        '请另出一道题，完成后主动把题目和答案发给我。',
-      ].map((prompt, i) =>
+      h('h4', null, t('guide.verify')),
+      ...[t('guide.promptWorkspaces'), t('guide.promptTask')].map((prompt, i) =>
         h(
           'div',
           { className: 'dw-row', key: prompt },
           h('span', { className: 'dw-fill' }, i + 1 + ' · ' + prompt),
-          copy('复制指令', prompt),
+          copy(t('guide.copy'), prompt),
         ),
       ),
-      fine('在「诊断」核对新调用，在「工作」核实委派。平台收到回调后，仍需在原 Dot 对话核对主动汇报。'),
+      fine(t('guide.cost')),
     ),
   )
 }
@@ -329,78 +329,87 @@ export function Settings(n: Nav & { edit: (snap: ConnectionDetail) => void }) {
   const spaces = snap.workspaces.filter((w) => c.workspaceIds.includes(w.id))
   const removing = confirm === 'delete'
   const connected = c.attached || c.enabled
-  const effect =
-    '当前有 ' +
-    c.active +
-    ' 项未结束委派，' +
-    (snap.diagnostics ? c.subscriptions + ' 项有效订阅' : '有效订阅数未知') +
-    '。'
+  const effect = t(snap.diagnostics ? 'settings.active' : 'settings.unknown', {
+    active: c.active,
+    subscriptions: c.subscriptions,
+  })
   const impact = removing
-    ? '移除本连接、专用凭据和订阅。原生会话和文件仍保留。删除后不能再通过此入口查阅记录。'
-    : '停止通道并关闭自动重连。已受理的委派继续执行，既有订阅仍可能投递。'
+    ? t('settings.removeHint')
+    : t('settings.stopHint') + ' ' + (c.autoStart ? t('settings.reopen') : t('settings.manual'))
   return section(
     spread(
-      group(
-        title(text(c.name)),
-        fine('仅修改这条连接 · 插件 ', snap.version, ' · ', c.tools, ' 个 MCP 工具'),
-      ),
+      group(title(text(c.name)), fine(t('settings.info', { version: snap.version, count: c.tools }))),
       box(
         'flow',
         badge(status.state),
-        button('edit', '编辑连接', () => n.edit(snap), '', undefined, !!n.busy),
+        button('edit', t('panel.edit'), () => n.edit(snap), '', undefined, !!n.busy),
       ),
     ),
     status.code ? message(errorMessage(status.code), true) : null,
     fields(
       ['Tunnel ID', c.tunnelId],
       [
-        '通道凭据',
-        (c.source === 'dedicated' ? '独立运行 Key' : '引用 DSH 的 OPENAI_API_KEY') +
+        t('editor.credentials'),
+        (c.source === 'dedicated' ? t('settings.key') : t('settings.reference')) +
           ' · ' +
-          (c.hasKey ? '已配置' : c.keyUnavailable ? '状态未知' : '未配置'),
+          (c.hasKey
+            ? t('settings.configured')
+            : c.keyUnavailable
+              ? t('settings.unknownKey')
+              : t('settings.missing')),
       ],
       [
-        '工作区范围',
+        t('editor.scope'),
         group(
-          c.scopeLabel,
+          scopeLabel(c),
           ...spaces.map((s) => h('span', { key: s.id }, text(s.name))),
-          spaces.length !== c.workspaceIds.length ? fine('有工作区不可用，请重新核对范围。') : null,
+          spaces.length !== c.workspaceIds.length ? fine(t('settings.scopeHint')) : null,
         ),
       ],
-      ['自动连接', c.autoStart ? (c.enabled ? '已开启' : '已设置，连接一次后生效') : '关闭'],
-      ['隔离工程命令', c.engineering ? '开启 · 仅在临时副本执行' : '关闭'],
-      ['客户端版本', snap.clientVersion],
+      [t('settings.auto'), c.autoStart ? t('editor.auto') : t('settings.off')],
+      [t('settings.shell'), c.engineering ? t('settings.on') : t('settings.off')],
+      [t('settings.version'), snap.clientVersion],
     ),
-    fine('共享工作区中的文件和原生会话可能被其他获准入口读取。工作、通知与调用历史按连接隔离。'),
+    fine(t('settings.share')),
     box(
       'flow',
       !c.attached
         ? button(
             'connect',
-            '连接',
+            t('settings.connect'),
             () => n.run('connection.connect', scope(c)),
             'primary',
             undefined,
             !!n.busy,
           )
         : null,
-      button('diagnose', '检查与诊断', () => n.go('diagnostics')),
+      status.state === 'ready' ? copy(t('guide.copy'), t('guide.promptWorkspaces')) : null,
+      button('diagnose', t('settings.check'), () => n.go('diagnostics')),
     ),
     box(
       'rule dw-column',
-      title('断开与删除'),
-      fine(effect, '断开不会取消委派。删除不会删除原生会话和文件。'),
+      title(t('settings.danger')),
+      fine(effect, ' ', t('settings.impact')),
       box(
         'flow',
-        connected ? button('disconnect', '断开连接', () => ask('disconnect'), '', undefined, !!n.busy) : null,
-        button('remove', '删除连接', () => ask('delete'), 'danger', undefined, !!n.busy || c.active > 0),
+        connected
+          ? button('disconnect', t('settings.disconnect'), () => ask('disconnect'), '', undefined, !!n.busy)
+          : null,
+        button(
+          'remove',
+          t('settings.delete'),
+          () => ask('delete'),
+          'danger',
+          undefined,
+          !!n.busy || c.active > 0,
+        ),
       ),
     ),
     confirm
       ? h(
           Dialog,
           {
-            title: (removing ? '删除' : '断开') + '「' + text(c.name) + '」？',
+            title: t(removing ? 'settings.deleteTitle' : 'settings.disconnectTitle', { name: text(c.name) }),
             locked: !!n.busy,
             onClose: () => ask(undefined),
           },
@@ -408,10 +417,10 @@ export function Settings(n: Nav & { edit: (snap: ConnectionDetail) => void }) {
           h('p', null, impact),
           box(
             'flow dw-tail',
-            button('cancel-remove', '取消', () => ask(undefined), '', undefined, !!n.busy),
+            button('cancel-remove', t('cancel'), () => ask(undefined), '', undefined, !!n.busy),
             button(
               'confirm-remove',
-              removing ? '确认删除' : '确认断开',
+              removing ? t('settings.confirmDelete') : t('settings.confirmDisconnect'),
               async () => {
                 await n.run('connection.' + confirm, scope(c))
                 ask(undefined)

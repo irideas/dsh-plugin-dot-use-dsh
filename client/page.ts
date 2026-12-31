@@ -1,5 +1,6 @@
+import { t } from './locale.ts'
 import type { Summary } from '../src/admin/panel-types.ts'
-import { text, stateName } from './model.ts'
+import { text, stateName, scopeLabel } from './model.ts'
 import {
   React,
   h,
@@ -15,7 +16,13 @@ import {
   button,
 } from './ui.ts'
 
-export const tabs = { work: '工作', artifacts: '成果', events: '通知', diagnostics: '诊断', settings: '设置' }
+const tabs = {
+  work: 'tab.work',
+  artifacts: 'tab.artifacts',
+  events: 'tab.events',
+  diagnostics: 'tab.diagnostics',
+  settings: 'tab.settings',
+} as const
 export type Tab = keyof typeof tabs
 
 type Navigate = { connections: Summary[]; current?: Summary; select: (id: string) => void; busy: boolean }
@@ -24,9 +31,9 @@ function dot(c: Summary) {
 }
 function indicator(c: Summary) {
   return c.attention == null
-    ? h('span', { className: 'dw-count', title: '待处理数未知' }, '—')
+    ? h('span', { className: 'dw-count', title: t('panel.attentionUnknown') }, '—')
     : c.attention > 0
-      ? h('span', { className: 'dw-attention' }, c.attention + ' 待办')
+      ? h('span', { className: 'dw-attention' }, t('panel.attention', { count: c.attention }))
       : null
 }
 
@@ -40,10 +47,7 @@ function Finder({ connections, current, select, close }: Navigate & { close: () 
   )
   const results = useRef<HTMLDivElement | null>(null)
   const matches = connections.filter((c) =>
-    [text(c.name), text(c.scopeLabel)]
-      .join(' ')
-      .toLocaleLowerCase()
-      .includes(query.trim().toLocaleLowerCase()),
+    [text(c.name), scopeLabel(c)].join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   )
   const active = Math.min(index, matches.length - 1)
   const listId = React.useId()
@@ -60,7 +64,7 @@ function Finder({ connections, current, select, close }: Navigate & { close: () 
   }
   return h(
     Dialog,
-    { title: '查找标签', onClose: close },
+    { title: t('panel.find'), onClose: close },
     h(
       'label',
       { className: 'dw-search' },
@@ -68,9 +72,9 @@ function Finder({ connections, current, select, close }: Navigate & { close: () 
       h('input', {
         type: 'search',
         role: 'combobox',
-        'aria-label': '搜索连接名称或范围',
+        'aria-label': t('panel.search'),
         value: query,
-        placeholder: '搜索连接名称或范围',
+        placeholder: t('panel.search'),
         'aria-controls': listId,
         'aria-expanded': true,
         'aria-activedescendant': active >= 0 ? listId + '-' + active : undefined,
@@ -83,7 +87,7 @@ function Finder({ connections, current, select, close }: Navigate & { close: () 
     ),
     h(
       'div',
-      { ref: results, id: listId, role: 'listbox', 'aria-label': '匹配的连接', className: 'dw-found' },
+      { ref: results, id: listId, role: 'listbox', 'aria-label': t('panel.matches'), className: 'dw-found' },
       ...matches.map((c, i) =>
         h(
           'button',
@@ -97,13 +101,13 @@ function Finder({ connections, current, select, close }: Navigate & { close: () 
             onClick: () => select(c.id),
           },
           dot(c),
-          box('fill', h('strong', null, text(c.name)), fine(text(c.scopeLabel))),
+          box('fill', h('strong', null, text(c.name)), fine(scopeLabel(c))),
           indicator(c),
           badge(c.status.state),
         ),
       ),
     ),
-    !matches.length ? fine('未找到连接。试试名称的一部分。') : null,
+    !matches.length ? fine(t('panel.noMatch')) : null,
   )
 }
 
@@ -165,7 +169,7 @@ export function Connections({ connections, current, select, busy, add }: Navigat
         style: { '--dw-rail': connections.length * 232 + 'px' },
         ref: strip,
         role: 'tablist',
-        'aria-label': '连接标签',
+        'aria-label': t('panel.tabs'),
         onWheel: (e: any) => {
           const el = strip.current!
           if (!e.ctrlKey && !e.shiftKey && !e.deltaX && el.scrollWidth > el.clientWidth)
@@ -177,9 +181,9 @@ export function Connections({ connections, current, select, busy, add }: Navigat
         const name = text(c.name)
         const hint = [
           name,
-          text(c.scopeLabel),
+          scopeLabel(c),
           stateName(c.status.state),
-          c.attention == null ? '待处理数未知' : c.attention + ' 项待处理',
+          c.attention == null ? t('panel.attentionUnknown') : t('panel.pending', { count: c.attention }),
         ].join(' · ')
         return h(
           'button',
@@ -209,8 +213,8 @@ export function Connections({ connections, current, select, busy, add }: Navigat
         type: 'button',
         className: 'dw-button flat',
         'data-action': 'add',
-        'aria-label': '添加连接',
-        title: '添加连接',
+        'aria-label': t('panel.add'),
+        title: t('panel.add'),
         onClick: add,
         disabled: busy,
       },
@@ -223,10 +227,10 @@ export function Connections({ connections, current, select, busy, add }: Navigat
         type: 'button',
         className: 'dw-button flat dw-find',
         'data-action': 'find',
-        'aria-label': '查找标签',
+        'aria-label': t('panel.find'),
         'aria-haspopup': 'dialog',
         'aria-expanded': show,
-        title: '查找标签',
+        title: t('panel.find'),
         onClick: () => setShow(true),
         disabled: busy,
       },
@@ -261,7 +265,7 @@ export function Sections({
     'subbar',
     h(
       'nav',
-      { className: 'dw-tabs', 'aria-label': '当前连接' },
+      { className: 'dw-tabs', 'aria-label': t('panel.current') },
       ...Object.entries(tabs).map(([id, label]) =>
         h(
           'button',
@@ -273,14 +277,14 @@ export function Sections({
             disabled: busy,
             onClick: () => select(id as Tab),
           },
-          label,
+          t(label),
         ),
       ),
     ),
     box(
       'scope',
       h('strong', null, text(current.name)),
-      h('span', null, '· ' + text(current.scopeLabel)),
+      h('span', null, '· ' + scopeLabel(current)),
       badge(current.status.state),
     ),
   )
@@ -301,27 +305,27 @@ export function Heading({
 }) {
   if (returning)
     return spread(
-      box('flow dw-heading', box('feature', icon('link', 21)), h('h2', null, '使用指南')),
-      button('tab-guide', '返回管理页', guide, 'flat', 'back', busy),
+      box('flow dw-heading', box('feature', icon('link', 21)), h('h2', null, t('panel.guide'))),
+      button('tab-guide', t('panel.back'), guide, 'flat', 'back', busy),
     )
   const count = connections.filter((c) => c.status.state === 'ready').length
   return spread(
     box(
       'flow dw-heading',
       box('feature', icon('link', 21)),
-      h('h2', null, 'Dot 连接'),
+      h('h2', null, t('panel')),
       !!connections.length &&
-        h('span', { className: 'dw-count' }, '已连接 ' + count + ' / ' + connections.length),
+        h('span', { className: 'dw-count' }, t('panel.ready', { count, total: connections.length })),
     ),
     box(
       'flow',
-      button('tab-guide', '使用指南', guide, 'flat', undefined, busy),
+      button('tab-guide', t('panel.guide'), guide, 'flat', undefined, busy),
       h(
         'button',
         {
           type: 'button',
-          title: '刷新',
-          'aria-label': '刷新',
+          title: t('refresh'),
+          'aria-label': t('refresh'),
           'data-action': 'refresh',
           className: 'dw-button flat',
           disabled: busy,

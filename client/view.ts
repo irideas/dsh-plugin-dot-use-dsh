@@ -1,5 +1,6 @@
+import { t, type Key } from './locale.ts'
 import type { ConnectionDetail, SummaryList } from '../src/admin/panel-types.ts'
-import { begin, errorMessage, prepare, text, type Draft } from './model.ts'
+import { begin, errorCode, errorMessage, prepare, text, type Draft } from './model.ts'
 import { Connections, Heading, Sections, type Tab } from './page.ts'
 import { Editor, Guide, Settings } from './settings.ts'
 import { Diagnostics } from './diagnostics.ts'
@@ -51,8 +52,9 @@ export function renderPanel(call: Call, sessions: Sessions) {
   const [refresh, setRefresh] = useState(0)
   const [guide, setGuide] = useState(false)
   const [editing, edit] = useState<Edit | undefined>(undefined)
-  const [error, fail] = useState('')
-  const [notice, tell] = useState('')
+  const [failure, fail] = useState<{ code: string; reenter?: boolean } | undefined>(undefined)
+  const error = failure ? errorMessage(failure.code) + (failure.reenter ? ' ' + t('panel.reenter') : '') : ''
+  const [notice, tell] = useState<Key | ''>('')
   const [busy, work] = useState('')
   const [discard, setDiscard] = useState<{ leave: () => void } | undefined>(undefined)
   const secret = useRef<HTMLInputElement | null>(null)
@@ -74,7 +76,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
     setView(prior ? prior.view : initial())
     setGuide(false)
     edit(undefined)
-    fail('')
+    fail(undefined)
     tell('')
   }
   async function sync(target?: string | null) {
@@ -94,10 +96,10 @@ export function renderPanel(call: Call, sessions: Sessions) {
         choose(target && has(target) ? target : undefined)
       } else if (active.current && !has(active.current)) {
         choose()
-        tell('这条连接已移除，请选择其他连接。')
+        tell('notice.removed')
       }
     } catch (e) {
-      if (!abort.signal.aborted) fail(errorMessage(e))
+      if (!abort.signal.aborted) fail({ code: errorCode(e) })
     } finally {
       if (summary.current === abort) summary.current = null
     }
@@ -168,7 +170,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
     const proceed = () => {
       if (secret.current) secret.current.value = ''
       edit(undefined)
-      fail('')
+      fail(undefined)
       tell('')
       setGuide(false)
       setDiscard(undefined)
@@ -178,7 +180,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
     else proceed()
   }
   function reload() {
-    fail('')
+    fail(undefined)
     tell('')
     setRefresh((v) => v + 1)
     void sync()
@@ -187,7 +189,15 @@ export function renderPanel(call: Call, sessions: Sessions) {
     leave(() => {
       if (query !== undefined && to !== 'settings') {
         memory.current.get(id!)?.positions.set(to, 0)
-        setView((v) => ({ ...v, tab: to, [to]: { ...listing(), query } }))
+        setView((v) => ({
+          ...v,
+          tab: to,
+          [to]: {
+            ...listing(),
+            query,
+            expanded: to === 'artifacts' && query.startsWith('job_') ? query : undefined,
+          },
+        }))
       } else setView((v) => ({ ...v, tab: to }))
     })
   }
@@ -199,7 +209,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
       const data = snap ?? (await call('connection.detail'))
       if (mounted.current) edit({ snap: data, draft: begin(data.connection), dirty: false })
     } catch (e) {
-      fail(errorMessage(e))
+      fail({ code: errorCode(e) })
     } finally {
       loading.current = false
       work('')
@@ -209,7 +219,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
     if (loading.current) return
     loading.current = true
     work(action)
-    fail('')
+    fail(undefined)
     tell('')
     summary.current?.abort()
     try {
@@ -218,29 +228,23 @@ export function renderPanel(call: Call, sessions: Sessions) {
       if (action === 'connection.delete') {
         memory.current.delete(String(payload.id))
         await sync(null)
-        tell('已删除连接。DSH 原生会话和文件仍保留。')
+        tell('notice.deleted')
       } else if (action === 'connection.save') {
         edit(undefined)
-        memory.current.delete(result.id)
+        if (!payload.id) memory.current.delete(result.id)
         await sync(result.id)
-        if (!payload.connect) tell('连接已保存，当前未连接。')
+        setView((v) => ({ ...v, tab: 'settings' }))
+        tell(payload.id ? 'notice.saved' : payload.connect ? 'notice.created' : 'notice.disconnected')
       } else {
         await sync()
-        if (action === 'task.archive')
-          tell(payload.archived ? '已归档委派，原会话与交付物仍保留。' : '委派已恢复。')
+        if (action === 'task.archive') tell(payload.archived ? 'notice.archived' : 'notice.restored')
         if (action === 'question.answer')
-          tell(
-            result.applied
-              ? '回答已采用。'
-              : result.accepted
-                ? '回答已受理，刷新后核对 DSH 是否已采用。'
-                : '未确认受理，请核对原会话。',
-          )
+          tell(result.applied ? 'notice.applied' : result.accepted ? 'notice.accepted' : 'notice.unconfirmed')
       }
       setRefresh((v) => v + 1)
       return result
     } catch (e) {
-      if (mounted.current) fail(errorMessage(e) + (payload.key ? ' 为保护凭据，请重新输入独立 Key。' : ''))
+      if (mounted.current) fail({ code: errorCode(e), reenter: !!payload.key })
     } finally {
       loading.current = false
       work('')
@@ -254,7 +258,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
       if (secret.current) secret.current.value = ''
       void run('connection.save', { ...data, ...(key ? { key } : {}) })
     } catch (e) {
-      fail(errorMessage(e))
+      fail({ code: errorCode(e) })
     }
   }
   function content() {
@@ -263,7 +267,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
       return box(
         'editor',
         section(
-          title(editing.draft.id ? '编辑连接' : '添加连接'),
+          title(editing.draft.id ? t('panel.edit') : t('panel.add')),
           h(Editor, {
             snap: editing.snap,
             d: editing.draft,
@@ -277,17 +281,16 @@ export function renderPanel(call: Call, sessions: Sessions) {
           }),
         ),
       )
-    if (!list) return error ? button('retry', '重新读取', reload) : fine('正在读取连接…')
+    if (!list) return error ? button('retry', t('reload'), reload) : fine(t('panel.loading'))
     if (!current) {
-      if (connections.length)
-        return box('empty', title('请选择一条连接'), fine('通过上方标签或查找打开连接。'))
+      if (connections.length) return box('empty', title(t('panel.choose')), fine(t('panel.chooseHint')))
       return section(
         box(
           'empty',
           box('feature', icon('link', 22)),
-          title('添加第一条 Dot 连接'),
-          h('p', null, '准备好 Tunnel ID 和受限运行密钥，选择允许访问的 DSH 工作区。'),
-          button('add', '添加连接', () => start(), 'primary', 'plus', !!busy),
+          title(t('panel.first')),
+          h('p', null, t('panel.firstHint')),
+          button('add', t('panel.add'), () => start(), 'primary', 'plus', !!busy),
         ),
         h(Guide, null),
       )
@@ -304,7 +307,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
         message(errorMessage('BINDING_CHANGED'), true),
         box(
           'flow',
-          button('settings', '核对授权', () => go('settings')),
+          button('settings', t('panel.access'), () => go('settings')),
         ),
       )
     const nav: Nav = {
@@ -365,19 +368,19 @@ export function renderPanel(call: Call, sessions: Sessions) {
         ref: scrolling,
         key: route,
         role: guide ? 'region' : current ? 'tabpanel' : undefined,
-        'aria-label': guide ? '使用指南' : current ? text(current.name) : undefined,
+        'aria-label': guide ? t('panel.guide') : current ? text(current.name) : undefined,
         id: guide ? undefined : 'dw-connection-panel',
       },
-      box('panel', editing ? null : message(error, true), message(notice), content()),
+      box('panel', editing ? null : message(error, true), message(notice ? t(notice) : ''), content()),
     ),
     discard
       ? h(
           Dialog,
-          { title: '放弃未保存的设置？', onClose: () => setDiscard(undefined) },
-          fine('当前更改和本次输入的密钥将被清除。'),
+          { title: t('panel.discard'), onClose: () => setDiscard(undefined) },
+          fine(t('panel.discardHint')),
           spread(
-            button('stay', '继续编辑', () => setDiscard(undefined)),
-            button('leave', '放弃更改', discard.leave, 'danger'),
+            button('stay', t('panel.stay'), () => setDiscard(undefined)),
+            button('leave', t('panel.leave'), discard.leave, 'danger'),
           ),
         )
       : null,

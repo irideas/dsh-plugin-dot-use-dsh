@@ -1,3 +1,4 @@
+import { t, registerLocale, localeNamespace } from './locale.ts'
 import { adminRPC, namespace } from '../src/admin/wire.ts'
 import { renderPanel } from './view.ts'
 import { renderShortcut } from './shortcut.ts'
@@ -6,8 +7,9 @@ import { icon } from './icon.ts'
 
 // The Web client seeds React into its CommonJS module loader.
 const React = require('react')
-export const inject = ['remote', 'slots']
+export const inject = ['remote', 'slots', 'locale']
 export async function apply(ctx: any) {
+  ctx.effect(() => registerLocale(ctx.locale), 'dot-use-dsh: dictionaries')
   const release = await ctx.remote.$mount(adminRPC)
   const ui = ctx.inject(
     ['remote.' + namespace, 'slots', 'layout', 'uiWorkspace', 'sessions', 'workspaces'],
@@ -29,12 +31,15 @@ export async function apply(ctx: any) {
       const Shortcut = () => renderShortcut(React, call, () => child.layout.selectPanel(id))
       const LinkIcon = ({ size }: { size: number }) => icon(React, 'link', size)
 
-      slots.inject('main', () => slots.register({ name: 'main', key: id }, Page))
+      slots.inject('main', () => slots.register({ name: 'main', key: id, locale: localeNamespace }, Page))
       slots.inject('sidebar.panellist', () =>
-        slots.register({ name: 'sidebar.panellist', id, order: 20, label: 'Dot 连接' }, LinkIcon),
+        slots.register(
+          { name: 'sidebar.panellist', id, order: 20, label: () => t('panel'), locale: localeNamespace },
+          LinkIcon,
+        ),
       )
       slots.inject('plugins.bundle.config', () =>
-        slots.register({ name: 'plugins.bundle.config', key: id }, Shortcut),
+        slots.register({ name: 'plugins.bundle.config', key: id, locale: localeNamespace }, Shortcut),
       )
     },
   )

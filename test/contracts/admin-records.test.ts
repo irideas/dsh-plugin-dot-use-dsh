@@ -60,7 +60,7 @@ test('delivery distinguishes waiting, expiry, retries and platform acknowledgmen
   })
   assert.equal(deliveryLabel(event('pending')), '待投递')
   assert.equal(deliveryLabel(event('pending', 1)), '等待重试')
-  assert.equal(deliveryLabel(event('received', 1)), '平台已接收')
+  assert.equal(deliveryLabel(event('received', 1)), 'OpenAI 已接收')
   assert.equal(deliveryLabel(event('waiting', 0, 'expired')), '订阅已过期')
   assert.ok(deliveryIssue(event('waiting', 0, 'expired')))
   assert.ok(!deliveryIssue(event('waiting')))

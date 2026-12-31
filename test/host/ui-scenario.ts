@@ -13,7 +13,7 @@ async function onboard(page: any, firstVisit = false) {
       .click()
   const choose = page.getByText(/^(添加 API Key|Add API key)$/i).first()
   if (
-    await choose.waitFor({ timeout: 3500 }).then(
+    await choose.waitFor({ timeout: firstVisit ? 15000 : 3500 }).then(
       () => true,
       () => false,
     )
@@ -104,7 +104,11 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
   await control('add').click()
   const keyField = input('key')
   assert.equal(await keyField.getAttribute('type'), 'password')
-  assert.equal(await input('autoStart').isChecked(), false)
+  assert.equal(await input('autoStart').isChecked(), true)
+  assert.equal(await input('immediate').isChecked(), true)
+  assert.equal(await control('save').innerText(), '创建连接')
+  await input('autoStart').uncheck()
+  await input('immediate').uncheck()
   assert.equal(await panel.locator('select[name=access],select[name=override]').count(), 0)
   assert.equal(await panel.locator('[name=source][value=dedicated]').isChecked(), true)
   assert.equal(await panel.locator('[name=source][value=dsh]').isDisabled(), true)
@@ -136,6 +140,8 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
   assert.ok(await fits(), 'Narrow card overflows')
   await control('edit').click()
   assert.ok(await fits(), 'Narrow form overflows')
+  assert.equal(await input('immediate').count(), 0)
+  assert.equal(await control('save').innerText(), '保存更改')
   assert.equal(await control('tab-settings').getAttribute('aria-pressed'), 'true')
   await control('tab-work').click()
   assert.equal(await control('tab-work').getAttribute('aria-pressed'), 'true')
@@ -160,6 +166,7 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
   await control('discard').click()
   await control('tab-work').click()
   await panel.getByText(/还没有工作记录/).waitFor()
+  await panel.getByText(/连接已断开/).waitFor()
   await control('tab-diagnostics').click()
   await panel.getByText('调用记录', { exact: true }).waitFor()
   await capture('04-diagnostics')

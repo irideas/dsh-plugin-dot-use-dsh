@@ -5,7 +5,8 @@ export type Summary = {
   order: number
   status: Status
   revision: string
-  scopeLabel: string
+  workspaceCount: number
+  includeFuture: boolean
   attention: number | null
   workRevision: number | null
   updatedAt?: string
@@ -17,7 +18,6 @@ export type Connection = Summary & {
   source: 'dedicated' | 'dsh'
   scope: 'selected' | 'all'
   workspaceIds: string[]
-  includeFuture: boolean
   engineering: boolean
   autoStart: boolean
   enabled: boolean
@@ -33,15 +33,9 @@ export type Connection = Summary & {
 }
 export type Diagnostics = {
   clientVerifiedAt?: string
-  mcp: 'attached' | 'detached'
   lastSuccess?: Audit
   lastFailure?: Audit
   auditUnavailable?: boolean
-  eventsEnabled: boolean
-  verifiedAt?: string
-  receivedAt?: string
-  processedAt?: string
-  userVisible: 'unknown'
 }
 export type ConnectionDetail = {
   connection?: Connection
@@ -166,7 +160,6 @@ export type Event = {
   deliveries: Delivery[]
   truncated: boolean
   receipt?: { outcome: string; at: string }
-  userVisible: 'unknown'
   reportPolicy?: string
 }
 export type Audit = {

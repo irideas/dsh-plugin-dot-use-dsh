@@ -1,3 +1,4 @@
+import { t } from './locale.ts'
 import type { Artifact, ArtifactRead, Job, Page, Work, WorkDetail } from '../src/admin/panel-types.ts'
 import { date, text } from './model.ts'
 import { pager, pages, request, scope, type Nav } from './navigation.ts'
@@ -59,23 +60,25 @@ function Reader({ n, j, item, close }: { n: Nav; j: Job; item: Artifact | Change
   const range =
     page?.text !== undefined
       ? diff
-        ? '从第 ' + (offset + 1) + ' 行起'
-        : '字节 [' + page.start + ', ' + page.end + ') / ' + page.total
+        ? t('artifact.line', { line: offset + 1 })
+        : t('artifact.range', { start: page.start, end: page.end, total: page.total })
       : ''
   return h(
     Dialog,
     { title: text(diff ? item.path : item.title), onClose: close },
-    fields(['来源', text(j.title)], ['委派号', j.jobId], ['版本', item.revision]),
+    fields(
+      [t('artifact.source'), text(j.title)],
+      [t('taskId'), j.jobId],
+      [t('artifact.version'), item.revision],
+    ),
     page
       ? page.text === undefined
-        ? message('此版仅保留摘要。可在工作中核对其他修订。')
+        ? message(t('artifact.summaryOnly'))
         : group(
-            page.stale ? message('当前文件已变化，以下为历史差异。') : null,
-            spread(fine(range), copy('复制本页' + (diff ? '差异' : '原文'), page.text)),
+            page.stale ? message(t('artifact.stale')) : null,
+            spread(fine(range), copy(t(diff ? 'artifact.copyDiff' : 'artifact.copyText'), page.text)),
             h('pre', { key: offset, tabIndex: 0 }, page.text),
-            page.truncated && page.nextOffset === undefined
-              ? fine('差异不完整，此版本没有更多可读内容。')
-              : null,
+            page.truncated && page.nextOffset === undefined ? fine(t('artifact.truncated')) : null,
             offsetPager(stack, page.nextOffset, turn),
           )
       : pending(result),
@@ -107,24 +110,28 @@ function Evidence({ n, j }: { n: Nav; j: Job }) {
               'div',
               { className: 'dw-line', key: a.artifactId + a.revision },
               spread(
-                h('strong', null, a.kind === 'result' ? '原文 · ' : '文件 · ', text(a.title)),
+                h(
+                  'strong',
+                  null,
+                  a.kind === 'result' ? t('artifact.text') : t('artifact.file'),
+                  text(a.title),
+                ),
                 a.readable
-                  ? button('read-artifact', '查看原文', () => set(a))
-                  : badge('attention', '此版仅保留摘要'),
+                  ? button('read-artifact', t('artifact.read'), () => set(a))
+                  : badge('attention', t('artifact.summary')),
               ),
               fine(
                 date(a.createdAt),
                 ' · ',
-                a.bytes != null ? a.bytes + ' 字节 · ' : '',
-                '修订 ',
-                a.revision,
+                a.bytes != null ? t('artifact.bytes', { count: a.bytes }) : '',
+                t('revision', { revision: a.revision }),
               ),
               fine(text(a.source, 450)),
-              a.availability === 'unverified' ? fine('读取时重新核对版本。') : null,
+              a.availability === 'unverified' ? fine(t('artifact.recheck')) : null,
               a.summary && fine(text(a.summary, 500)),
             ),
           ),
-          !review.value.items.length ? fine('暂无可取回的成果。') : null,
+          !review.value.items.length ? fine(t('artifact.unavailable')) : null,
           offsetPager(files, review.value.nextOffset, turnFiles),
         )
       : pending(review),
@@ -135,13 +142,20 @@ function Evidence({ n, j }: { n: Nav; j: Job }) {
               'div',
               { className: 'dw-line', key: c.changeId },
               spread(
-                h('strong', null, '差异 · ', text(c.path)),
-                c.available ? button('read-diff', '查看差异', () => set(c)) : fine('此版仅保留摘要'),
+                h('strong', null, t('artifact.diff'), text(c.path)),
+                c.available
+                  ? button('read-diff', t('artifact.readDiff'), () => set(c))
+                  : fine(t('artifact.summary')),
               ),
-              fine(c.stale ? '文件已变化 · ' : '', text(c.source), ' · 修订 ', c.revision),
+              fine(
+                c.stale ? t('artifact.changed') : '',
+                text(c.source),
+                ' · ',
+                t('revision', { revision: c.revision }),
+              ),
             ),
           ),
-          changes.value.partial ? fine('部分改动无法核对，不能据此判断完整性。') : null,
+          changes.value.partial ? fine(t('artifact.partial')) : null,
           offsetPager(diffs, changes.value.nextOffset, turnDiffs),
         )
       : pending(changes),
@@ -163,13 +177,13 @@ function Bundle({ n, row }: { n: Nav; row: Work }) {
         'div',
         { className: 'dw-line', key: j.jobId },
         spread(
-          group(h('strong', null, text(j.title)), fine(j.jobId, j.archived ? ' · 已归档' : '')),
+          group(h('strong', null, text(j.title)), fine(j.jobId, j.archived ? t('archivedSuffix') : '')),
           box(
             'flow',
             badge(j.status),
             button(
               'versions',
-              n.page.expanded === j.jobId ? '收起' : '查看版本和依据',
+              n.page.expanded === j.jobId ? t('collapse') : t('artifact.versions'),
               () => n.change({ expanded: n.page.expanded === j.jobId ? undefined : j.jobId }),
               'link',
             ),
@@ -187,15 +201,15 @@ export function Artifacts(n: Nav) {
   const selected = n.page.selected ?? data?.items[0]?.workId
   return section(
     spread(
-      title('成果与变更'),
+      title(t('artifact.heading')),
       search(
         n.page.query,
-        '搜索成果',
+        t('artifact.search'),
         (query) => n.change({ query, cursors: [], selected: undefined, expanded: undefined }, true),
-        '工作标题、委派号或会话号',
+        t('artifact.query'),
       ),
     ),
-    fine('读取原文时核对版本，历史差异不代表当前文件。'),
+    fine(t('artifact.notice')),
     data
       ? group(
           ...data.items.map((w) =>
@@ -213,7 +227,12 @@ export function Artifacts(n: Nav) {
                 },
                 group(
                   h('strong', null, text(w.title)),
-                  fine(text(w.workspaceName), ' · ', w.jobCount, ' 项委派', w.archived ? ' · 已归档' : ''),
+                  fine(
+                    text(w.workspaceName),
+                    ' · ',
+                    t('tasks', { count: w.jobCount }),
+                    w.archived ? t('archivedSuffix') : '',
+                  ),
                 ),
                 badge(w.phase, workLabel(w)),
                 h('span', null, w.workId === selected ? '−' : '＋'),
@@ -221,7 +240,7 @@ export function Artifacts(n: Nav) {
               w.workId === selected ? h(Bundle, { n, row: w }) : null,
             ),
           ),
-          !data.items.length ? fine('没有匹配的成果记录。') : null,
+          !data.items.length ? fine(t('artifact.empty')) : null,
         )
       : pending(result),
     pages(n, data?.nextCursor),

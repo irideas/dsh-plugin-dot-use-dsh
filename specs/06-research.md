@@ -1,5 +1,7 @@
 # 06　技术依据与核查记录
 
+中文 · [English](06-research.en.md)
+
 [总览](../README.md) · [架构](02-architecture.md) · [工具表](03-contracts.md) · [部署与升级](05-operations.md) · [Backlog](backlog.md)
 
 核查日期 2026-12-29。以下把上游文档、当前已安装包源码、历史实验和拟实现能力分开。GitHub 的 master 与 main 会变，实际开发以精确发布包、锁文件和独立联调为准。找到方法签名只证明存在接入点，尚不能证明 Web profile 注入成功、权限正确或 ChatGPT Dots 已可调用。文中 A 编号对应[基线验收](04-delivery.md)。
@@ -9,7 +11,7 @@
 原项目 [oxmumu3/dot-dsh-connector 的 MCP 注册表](https://github.com/oxmumu3/dot-dsh-connector/blob/d4b0ddcef02a7a6544f31cadc2bc40f3fd107983/src/mcp.js) 已与 DSH 工作区的源码提交 d4b0ddcef02a7a6544f31cadc2bc40f3fd107983 对照。该文件声明 MCP 服务版本 0.6.0-preview.25。第 6–12 行是五个受限示例工具，第 17–22 行是六个 Harness 读取工具，第 25–32 行是八个原生任务工具。注册时依据 fixtureTasks、harnessRead、harnessExecution 分组装配。源码所有定义的数量、某连接暴露的数量和生产可用的数量是三个口径。
 
 - [读取说明](https://github.com/oxmumu3/dot-dsh-connector/blob/main/docs/harness-read-usage.md)对应连接、工作区、会话与文件。新设计额外提供按消息内容检索、按路径找文件、回看变更。
-- [原生执行说明](https://github.com/oxmumu3/dot-dsh-connector/blob/main/docs/native-execution-usage.md)对应使用 DSH 模型、工具、权限、执行状态和同会话继续。本版只在完成后续做，另两种追加语义列入 Backlog。
+- [原生执行说明](https://github.com/oxmumu3/dot-dsh-connector/blob/main/docs/native-execution-usage.md)对应使用 DSH 模型、工具、权限、执行状态和同会话继续。本版支持完成后续做，也可以在执行中先排队，待前项完成再投递。
 - [远程交互说明](https://github.com/oxmumu3/dot-dsh-connector/blob/main/docs/remote-interactions.md)对应问题和操作批准。迁移到 Linux Web 需要确认哪个组件持有答复权。
 - 本项目从空白插件实现。Linux 服务器以驻留 Host 工作，桌面账户引导、Mac 辅助程序、旧连接复用与示例项目的重复入口不在本次对齐范围。
 

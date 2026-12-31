@@ -1,5 +1,7 @@
 # 安全与问题报告
 
+中文 · [English](SECURITY.en.md)
+
 请通过 [GitHub 私密漏洞报告](https://github.com/irideas/dsh-plugin-dot-use-dsh/security/advisories/new) 联系维护者。请提供受影响的插件、DSH 与 Node.js 版本，用虚构文件和两个示例工作区说明复现步骤、预期边界和实际影响。优先在当前开发基线复现。请勿在公开 Issue 或 PR 发布漏洞细节。
 
 不要附带真实 API Key、登录链接、Webhook 地址、签名、配置库、数据库、会话正文或完整日志。凭据意外暴露时，先在签发方撤销或轮换，再检查访问范围和审计。

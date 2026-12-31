@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 214" role="img" aria-labelledby="title">
+  <title id="title">ChatGPT Dots ↔ OpenAI Tunnel ↔ dot-use-dsh ↔ DSH</title>
+  <rect width="900" height="214" rx="18" fill="#f6f8fc"/>
+  <rect x="398" y="14" width="486" height="186" rx="14" fill="#e5eefc" stroke="#cdddf9"/>
+  <g font-family="system-ui, sans-serif" text-anchor="middle" fill="#132842">
+    <text x="641" y="44" font-size="17" font-weight="600" fill="#325eac">DeepSeek Harness Web</text>
+    <g fill="#fff" stroke="#cbd6e6">
+      <rect x="22" y="62" width="192" height="111" rx="12"/>
+      <rect x="423" y="62" width="178" height="111" rx="12"/>
+      <rect x="665" y="62" width="196" height="111" rx="12"/>
+    </g>
+    <path d="M224 118h187m-178-8-9 8 9 8m169-16 9 8-9 8m211-8h40m-32-8-9 8 9 8m23-16 9 8-9 8" fill="none" stroke="#4474c8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <g font-size="20" font-weight="650">
+      <text x="118" y="111">ChatGPT Dots</text>
+      <text x="512" y="111" fill="#225bc1">dot-use-dsh</text>
+      <text x="763" y="111">DSH Agent</text>
+    </g>
+    <g font-size="16" fill="#435c79">
+      <text x="118" y="141">交办与汇报</text>
+      <text x="317" y="103" font-weight="600">OpenAI Tunnel</text>
+      <text x="317" y="145">私有隧道</text>
+      <text x="512" y="141">连接与任务管理</text>
+      <text x="763" y="141">工作区与会话</text>
+    </g>
+  </g>
+</svg>

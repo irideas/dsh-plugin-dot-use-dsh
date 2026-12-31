@@ -1,6 +1,8 @@
 # 参与 dot-use-dsh
 
-先看[产品边界](specs/01-product.md)和[一组完整请求](specs/v0.6/README.md)。遇到问题请用 [Issues](https://github.com/irideas/dsh-plugin-dot-use-dsh/issues) 提供可复现的最小样例。涉及授权绕过、数据或凭据泄露时请走[私密报告](SECURITY.md)。
+中文 · [English](CONTRIBUTING.en.md)
+
+先看[产品边界](specs/01-product.md)和[一组完整请求](specs/v0.7/README.md)。遇到问题请用 [Issues](https://github.com/irideas/dsh-plugin-dot-use-dsh/issues) 提供可复现的最小样例。涉及授权绕过、数据或凭据泄露时请走[私密报告](SECURITY.md)。
 
 ## 本地检查
 

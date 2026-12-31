@@ -77,7 +77,7 @@ export async function fixtureScenario({ stage, ctx, endpoint, token, workspaceId
       await call('start_task', { ...firstTask, task: 'another task' }, 'ID_CONFLICT')
       const first = await finish(job_id)
       assert.equal(first.notifications.event, 'work.completed')
-      assert.equal(first.notifications.dot_trigger, 'unverified')
+      assert.equal(first.notifications.dot_trigger, undefined)
       assert.deepEqual(first.notifications.deliveries, [])
       assert.deepEqual((await call('overview', { work_id })).notifications, first.notifications)
       assert.deepEqual(

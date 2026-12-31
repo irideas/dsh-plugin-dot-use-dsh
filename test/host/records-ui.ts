@@ -63,7 +63,7 @@ async function examples(home: string, root: string, workspace: string, ids: stri
             ? work
             : {
                 context_update: { objective: '新人培训题库' },
-                report_policy: 'all',
+                report_policy: 'each',
                 expected_jobs: tasks.length,
               }),
         })
@@ -138,6 +138,8 @@ export async function exerciseRecords(
   const rows = panel.locator('[data-connection]')
   const add = async (i: number, name: string) => {
     await control('add').click()
+    await input('immediate').uncheck()
+    await input('autoStart').uncheck()
     await input('name').fill(name)
     await input('tunnelId').fill('tunnel_fixture_secondary_' + i)
     await input('key').fill(key + '-' + i)
@@ -298,7 +300,9 @@ export async function exerciseRecords(
   await control('tab-events').click()
   await panel.getByLabel('搜索通知').fill('work.completed')
   await panel.locator('.dw-record-head').filter({ hasText: '接口测试' }).click()
-  await find('调用方确认处理')
+  await find('客户端已处理')
+  assert.equal(await panel.getByText(/对话是否显示/).count(), 0)
+  await find('投递详情')
   await capture('08-delivery')
   await page.setViewportSize({ width: 390, height: 820 })
   await page.emulateMedia({ colorScheme: 'dark' })
@@ -315,6 +319,67 @@ export async function exerciseRecords(
     el.scrollTop = el.scrollHeight
   })
   await capture('10-calls')
+  async function switchLanguage(en: boolean) {
+    const mac = await page.evaluate(() => navigator.platform.includes('Mac'))
+    await page.keyboard.press((mac ? 'Meta' : 'Control') + '+Alt+Comma')
+    await page.getByRole('button', { name: en ? '中文' : 'English', exact: true }).click({ timeout: 4000 })
+    await page
+      .getByText(en ? 'English' : '中文', { exact: true })
+      .last()
+      .click()
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: en ? 'Dot connections' : 'Dot 连接', exact: true }).waitFor()
+    assert.equal(await panel.count(), 1)
+  }
+  await switchLanguage(true)
+  await control('tab-work').click()
+  await find('SQL 查询')
+  assert.equal(await control('tab-work').innerText(), 'Work')
+  await panel.locator('.dw-scroll').evaluate((el: HTMLElement) => {
+    el.scrollTop = 0
+  })
+  await capture('07-work.en')
+  await control('tab-events').click()
+  await find('Processed by client')
+  await capture('08-delivery.en')
+  await page.setViewportSize({ width: 390, height: 820 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await capture('09-delivery-mobile.en')
+  assert.ok(
+    await panel.locator('.dw-scroll').evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1),
+  )
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await control('tab-artifacts').click()
+  await control('versions').last().waitFor()
+  if ((await control('versions').last().innerText()) !== 'Collapse') await control('versions').last().click()
+  await control('read-artifact').first().click()
+  await panel.locator('pre').waitFor()
+  await capture('11-artifact.en')
+  await page.keyboard.press('Escape')
+  await control('tab-diagnostics').click()
+  await panel.locator('.dw-record-head').filter({ hasText: 'harness_read_result' }).waitFor()
+  await capture('10-calls.en')
+  await control('tab-guide').click()
+  assert.equal(await rows.count(), 0)
+  await capture('05-guide.en')
+  await control('tab-guide').click()
+  await control('tab-settings').click()
+  await control('edit').click()
+  assert.equal(await input('name').inputValue(), '团队 · 主通道')
+  await control('discard').click()
+  await switchLanguage(false)
+  await control('tab-events').click()
+  await find('客户端已处理')
+  await control('result').click()
+  await control('read-artifact').first().waitFor()
+  assert.match(
+    await panel
+      .locator('.dw-line:has([data-action=read-artifact])')
+      .first()
+      .innerText(),
+    /接口测试/,
+  )
   for (let i = 3; i < 12; i++)
     await add(
       i,
@@ -334,6 +399,9 @@ export async function exerciseRecords(
   await rows.first().press('End')
   assert.equal(await rows.last().getAttribute('aria-selected'), 'true')
   await capture('12-tabs')
+  await switchLanguage(true)
+  await capture('12-tabs.en')
+  await switchLanguage(false)
   await page.setViewportSize({ width: 390, height: 820 })
   await page.emulateMedia({ colorScheme: 'dark' })
   await control('find').click()

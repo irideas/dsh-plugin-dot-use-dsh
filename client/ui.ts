@@ -1,5 +1,6 @@
+import { t, language, helpPath } from './locale.ts'
 import { icon as renderIcon, type Glyph } from './icon.ts'
-import { errorMessage, stateName, text } from './model.ts'
+import { errorCode, errorMessage, stateName, text } from './model.ts'
 
 export type Call = (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>
 type SetState<T> = (value: T | ((before: T) => T)) => void
@@ -40,7 +41,12 @@ export const message = (content: string, danger = false) =>
   content ? h('div', { role: danger ? 'alert' : 'status', className: 'dw-message' }, content) : null
 const docs = 'https://github.com/irideas/dsh-plugin-dot-use-dsh/blob/main/docs/'
 export const link = (label: string, path: string) =>
-  h('a', { href: docs + path, target: '_blank', rel: 'noopener noreferrer' }, label, icon('outside', 13))
+  h(
+    'a',
+    { href: docs + helpPath(path), target: '_blank', rel: 'noopener noreferrer' },
+    label,
+    icon('outside', 13),
+  )
 
 export function fields(...rows: any[][]) {
   return h(
@@ -67,8 +73,8 @@ export function badge(status: string, label = stateName(status)) {
 }
 
 export function timestamp(at?: string | null) {
-  if (!at || !Number.isFinite(Date.parse(at))) return '未知'
-  return new Date(at).toLocaleString('zh-CN', {
+  if (!at || !Number.isFinite(Date.parse(at))) return t('unknown')
+  return new Date(at).toLocaleString(language(), {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -80,7 +86,7 @@ export function timestamp(at?: string | null) {
 }
 
 export function Copy({ label, value }: { label: string; value: string }) {
-  const [result, setResult] = useState('')
+  const [result, setResult] = useState<'' | 'copied' | 'copyFailed'>('')
   useEffect(() => {
     if (!result) return
     const timer = setTimeout(() => setResult(''), 3000)
@@ -94,15 +100,15 @@ export function Copy({ label, value }: { label: string; value: string }) {
       onClick: async () => {
         try {
           await navigator.clipboard.writeText(value)
-          setResult('已复制')
+          setResult('copied')
         } catch {
-          setResult('无法写入剪贴板，请手动复制')
+          setResult('copyFailed')
         }
       },
       'aria-live': 'polite',
     },
     icon('copy', 14),
-    result || label,
+    result ? t(result) : label,
   )
 }
 export function copy(label: string, value: string) {
@@ -144,16 +150,19 @@ export function useLoad<T>(
         if (!signal.aborted) set({ key, value })
       },
       (e) => {
-        if (!signal.aborted) set({ key, error: errorMessage(e) })
+        if (!signal.aborted) set({ key, error: errorCode(e) })
       },
     )
     return () => controller.abort()
   }, [call, key])
   return { ...(data.key === key ? data : {}), retry: () => retry((v) => v + 1) }
 }
-export function pending<T>(result: Loaded<T>, label = '正在读取…') {
+export function pending<T>(result: Loaded<T>, label = t('loading')) {
   return result.error
-    ? group(message(result.error, true), box('flow', button('retry', '重新读取', result.retry, '', 'reload')))
+    ? group(
+        message(errorMessage(result.error), true),
+        box('flow', button('retry', t('reload'), result.retry, '', 'reload')),
+      )
     : h('div', { className: 'dw-fine', role: 'status' }, label)
 }
 export function Dialog({
@@ -198,7 +207,7 @@ export function Dialog({
           {
             type: 'button',
             className: 'dw-button flat',
-            'aria-label': '关闭',
+            'aria-label': t('close'),
             onClick: onClose,
             disabled: locked,
           },

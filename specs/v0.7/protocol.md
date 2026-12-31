@@ -1,5 +1,7 @@
 # 工具以外的 MCP 能力
 
+中文 · [English](protocol.en.md)
+
 | 需要解决的问题 | 入口 | 当前行为 |
 |---|---|---|
 | 交办、续做、答疑、撤销和查询 | `tools/list`、`tools/call` | [24 项工具](../03-contracts.md)。只有上下文目录时只提供适用的读取入口 |
@@ -81,11 +83,11 @@ console.log(page.revision, page.start_byte, page.end_byte, page.has_more)
 
 对一组并行任务，用回执中每个 `items[].job_id` 分别订阅。需要汇总时，收到事件后调用 `harness_overview`，核对 `group_finished`、`completed`、`failed` 和 `cancelled`。事件范围见[七类可订阅事件](../03-contracts.md#七事件与订阅契约)。
 
-同一批可同时订阅完成、失败和取消。假如甲题已成功，仍可登记它的失败订阅。该订阅正常结束，不发送虚假的失败通知。甲题的完成事件按原事件号补发，乙题的订阅可以继续。诊断页可搜索具体事件名，如 `work.failed`。
+同一批可同时订阅完成、失败和取消。假如甲题已成功，仍可登记它的失败订阅。该订阅正常结束，不发送虚假的失败通知。甲题的完成事件按原事件号补发，乙题的订阅可以继续。
 
 `harness_overview` 首次返回 `changes_cursor`，后续带回同一范围的游标取事件增量，`changes_truncated` 表示仍有下一页。游标有效期 7 天。`since` 使用 `next_cursor` 翻工作列表，两种游标不能互换。过期或权限变化时重新读取概览。`harness_wait_tasks` 仅短时等待，超时不会停止实际工作。
 
-接到回调后，调用方可按原 `eventId`、`job_id` 和 `work_revision` 登记已处理、合并或忽略过期事件。`harness_acknowledge_event` 要求已记录对应平台接收，并在事件发生后 7 天内提交。回调与回执可能有先后差异。插件本地无法观察平台调度和消息展示。`notifications.dot_trigger` 固定为 `unverified`，`user_visible` 固定为 `unknown`。即使已有处理回执，也不据此断言用户看到了消息。[如何判断事件是否触发了回复](../../docs/openai/clients.md#delivery)
+接到回调后，调用方可按原 `eventId`、`job_id` 和 `work_revision` 登记已处理、合并或忽略过期事件。`harness_acknowledge_event` 要求已记录对应平台接收，并在事件发生后 7 天内提交。回调与回执可能有先后差异。管理页只列实际记录的时间和 OpenAI 接收情况，有客户端回执才展示。插件无法观察对话中的显示情况。回执也不能证明用户已读。[如何判断事件是否触发了回复](../../docs/openai/clients.md#delivery)
 
 ## 互操作边界
 

@@ -1,36 +1,58 @@
 {
   "name": "dot-use-dsh",
-  "version": "0.6.0",
-  "private": true,
+  "version": "0.7.0",
   "type": "module",
   "main": "./dist/index.js",
   "files": [
     "dist",
     "README.md",
+    "README.en.md",
     "CHANGELOG.md",
+    "CHANGELOG.en.md",
     "CONTRIBUTING.md",
+    "CONTRIBUTING.en.md",
     "SECURITY.md",
+    "SECURITY.en.md",
     "docs/getting-started.md",
+    "docs/getting-started.en.md",
     "docs/openai",
     "docs/images",
     "docs/screenshots/calls.png",
+    "docs/screenshots/calls.en.png",
     "docs/screenshots/delivery-mobile.png",
+    "docs/screenshots/delivery-mobile.en.png",
     "docs/screenshots/delivery.png",
+    "docs/screenshots/delivery.en.png",
     "docs/screenshots/guide.png",
+    "docs/screenshots/guide.en.png",
     "docs/screenshots/work.png",
+    "docs/screenshots/work.en.png",
     "docs/operation.md",
+    "docs/operation.en.md",
     "docs/tunnel.md",
+    "docs/tunnel.en.md",
     "docs/acceptance.md",
+    "docs/acceptance.en.md",
     "docs/evaluation.md",
+    "docs/evaluation.en.md",
     "specs/01-product.md",
+    "specs/01-product.en.md",
     "specs/02-architecture.md",
+    "specs/02-architecture.en.md",
     "specs/03-contracts.md",
+    "specs/03-contracts.en.md",
     "specs/04-delivery.md",
+    "specs/04-delivery.en.md",
     "specs/05-operations.md",
+    "specs/05-operations.en.md",
     "specs/06-research.md",
+    "specs/06-research.en.md",
     "specs/backlog.md",
-    "specs/v0.6/README.md",
-    "specs/v0.6/protocol.md",
+    "specs/backlog.en.md",
+    "specs/v0.7/README.md",
+    "specs/v0.7/README.en.md",
+    "specs/v0.7/protocol.md",
+    "specs/v0.7/protocol.en.md",
     "config/example.json",
     "cordis.patch.yml",
     "scripts/setup.mjs",
@@ -39,7 +61,11 @@
     "scripts/tunnel-download.mjs",
     "LICENSE",
     "docs/screenshots/tabs.png",
-    "docs/screenshots/artifact.png"
+    "docs/screenshots/tabs.en.png",
+    "docs/screenshots/artifact.png",
+    "docs/screenshots/artifact.en.png",
+    "locale/zh.json",
+    "locale/en.json"
   ],
   "engines": {
     "node": ">=24.22.0",
@@ -75,6 +101,7 @@
     "@deepseek-ai/dsh-agent": "0.2.2-rc.5",
     "@deepseek-ai/dsh-agent-preset-registry": "0.2.2-rc.5",
     "@deepseek-ai/dsh-app-boot": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-locale": "0.2.2-rc.5",
     "@deepseek-ai/dsh-permission-presets": "0.2.2-rc.5",
     "@deepseek-ai/dsh-subprocess": "0.2.2-rc.5",
     "@deepseek-ai/dsh-subprocess-local": "0.2.2-rc.5",
@@ -100,7 +127,8 @@
         "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-ui-sidebar",
         "@deepseek-ai/dsh-client-ui-workspace",
-        "@deepseek-ai/dsh-client-ui-plugin-manager"
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-locale"
       ],
       "platform": "web"
     }
@@ -110,7 +138,8 @@
   "exports": {
     ".": "./dist/index.js",
     "./client": "./dist/client.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
   },
   "repository": {
     "type": "git",
@@ -119,5 +148,16 @@
   "bugs": {
     "url": "https://github.com/irideas/dsh-plugin-dot-use-dsh/issues"
   },
-  "homepage": "https://github.com/irideas/dsh-plugin-dot-use-dsh#readme"
+  "homepage": "https://dot-use-dsh.irideas.pro/",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "chatgpt-dots",
+    "mcp",
+    "tunnel"
+  ]
 }
