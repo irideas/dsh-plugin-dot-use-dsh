@@ -10,6 +10,12 @@
 - Distinguish pending jobs, queued follow-ups and missing assignments. Keep answers and request IDs until submission is confirmed.
 - Compare execution history, subscription state at enqueue, platform acceptance and client receipts in Notifications.
 
+## Workspace scope and history
+
+A successful save returns the new connection revision. Opening Work must issue a fresh `works.page` request with that revision, even if the previous list was empty. Work, results, notifications and calls restart at page one. Selections, details and cursors from the old revision expire. Other connections keep their own position.
+
+Tabs on the same origin signal changes without sharing data. Each tab reads its own authorized view, checks again on focus and polls as a fallback. Editors retain drafts. The server rejects stale saves.
+
 ## Connect
 
 Follow [setup](../../docs/getting-started.en.md), then call `harness_list_workspaces` from ChatGPT Dots. Choose a workspace with `can_dispatch=true` and copy its ID.

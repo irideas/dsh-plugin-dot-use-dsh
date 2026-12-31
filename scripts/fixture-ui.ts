@@ -115,6 +115,7 @@ const key = 'sk-fixture-' + randomBytes(32).toString('hex')
 async function exercise() {
   const runtimeEnv = {
     ...env,
+    SSH_CONNECTION: '127.0.0.1 51001 127.0.0.1 22',
     DOT_USE_DSH_TUNNEL_PROXY: 'http://127.0.0.1:8181',
     NODE_USE_ENV_PROXY: '1',
     HTTP_PROXY: 'http://127.0.0.1:1',

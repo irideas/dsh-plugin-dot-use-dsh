@@ -63,7 +63,7 @@ export const panelStyle = `
 [data-dot-panel] .dw-message[role=alert] {color:var(--dw-red)}
 [data-dot-panel] .dw-empty {padding:20px 16px;text-align:center;display:flex;align-items:center;flex-direction:column;gap:9px}
 [data-dot-panel] .dw-empty p {max-width:500px;text-wrap:balance}
-[data-dot-panel] .dw-feature {border-radius:13px;background:color-mix(in srgb,var(--dw-brand) 9%,transparent);color:var(--dw-brand);width:42px;height:42px;display:grid;place-items:center}
+[data-dot-panel] .dw-feature {width:42px;height:42px;display:grid;place-items:center}
 [data-dot-panel] label {margin:0}
 [data-dot-panel] .dw-field {display:flex;flex-direction:column;gap:5px}
 [data-dot-panel] .dw-label {font-weight:500}
@@ -91,7 +91,7 @@ export const panelStyle = `
 [data-dot-page] .dw-head {padding-top:clamp(14px,3cqi,32px);display:flex;flex-direction:column;gap:24px}
 [data-dot-page] .dw-heading {gap:10px}
 [data-dot-page] h2 {color:var(--dw-fg);margin:0;font:inherit;font-weight:650;font-size:21px;letter-spacing:-.02em}
-[data-dot-page] .dw-heading .dw-feature {width:34px;height:34px;border-radius:10px}
+[data-dot-page] .dw-heading .dw-feature {width:34px;height:34px}
 [data-dot-page] .dw-count {font-size:12px;color:var(--dw-muted);font-variant-numeric:tabular-nums}
 [data-dot-page] .dw-tabs {gap:24px;font-size:14px}
 [data-dot-page] .dw-tabs button {padding-block:0 11px}

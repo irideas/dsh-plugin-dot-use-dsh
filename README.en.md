@@ -2,21 +2,15 @@
 
 [中文](README.md) · English
 
-<h1><a href="https://dot-use-dsh.irideas.pro/en/"><img src="site/icon.svg" width="38" alt=""></a> dot-use-dsh</h1>
+<h1><a href="https://dot-use-dsh.irideas.pro/en/"><img src="site/logo.png" width="52" height="52" align="middle" alt=""></a> dot-use-dsh</h1>
 
 <p><strong>Give your Dot a task. Run it in your DSH workspace.</strong></p>
-
-<p>
-  <a href="https://learn.chatgpt.com/docs/dots"><img src="docs/images/conversation.svg" width="22" alt=""> ChatGPT Dots</a>
-  &nbsp; ↔ &nbsp;
-  <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="docs/images/deepseek-harness.svg" width="26" alt=""> DeepSeek Harness</a>
-</p>
 
 [Website](https://dot-use-dsh.irideas.pro/en/) · [Setup guide](docs/getting-started.en.md) · [npm](https://www.npmjs.com/package/dot-use-dsh) · [Releases](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/latest) · [Changelog](CHANGELOG.en.md) · [MIT](LICENSE)
 
 </div>
 
-**dot-use-dsh** is a DeepSeek Harness (DSH) Web plugin. Your Dot can delegate tasks in parallel, retrieve full results and hand them off to another session.
+**dot-use-dsh** connects [ChatGPT Dots](https://learn.chatgpt.com/docs/dots) to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) Web. Your Dot can delegate tasks in parallel, retrieve full results and hand them off to another session.
 
 ## 🚀 Quick start
 

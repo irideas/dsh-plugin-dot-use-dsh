@@ -52,7 +52,7 @@ const snap: ConnectionDetail = {
   connection,
   key: { configured: true, source: 'project-env' },
   workspaces: [{ id: 'private-space', path: '/private/path', name: 'private-space' }],
-  version: '0.8.1',
+  version: '0.8.2',
   clientVersion: '0.0.23',
   platform: 'linux-x64',
   auditDisabled: false,
@@ -116,7 +116,7 @@ test('the visible diagnostic summary excludes arbitrary text, IDs, paths, proxy 
   for (const term of [
     at,
     'linux-x64',
-    '0.8.1',
+    '0.8.2',
     '0.0.23',
     '启动目录',
     '检查通过',

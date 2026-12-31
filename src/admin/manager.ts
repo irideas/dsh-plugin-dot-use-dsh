@@ -369,7 +369,7 @@ export class Manager {
     return { id }
   }
   private async change(action: string, p: Data) {
-    if (action === 'save') return this.save(p)
+    if (action === 'save') return { ...(await this.save(p)), snapshot: this.snapshot() }
     const c = this.configs.find((v) => v.id === p.id)
     const entry = c && this.live.get(c.id)
     if (!c || !entry) throw new Fault('NOT_FOUND')
@@ -398,10 +398,18 @@ export class Manager {
     return { id: c.id }
   }
 
+  private snapshot() {
+    return { observedAt: new Date().toISOString(), connections: this.configs.map((c) => this.summary(c)) }
+  }
+
   async call(action: string, p: Data = {}, signal?: AbortSignal): Promise<Data> {
     signal?.throwIfAborted()
-    if (action === 'connections.summary')
-      return { observedAt: new Date().toISOString(), connections: this.configs.map((c) => this.summary(c)) }
+    if (action === 'connections.summary') {
+      // A saved scope and the retiring tunnel must never appear as one connection revision.
+      if (this.configs.some((c) => this.live.get(c.id)?.retired !== false)) await this.changes
+      signal?.throwIfAborted()
+      return this.snapshot()
+    }
     if (action === 'connection.detail') return this.detail(p)
     if (
       [

@@ -62,6 +62,7 @@ writeFileSync(
   `window.__ModuleLoader__.load({
   id:${JSON.stringify(name)},
   factory(require){
+    const dotUseDshLogo = 'data:image/png;base64,${readFileSync('site/icon.png').toString('base64')}'
     const modules = {${modules.join(',\n')}}
     const cache = new Map()
     function load(id){

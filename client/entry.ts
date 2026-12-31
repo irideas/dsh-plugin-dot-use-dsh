@@ -29,13 +29,13 @@ export async function apply(ctx: any) {
       const sessions = sessionAccess(child)
       const Page = () => renderPanel(call, sessions)
       const Shortcut = () => renderShortcut(React, call, () => child.layout.selectPanel(id))
-      const LinkIcon = ({ size }: { size: number }) => icon(React, 'link', size)
+      const ProjectIcon = ({ size }: { size: number }) => icon(React, 'logo', size)
 
       slots.inject('main', () => slots.register({ name: 'main', key: id, locale: localeNamespace }, Page))
       slots.inject('sidebar.panellist', () =>
         slots.register(
           { name: 'sidebar.panellist', id, order: 20, label: () => t('panel'), locale: localeNamespace },
-          LinkIcon,
+          ProjectIcon,
         ),
       )
       slots.inject('plugins.bundle.config', () =>

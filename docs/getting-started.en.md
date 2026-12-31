@@ -11,7 +11,7 @@ If you already have a connection, [check access](openai/configure-chatgpt.en.md#
 Use [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web `0.2.2-rc.5`, Node.js ≥ 24.22.0 and pnpm on Linux or macOS (x64 or arm64).
 
 1. For a new installation, run `dsh web` in an empty directory named **Practice** and open the sign-in link from the terminal on the same machine. Keep the link private because it contains a token.
-2. Add `dot-use-dsh@0.8.1` under **Plugins** in DSH Web. For CLI or archive installation, follow the [installation and upgrade guide](operation.en.md#install).
+2. Add `dot-use-dsh@0.8.2` under **Plugins** in DSH Web. For CLI or archive installation, follow the [installation and upgrade guide](operation.en.md#install).
 3. Click **Choose workspace**, add the **Practice** directory and select it. Open **Dot connections** in the sidebar or under **More**.
 
 <a id="dsh"></a>

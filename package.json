@@ -1,6 +1,6 @@
 {
   "name": "dot-use-dsh",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "type": "module",
   "main": "./dist/index.js",
   "files": [
@@ -17,7 +17,8 @@
     "docs/getting-started.en.md",
     "docs/openai",
     "docs/images",
-    "site/icon.svg",
+    "site/icon.png",
+    "site/logo.png",
     "docs/screenshots/tunnel-id.png",
     "docs/screenshots/tunnel-id.en.png",
     "docs/screenshots/diagnostics.png",

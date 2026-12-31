@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { dirname, join, sep } from 'node:path'
-import { realpath, writeFile } from 'node:fs/promises'
+import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { Journal } from '../../src/work/index.ts'
 import { Events } from '../../src/events/index.ts'
 import { pin } from '../../src/policy/config.ts'
@@ -42,17 +42,20 @@ async function examples(home: string, root: string, workspace: string, ids: stri
           : i === 1
             ? ['测试通道 · 复核数据库版本']
             : ['协作组 · 校对术语', '协作组 · 整理附录']
-      if (!i)
-        for (const task of ['发布前检查', '结算异常复盘']) {
-          const job = journal.submit(owner, { ...args, task, request_id: task })
-          journal.claim(job.job_id)
-          journal.observe(job.job_id, {
-            status: 'completed',
-            stage: 'turn_end',
-            seq: 5,
-            result: { text: '复核完成' },
-          })
-        }
+      const extra =
+        i === 0
+          ? ['发布前检查', '结算异常复盘']
+          : Array.from({ length: i === 1 ? 4 : 13 }, (_, j) => '练习 ' + j)
+      for (const task of extra) {
+        const job = journal.submit(owner, { ...args, task, request_id: task })
+        journal.claim(job.job_id)
+        journal.observe(job.job_id, {
+          status: 'completed',
+          stage: 'turn_end',
+          seq: 5,
+          result: { text: '复核完成' },
+        })
+      }
       let work = {}
       for (const task of tasks) {
         const j = journal.submit(owner, {
@@ -100,24 +103,29 @@ async function examples(home: string, root: string, workspace: string, ids: stri
         ).run(connectionId, event.id, j.job_id, event.revision, t + 3)
       }
     }
-    const audit = createAudit(stateDir, ids[0], {}, undefined, [workspace])!
-    try {
-      for (const tool of ['harness_list_sessions', 'harness_read_result'])
-        audit.record(
-          {
-            tool,
-            method: 'tools/call',
-            started: performance.now() - 20,
-            status: 200,
-            isError: tool === 'harness_read_result',
-            code: tool === 'harness_read_result' ? 'SCOPE_DENIED' : undefined,
-          },
-          {},
-          {},
-          'internal',
-        )
-    } finally {
-      audit.close()
+    for (const id of [ids[0], ids[2]]) {
+      const audit = createAudit(stateDir, id, {}, undefined, [workspace])!
+      try {
+        for (const tool of [
+          'harness_list_sessions',
+          ...Array(id === ids[0] ? 1 : 13).fill('harness_read_result'),
+        ])
+          audit.record(
+            {
+              tool,
+              method: 'tools/call',
+              started: performance.now() - 20,
+              status: 200,
+              isError: tool === 'harness_read_result',
+              code: tool === 'harness_read_result' ? 'SCOPE_DENIED' : undefined,
+            },
+            {},
+            {},
+            'internal',
+          )
+      } finally {
+        audit.close()
+      }
     }
   } finally {
     events.close()
@@ -131,6 +139,7 @@ export async function exerciseRecords(
   capture: (s: string) => Promise<void>,
   home: string,
   key: string,
+  openSibling: () => Promise<any>,
   restart: (seed: () => Promise<void>) => Promise<void>,
 ) {
   const control = (action: string) => panel.locator('[data-action="' + action + '"]')
@@ -516,6 +525,107 @@ export async function exerciseRecords(
   )
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.emulateMedia({ colorScheme: 'light' })
+  for (const name of ['alternate', 'sample-a', 'sample-b']) {
+    await mkdir(join(dirname(home), 'home', name))
+    await page.getByRole('button', { name: '添加工作区', exact: true }).click()
+    await page.getByText(name, { exact: true }).first().click()
+    await page.getByRole('button', { name: '打开', exact: true }).last().click()
+    await panel.waitFor({ state: 'detached' })
+    await page.getByRole('button', { name: 'Dot 连接', exact: true }).click()
+    await rows.nth(1).waitFor()
+  }
+  const countWorks = async (n: number) => {
+    if (n)
+      await panel
+        .locator('.dw-items button')
+        .nth(n - 1)
+        .waitFor()
+    else await find('当前范围内没有工作记录')
+    assert.equal(await panel.locator('.dw-items button').count(), n)
+  }
+  const responseFor = (action: string) =>
+    page.waitForResponse(
+      (res: any) => res.url() === rpc && res.request().postDataJSON().payload.args.request.action === action,
+    )
+  const saveScope = async (mode: 'alternate' | 'all' | 'original', expected?: number) => {
+    await control('tab-settings').click()
+    await control('edit').click()
+    await input('workspace').nth(3).waitFor()
+    await input('scope').first().check()
+    const choices = await input('workspace').all()
+    const alternate = (await Promise.all(choices.map((item: any) => item.inputValue()))).find(
+      (id) => id !== workspace,
+    )
+    for (const item of choices)
+      await item.setChecked(
+        mode === 'all' || (await item.inputValue()) === (mode === 'original' ? workspace : alternate),
+      )
+    const [save] = await Promise.all([responseFor('connection.save'), control('save').click()])
+    const saved = (await save.json()).result.value.data
+    const connection = saved.snapshot.connections.find((c: any) => c.id === saved.id)
+    assert.equal(connection.workspaceCount, mode === 'all' ? 4 : 1)
+    await control('edit').waitFor()
+    const [query] = await Promise.all([responseFor('works.page'), control('tab-work').click()])
+    const payload = query.request().postDataJSON().payload.args.request.payload
+    assert.equal(payload.id, saved.id)
+    assert.equal(payload.revision, connection.revision)
+    assert.equal(payload.cursor, undefined)
+    if (expected !== undefined) {
+      const result = (await query.json()).result.value.data
+      assert.equal(result.items.length, expected)
+      await countWorks(expected)
+    }
+  }
+  await rows.nth(1).click()
+  await control('tab-work').click()
+  await countWorks(5)
+  const sibling = await openSibling()
+  try {
+    const mirror = sibling.locator('[data-dot-page]')
+    await mirror.locator('[data-connection]').nth(1).click()
+    await mirror.locator('[data-action=tab-work]').click()
+    const fifth = mirror.locator('.dw-items button').nth(4)
+    await fifth.waitFor()
+    await saveScope('alternate', 0)
+    await mirror.getByText('当前范围内没有工作记录').waitFor({ timeout: 4500 })
+    await saveScope('all', 5)
+    await fifth.waitFor({ timeout: 4500 })
+    assert.equal(await mirror.locator('.dw-items button').count(), 5)
+    await mirror.locator('[data-action=tab-settings]').click()
+    await mirror.locator('[data-action=edit]').click()
+    const draft = mirror.locator('[name=name]')
+    await draft.fill('尚未保存的草稿')
+    await saveScope('alternate', 0)
+    await saveScope('original', 5)
+    assert.equal(await draft.inputValue(), '尚未保存的草稿')
+    await mirror.locator('[data-action=save]').click()
+    await mirror.locator('[role=alert]').first().waitFor()
+    assert.equal(await draft.inputValue(), '尚未保存的草稿')
+  } finally {
+    await sibling.close()
+  }
+  await rows.nth(2).click()
+  await control('tab-work').click()
+  await filter.selectOption('all')
+  const histories = ['work', 'artifacts', 'events', 'diagnostics']
+  for (const tab of histories) {
+    await control('tab-' + tab).click()
+    await control('next').first().click()
+    await find('第 2 页')
+  }
+  await saveScope('alternate')
+  await countWorks(0)
+  await saveScope('original')
+  for (const tab of histories) {
+    await control('tab-' + tab).click()
+    await find('第 1 页')
+    assert.equal(await control('retry').count(), 0)
+  }
+  await rows.nth(1).click()
+  await countWorks(5)
+  console.log(
+    'UI scope: saved revision matched first query, 1/0 → 4/5, same-size replacement and four history pages',
+  )
   for (let i = 11; i > 0; i--) {
     await rows.nth(i).click()
     await control('tab-settings').click()

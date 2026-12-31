@@ -11,7 +11,7 @@
 使用 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web `0.2.2-rc.5`、Node.js ≥ 24.22.0 和 pnpm。支持 Linux 和 macOS 的 x64、arm64。
 
 1. 首次使用时，在一个名为「练习」的空目录中运行 `dsh web`，在本机打开终端给出的登录链接。链接含令牌，请保密。
-2. 在 DSH Web 的「插件」中添加 `dot-use-dsh@0.8.1`。使用命令行或安装包时，按[安装与升级说明](operation.md#install)操作。
+2. 在 DSH Web 的「插件」中添加 `dot-use-dsh@0.8.2`。使用命令行或安装包时，按[安装与升级说明](operation.md#install)操作。
 3. 点「选择工作区」，添加并选中「练习」目录，从侧栏或「更多」打开 **Dot 连接**。
 
 <a id="dsh"></a>

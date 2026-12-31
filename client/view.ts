@@ -30,7 +30,7 @@ import {
 
 const lastConnection = 'dot-use-dsh.connection'
 type Edit = { snap: ConnectionDetail; draft: Draft; dirty: boolean }
-type Location = { view: View; positions: Map<Tab, number> }
+type Location = { revision: string; view: View; positions: Map<Tab, number> }
 function remember(id?: string) {
   try {
     if (id) localStorage.setItem(lastConnection, id)
@@ -63,6 +63,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
   const summary = useRef<AbortController | null>(null)
   const scrolling = useRef<HTMLDivElement | null>(null)
   const memory = useRef(new Map<string, Location>())
+  const channel = useRef<BroadcastChannel | null>(null)
   const mounted = useRef(true)
   const active = useRef<string | undefined | null>(null)
   const loading = useRef(false)
@@ -82,26 +83,35 @@ export function renderPanel(call: Call, sessions: Sessions) {
     fail(undefined)
     tell('')
   }
+  function applySnapshot(snapshot: SummaryList, target?: string | null) {
+    setSyncError('')
+    setList(snapshot)
+    const byId = new Map(snapshot.connections.map((c) => [c.id, c]))
+    for (const [key, location] of memory.current) {
+      if (byId.get(key)?.revision === location.revision) continue
+      memory.current.delete(key)
+      if (active.current === key) {
+        setOrigin(undefined)
+        setView((v) => ({ ...initial(), tab: v.tab }))
+      }
+    }
+    if (active.current === null) {
+      const last = previous()
+      choose(last && byId.has(last) ? last : snapshot.connections[0]?.id)
+    } else if (target !== undefined) {
+      choose(target && byId.has(target) ? target : undefined)
+    } else if (active.current && !byId.has(active.current)) {
+      choose()
+      tell('notice.removed')
+    }
+  }
   async function sync(target?: string | null) {
     summary.current?.abort()
     const abort = new AbortController()
     summary.current = abort
     try {
       const snapshot: SummaryList = await call('connections.summary', {}, abort.signal)
-      if (abort.signal.aborted) return
-      setSyncError('')
-      setList(snapshot)
-      const has = (key?: string | null) => snapshot.connections.some((c) => c.id === key)
-      for (const key of memory.current.keys()) if (!has(key)) memory.current.delete(key)
-      if (active.current === null) {
-        const last = previous()
-        choose(last && has(last) ? last : snapshot.connections[0]?.id)
-      } else if (target !== undefined) {
-        choose(target && has(target) ? target : undefined)
-      } else if (active.current && !has(active.current)) {
-        choose()
-        tell('notice.removed')
-      }
+      if (!abort.signal.aborted) applySnapshot(snapshot, target)
     } catch (e) {
       if (!abort.signal.aborted) setSyncError(errorMessage(errorCode(e)))
     } finally {
@@ -112,7 +122,9 @@ export function renderPanel(call: Call, sessions: Sessions) {
     if (guide) return
     mounted.current = true
     void sync()
-    const timer = setInterval(() => {
+    const changes = typeof BroadcastChannel === 'function' ? new BroadcastChannel(lastConnection) : null
+    channel.current = changes
+    const check = () => {
       if (
         !document.hidden &&
         !loading.current &&
@@ -120,21 +132,32 @@ export function renderPanel(call: Call, sessions: Sessions) {
         !document.querySelector('[data-dot-panel] .dw-editor, [data-dot-panel] dialog[open]')
       )
         void sync()
-    }, 6000)
+    }
+    const timer = setInterval(check, 6000)
+    const invalidate = () => {
+      if (!loading.current && !document.querySelector('[data-dot-panel] .dw-editor')) void sync()
+    }
+    changes?.addEventListener('message', invalidate)
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('focus', check)
     return () => {
+      changes?.close()
+      channel.current = null
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('focus', check)
       mounted.current = false
       summary.current?.abort()
       clearInterval(timer)
     }
   }, [call, guide])
   useLayoutEffect(() => {
-    if (!id || editing || guide) return
+    if (!id || !current || editing || guide) return
     const store = memory.current
-    const place = store.get(id) ?? { positions: new Map<Tab, number>(), view }
+    const place = store.get(id) ?? { revision: current.revision, positions: new Map<Tab, number>(), view }
     place.view = view
     store.set(id, place)
-  }, [id, view, editing, guide])
-  const route = [id, selected, !!editing, guide].join(':')
+  }, [id, current?.revision, view, editing, guide])
+  const route = [id, current?.revision, selected, !!editing, guide].join(':')
   useLayoutEffect(() => {
     const el = scrolling.current
     if (!el) return
@@ -192,8 +215,9 @@ export function renderPanel(call: Call, sessions: Sessions) {
   function reload() {
     fail(undefined)
     tell('')
-    setRefresh((v) => v + 1)
-    void sync()
+    void sync().then(() => {
+      if (mounted.current) setRefresh((v) => v + 1)
+    })
   }
   function go(to: Tab, query?: string) {
     leave(() => {
@@ -281,11 +305,11 @@ export function renderPanel(call: Call, sessions: Sessions) {
       if (action === 'connection.delete') {
         memory.current.delete(String(payload.id))
         await sync(null)
+        channel.current?.postMessage('deleted')
         tell('notice.deleted')
       } else if (action === 'connection.save') {
-        edit(undefined)
-        if (!payload.id) memory.current.delete(result.id)
-        await sync(result.id)
+        applySnapshot(result.snapshot, result.id)
+        channel.current?.postMessage('saved')
         setView((v) => ({ ...v, tab: 'settings' }))
         tell(payload.id ? 'notice.saved' : payload.connect ? 'notice.created' : 'notice.disconnected')
       } else {
@@ -340,7 +364,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
       return section(
         box(
           'empty',
-          box('feature', icon('link', 22)),
+          box('feature', icon('logo', 42)),
           title(t('panel.first')),
           h('p', null, t('panel.firstHint')),
           button('add', t('panel.add'), () => start(), 'primary', 'plus', !!busy),

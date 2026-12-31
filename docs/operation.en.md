@@ -2,7 +2,7 @@
 
 [中文](operation.md) · English
 
-Use `dot-use-dsh 0.8.1` with DSH Web `0.2.2-rc.5` and Node.js ≥ 24.22.0 on Linux or macOS, x64 or arm64. See [first-time setup](getting-started.en.md) or [install a release](#install) into an existing instance.
+Use `dot-use-dsh 0.8.2` with DSH Web `0.2.2-rc.5` and Node.js ≥ 24.22.0 on Linux or macOS, x64 or arm64. See [first-time setup](getting-started.en.md) or [install a release](#install) into an existing instance.
 
 ## 1. Build from source (optional)
 
@@ -13,7 +13,7 @@ npm ci --include=dev --ignore-scripts
 npm run check
 npm test
 npm pack --pack-destination "${OUT:?Set OUT}"
-PKG="$OUT/dot-use-dsh-0.8.1.tgz"
+PKG="$OUT/dot-use-dsh-0.8.2.tgz"
 node scripts/fixture-package.ts "$PKG"
 ```
 
@@ -31,9 +31,9 @@ dsh --version
 pnpm --version
 ```
 
-**From npm**, run `dsh plugin --profile web add dot-use-dsh@0.8.1`.
+**From npm**, run `dsh plugin --profile web add dot-use-dsh@0.8.2`.
 
-**From a tgz**, use your build or the [release archive and SHA256SUMS](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.1). Set `PKG` to the absolute archive path in persistent storage and `SHA256` to the expected digest. This command installs only on a match.
+**From a tgz**, use your build or the [release archive and SHA256SUMS](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.2). Set `PKG` to the absolute archive path in persistent storage and `SHA256` to the expected digest. This command installs only on a match.
 
 ```bash
 node --input-type=module - "${PKG:?Set PKG}" "${SHA256:?Set SHA256}" <<'JS' &&
@@ -66,6 +66,7 @@ Add connections under **Dot connections → ＋**. DSH stores the list in `stora
 
 - **Lifecycle.** Immediate connection applies now. Auto-start applies at each DSH startup. Saving preserves the running or stopped state. Changing only the name or startup preference keeps the running client connected.
 - **Scope.** Configure up to 32 connections with 1–32 registered workspaces each. Selecting **All current workspaces** saves a fixed set. Including future workspaces expands access automatically. Share only workspaces approved for sending sessions, files, diffs and tool results to clients and models.
+- **History.** Work, results and notifications follow the current workspace selection. Restore the original workspace to see its history again. Diagnostic calls appear only when the set of workspaces matches the set at the time of the call.
 - **Directories.** Use real paths. Exclude the filesystem root and the home directory themselves. Keep roots separate from one another, `DSH_HOME`, the site state directory and the site configuration directory. Set `excludedNames` in the site configuration to hide top-level names such as plugin and debug directories. Check historical session references separately.
 - **Concurrency.** Native sessions and files follow workspace access. Job control, subscriptions and audit follow connection identity. The first writer holds the workspace until its job ends. After `BUSY`, wait for that job and recheck current files before retrying.
 

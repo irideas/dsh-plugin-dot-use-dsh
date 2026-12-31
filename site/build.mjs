@@ -6,7 +6,7 @@ const repo = 'https://github.com/irideas/dsh-plugin-dot-use-dsh'
 const { version, name } = JSON.parse(readFileSync('package.json'))
 const out = 'artifacts/pages'
 mkdirSync(join(out, 'en'), { recursive: true })
-for (const file of ['style.css', 'icon.svg']) copyFileSync('site/' + file, join(out, file))
+for (const file of ['style.css', 'icon.png', 'logo.png']) copyFileSync('site/' + file, join(out, file))
 for (const en of [false, true]) {
   const ext = en ? '.en' : ''
   const lang = en ? 'en' : 'zh-CN'
@@ -33,8 +33,8 @@ for (const en of [false, true]) {
 <title>${name} · ${title}</title><meta name="description" content="${desc}">
 <link rel="canonical" href="${url}"><link rel="alternate" hreflang="zh-CN" href="${root}"><link rel="alternate" hreflang="en" href="${root}en/">
 <meta property="og:image" content="${root + image}"><meta property="og:title" content="${name} · ${title}"><meta property="og:description" content="${desc}">
-<link rel="icon" href="${prefix}icon.svg"><link rel="stylesheet" href="${prefix}style.css"></head>
-<body><header><a class="brand" href="./"><img alt="" width="30" height="30" src="${prefix}icon.svg">${name}</a>
+<link rel="icon" type="image/png" href="${prefix}icon.png"><link rel="stylesheet" href="${prefix}style.css"></head>
+<body><header><a class="brand" href="./"><img alt="" width="40" height="40" src="${prefix}logo.png">${name}</a>
 <nav><a href="${en ? '../' : './en/'}" lang="${t('en', 'zh-CN')}">${t('English', '简体中文')}</a><a href="${repo}">GitHub ↗</a></nav></header>
 <main>
 <section class="hero">

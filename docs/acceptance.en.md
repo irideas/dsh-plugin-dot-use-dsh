@@ -33,6 +33,7 @@ Install the same package in an isolated Web profile. Check Chinese and English, 
 | Installation and navigation | The sidebar, More and plugin details open the panel. Reload preserves settings and hides stored credentials |
 | Creation and restart | All four immediate and startup combinations work. Changing only the name or startup preference preserves process and running state |
 | Selection and refresh | Duplicate names are distinguishable. Refresh keeps drafts and unsaved keys. Scope overflow preserves access while other connections update. Late responses leave the new selection intact |
+| Workspace changes | Start with five items on the first page. Remove their workspace, verify zero, then restore it and verify all five without reloading. Swap workspaces without changing the count. Check page resets across all four history views, a second tab and an unrelated connection. |
 | Jobs and follow-ups | Pending registration, waiting, queued and terminal states are distinct. Withdrawing a follow-up preserves the effective job. Retrying an unconfirmed answer with identical content and request ID executes once |
 | Deliverables | Full copies match all pages of the same revision. Missing pages and the 1 MiB limit are surfaced. Diffs copy by page |
 | Notifications | Internal progress appears separately. Catch-up, expiry and multiple receipts have their own times. Refresh and navigation to related work preserve filters and expanded rows |

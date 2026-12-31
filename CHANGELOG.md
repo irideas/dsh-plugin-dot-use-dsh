@@ -2,6 +2,12 @@
 
 中文 · [English](CHANGELOG.en.md)
 
+## [0.8.2] · 2026-12-31
+
+- 工作区范围保存后立即刷新当前连接，其他打开的管理页也会同步。移除工作区只隐藏相关工作，重新加入后可查看原记录。
+- 修复工作、成果、通知和诊断调用记录沿用旧范围分页的问题。空列表可直接前往设置核对授权。
+- README、官网和 DSH 管理入口采用统一的项目图标。
+
 ## [0.8.1] · 2026-12-31
 
 - 更新中英文 README，新增 ChatGPT 自定义 MCP 服务器填写示意和 DSH 设置截图。
@@ -41,6 +47,7 @@
 
 - 以 `dot-work-with-dsh` 首次发布。支持多条隧道、委派与续做、取消任务、分页读取和投递记录。
 
+[0.8.2]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.2
 [0.8.1]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.1
 [0.8.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.0
 [0.7.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.7.0

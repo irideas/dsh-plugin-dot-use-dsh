@@ -2,6 +2,12 @@
 
 [中文](CHANGELOG.md) · English
 
+## [0.8.2] · 2026-12-31
+
+- Saving workspace access refreshes the connection and informs other open management tabs. Restoring access brings previous work back into view.
+- Fixed stale pagination in Work, Deliverables, Notifications and diagnostic calls. The empty state links to workspace settings.
+- Updated the project icon across the README, website and DSH interface.
+
 ## [0.8.1] · 2026-12-31
 
 - Added a field guide for connecting ChatGPT over a tunnel and a DSH settings screenshot. Reorganized both READMEs.
@@ -41,6 +47,7 @@
 
 - First release as `dot-work-with-dsh` with multiple tunnels, task delegation, follow-ups, cancellation, paginated results and delivery records.
 
+[0.8.2]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.2
 [0.8.1]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.1
 [0.8.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.0
 [0.7.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.7.0

@@ -554,7 +554,10 @@ export function Work(n: Nav) {
                   ),
                 )
               : n.current.status.state === 'ready'
-                ? group(fine(t('work.start')), copy(t('guide.copy'), t('guide.promptWorkspaces')))
+                ? group(
+                    fine(t('work.start')),
+                    button('settings', t('panel.access'), () => n.go('settings')),
+                  )
                 : n.current.status.state === 'stopped'
                   ? group(
                       fine(t('work.offline')),

@@ -308,14 +308,14 @@ export function Heading({
 }) {
   if (returning)
     return spread(
-      box('flow dw-heading', box('feature', icon('link', 21)), h('h2', null, t('panel.guide'))),
+      box('flow dw-heading', box('feature', icon('logo', 34)), h('h2', null, t('panel.guide'))),
       button('tab-guide', t('panel.back'), guide, 'flat', 'back', busy),
     )
   const count = connections.filter((c) => c.status.state === 'ready').length
   return spread(
     box(
       'flow dw-heading',
-      box('feature', icon('link', 21)),
+      box('feature', icon('logo', 34)),
       h('h2', null, t('panel')),
       !!connections.length &&
         h('span', { className: 'dw-count' }, t('panel.ready', { count, total: connections.length })),

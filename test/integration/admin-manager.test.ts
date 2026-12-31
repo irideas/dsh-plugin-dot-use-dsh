@@ -92,6 +92,22 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
       const both = await summaries()
       assert.equal(both.length, 2)
       assert.equal(both[0].id, saved.id)
+      assert.equal(saved.snapshot.connections[0].revision, both[0].revision)
+      assert.equal(saved.snapshot.connections[0].workspaceCount, 1)
+      const switchScope = async (from: Data, workspaceIds: string[]) => {
+        const response = await ok('connection.save', { ...firstConnection, ...fields(from), workspaceIds })
+        const current = response.snapshot.connections[0]
+        assert.equal(current.workspaceCount, workspaceIds.length)
+        assert.notEqual(current.revision, from.revision)
+        assert.equal((await call('works.page', fields(from))).code, 'REVISION_CHANGED')
+        assert.deepEqual((await detail(current)).connection.workspaceIds, workspaceIds)
+        assert.deepEqual((await ok('works.page', fields(current))).items, [])
+        assert.equal(response.snapshot.connections[1].revision, both[1].revision)
+        return current
+      }
+      const moved = await switchScope(both[0], [second])
+      const restored = await switchScope(moved, [workspaceId, second])
+      await switchScope(restored, [workspaceId])
       await writeFile(idsFile, JSON.stringify(both.map((c: Data) => c.id)))
     }
     const ids = JSON.parse(await readFile(idsFile, 'utf8'))
@@ -116,7 +132,7 @@ export async function fixtureScenario({ ctx, workspaceId, root, stage, requests 
       }
     }
     const current = await detail(list[0])
-    assert.equal(current.version, '0.8.1')
+    assert.equal(current.version, '0.8.2')
     assert.equal(current.clientVersion, '0.0.23')
     assert.equal(current.auditDisabled, false)
     const [a, b] = [current.connection, (await detail(list[1])).connection]

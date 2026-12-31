@@ -2,21 +2,15 @@
 
 中文 · [English](README.en.md)
 
-<h1><a href="https://dot-use-dsh.irideas.pro/"><img src="site/icon.svg" width="38" alt=""></a> dot-use-dsh</h1>
+<h1><a href="https://dot-use-dsh.irideas.pro/"><img src="site/logo.png" width="52" height="52" align="middle" alt=""></a> dot-use-dsh</h1>
 
 <p><strong>把任务交给 Dot，让它在你的 DSH 工作区里执行。</strong></p>
-
-<p>
-  <a href="https://learn.chatgpt.com/docs/dots"><img src="docs/images/conversation.svg" width="22" alt=""> ChatGPT Dots</a>
-  &nbsp; ↔ &nbsp;
-  <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="docs/images/deepseek-harness.svg" width="26" alt=""> DeepSeek Harness</a>
-</p>
 
 [官网](https://dot-use-dsh.irideas.pro/) · [接入教程](docs/getting-started.md) · [npm](https://www.npmjs.com/package/dot-use-dsh) · [下载](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/latest) · [更新日志](CHANGELOG.md) · [MIT](LICENSE)
 
 </div>
 
-**dot-use-dsh** 是 DeepSeek Harness（DSH）Web 插件。你可以让 Dot 并行派发任务、取回完整成果，或让另一个会话接手。
+**dot-use-dsh** 将 [ChatGPT Dots](https://learn.chatgpt.com/docs/dots) 接入 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）Web。你可以让 Dot 并行派发任务、取回完整成果，或让另一个会话接手。
 
 ## 🚀 快速接入
 

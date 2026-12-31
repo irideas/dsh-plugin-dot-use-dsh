@@ -76,6 +76,10 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
     await capture('failed-panel')
     throw Error('Unable to load DSH management settings')
   }
+  await panel.locator('.dw-heading img').evaluate(async (img: HTMLImageElement) => {
+    await img.decode()
+    if (img.naturalWidth !== 96) throw Error('Project logo missing')
+  })
   await capture('01-connections')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await dotEntry(page).hover()
@@ -188,7 +192,7 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
   assert.ok((await keyField.inputValue()) === '', 'Stored key returned to the edit form')
   await control('discard').click()
   await control('tab-work').click()
-  await panel.getByText(/还没有工作记录/).waitFor()
+  await panel.getByText(/当前范围内没有工作记录/).waitFor()
   await panel.getByText(/连接已断开/).waitFor()
   await control('tab-diagnostics').click()
   await panel.getByText('调用记录', { exact: true }).waitFor()
@@ -214,7 +218,14 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
     .first()
     .waitFor()
   await capture('04-diagnostics')
-  await exerciseRecords(page, panel, capture, dshHome, key, async (seed) => {
+  const openSibling = async () => {
+    const sibling = await page.context().newPage()
+    await sibling.goto(page.url())
+    await onboard(sibling)
+    await openPanel(sibling)
+    return sibling
+  }
+  await exerciseRecords(page, panel, capture, dshHome, key, openSibling, async (seed) => {
     await plugins(page)
     const enabled = pluginEntry(page).getByRole('switch').first()
     await enabled.click()

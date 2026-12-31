@@ -2,7 +2,7 @@
 
 中文 · [English](operation.en.md)
 
-`dot-use-dsh 0.8.1` 适配 DSH Web `0.2.2-rc.5`，要求 Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、arm64。首次试用见[接入教程](getting-started.md)。已有 DSH Web 可直接[安装发布版](#install)。
+`dot-use-dsh 0.8.2` 适配 DSH Web `0.2.2-rc.5`，要求 Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、arm64。首次试用见[接入教程](getting-started.md)。已有 DSH Web 可直接[安装发布版](#install)。
 
 ## 1. 从源码构建（可选）
 
@@ -13,7 +13,7 @@ npm ci --include=dev --ignore-scripts
 npm run check
 npm test
 npm pack --pack-destination "${OUT:?Set OUT}"
-PKG="$OUT/dot-use-dsh-0.8.1.tgz"
+PKG="$OUT/dot-use-dsh-0.8.2.tgz"
 node scripts/fixture-package.ts "$PKG"
 ```
 
@@ -31,9 +31,9 @@ dsh --version
 pnpm --version
 ```
 
-**从 npm 安装**，执行 `dsh plugin --profile web add dot-use-dsh@0.8.1`。
+**从 npm 安装**，执行 `dsh plugin --profile web add dot-use-dsh@0.8.2`。
 
-**从 tgz 安装**，使用自建包或[发布包与 SHA256SUMS](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.1)。将 `PKG` 设为持久目录下的安装包绝对路径，`SHA256` 设为预期摘要。以下命令仅在摘要匹配时安装。
+**从 tgz 安装**，使用自建包或[发布包与 SHA256SUMS](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.2)。将 `PKG` 设为持久目录下的安装包绝对路径，`SHA256` 设为预期摘要。以下命令仅在摘要匹配时安装。
 
 ```bash
 node --input-type=module - "${PKG:?Set PKG}" "${SHA256:?Set SHA256}" <<'JS' &&
@@ -66,6 +66,7 @@ JS
 
 - **生命周期**。「创建后立即连接」控制本次启动，「DSH 启动时自动连接」控制以后启动。保存编辑保留当前启停状态。只改名称或自动连接选项时，运行中的客户端保持连接。
 - **授权范围**。最多 32 条连接，每条选择 1–32 个已登记工作区。「全部当前工作区」固定当前集合。勾选自动包含未来工作区才会扩大授权。只开放允许将会话、文件、差异和工具结果发送给客户端及模型的工作区。
+- **历史工作**。工作、成果和通知按当前授权范围显示。重新加入原工作区即可查看历史记录。诊断调用记录只显示调用时授权范围和当前范围完全一致的记录。
 - **目录**。工作区使用真实路径，排除文件系统根目录和用户主目录。工作区之间，以及与 `DSH_HOME`、站点状态目录、站点配置所在目录之间，均须避免重叠。站点配置可用 `excludedNames` 屏蔽工作区根下的插件目录、调试记录等一级名称。另行检查历史会话中的引用。
 - **共享和并发**。原生会话与文件按工作区共享，委派控制、订阅和调用审计按连接隔离。并行委派中，首个写入者持有该工作区的写入权至结束。遇到 `BUSY`，等写入者结束后先核对最新文件再重试。
 

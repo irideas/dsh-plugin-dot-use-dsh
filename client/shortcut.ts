@@ -40,7 +40,7 @@ export function renderShortcut(React: any, call: (action: string) => Promise<Sum
       h(
         'div',
         { className: 'dw-flow' },
-        icon(React, 'link', 18),
+        icon(React, 'logo', 24),
         h('strong', null, t('panel')),
         h('span', { className: 'dw-fine' }, summary),
       ),
