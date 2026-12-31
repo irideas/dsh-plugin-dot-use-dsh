@@ -2,82 +2,75 @@
 
 中文 · [English](tunnel.en.md)
 
-[图文接入](getting-started.md) · [创建 Tunnel](openai/create-tunnel.md) · [运行密钥](openai/create-runtime-key.md) · [连接 ChatGPT](openai/configure-chatgpt.md)
+[创建 Tunnel](openai/create-tunnel.md) · [运行密钥](openai/create-runtime-key.md) · [连接 ChatGPT](openai/configure-chatgpt.md) · [代理配置](#proxy) · [完成通知](#完成通知)
 
-选定连接，进入「诊断」，展开「技术详情与诊断摘要」。这里能核对版本、工作区范围、客户端校验时间、手动检查和订阅。展开工具清单可对照工具原名。遇到失败先看「调用记录」里的错误和下一步，再按需复制摘要。共享前请检查连接名和其他环境信息。
+在「Dot 连接」选定连接，打开「诊断 → 技术详情与诊断摘要」。对照版本、授权范围、客户端校验、上次手检与实际调用。展开失败记录可查看错误码、处理建议及关联工作。分享前核对页面显示的脱敏摘要。
 
-![在连接诊断中展开技术详情和工具清单](screenshots/diagnostics.png)
-
-在「设置 → 编辑连接」选择「刷新工作区列表」会保留草稿。新发现的工作区不会自动加入手选范围。列表超限时核对原范围，缩小选择后再保存。
+![诊断摘要和工具清单](screenshots/diagnostics.png)
 
 ## 托管连接怎样运行
 
-创建时选择立即连接、手动连接或启动时自动连接，都会让插件在 **DSH 所在主机** 准备官方 [tunnel-client v0.0.23](https://github.com/openai/tunnel-client/releases/tag/v0.0.23)。首次自动获取需要访问 GitHub Releases，并有 `/usr/bin/curl`、`/usr/bin/unzip`。插件按系统和 CPU 选择 ZIP，分别校验压缩包和可执行文件的固定 SHA-256，后续连接可复用已校验的程序。
+每条运行中的连接由一个 [tunnel-client v0.0.23](https://github.com/openai/tunnel-client/releases/tag/v0.0.23) 主动连接 OpenAI，把请求转发到 DSH 主机的回环 MCP 入口。连接各用独立的内部令牌。接管已有 Tunnel 前先停用同一 ID 的旧客户端。
 
-不能从 GitHub 下载时，可在「高级选项 → 已安装的客户端路径」填写该版本对应平台的官方可执行文件绝对路径。文件及父目录须由运行用户或 root 持有，不允许组或其他人写入。不要使用链接、重打包程序或未核验的其他版本。安装路径须在 DSH 列出的所有合格工作区之外，包括本次未勾选的工作区。即使已从本地安装，使用通道仍需连接 OpenAI。
-
-客户端运行时的密钥和内部令牌临时文件保存在 `$DSH_HOME/dot-use-dsh/run/` 的私有子目录，按进程清理。该目录限运行账号访问，不应纳入备份、版本控制或工作区。
-
-- **一条连接一个客户端**。DSH 通过 `ctx.subprocess` 分别托管进程。各进程持有独立的临时配置、运行凭据引用和内部认证材料。客户端主动连接 OpenAI，把对应通道请求转给同一个回环 MCP 入口。内部令牌用于确认连接身份，独立于 DSH 登录和模型 Key。
-- **每个 Tunnel 只使用一个管理方**。切换到托管方式前，停用原先独立启动的同一 Tunnel 客户端。可以同时启用多个不同 Tunnel。断开其中一条连接时，只回收对应客户端。不要用进程名批量停止。
+- **自动安装**。连接或手动检查时按需从 GitHub Releases 下载。主机需有 `/usr/bin/curl` 和 `/usr/bin/unzip`。插件分别校验 ZIP 和可执行文件的 SHA-256，后续复用已校验的程序。
+- **使用现有程序**。在「高级选项 → 已安装的客户端路径」填写对应平台和版本的官方程序绝对路径，或设置部署默认值 `DOT_USE_DSH_TUNNEL_CLIENT`。路径须位于所有合格工作区外。使用真实目录和单链接文件，文件及父目录由运行用户或 root 持有，禁止组或其他用户写入。
+- **临时凭据**。`$DSH_HOME/dot-use-dsh/run/` 下的进程目录仅限运行账号访问。将其排除在备份、版本控制和工作区之外。
 
 <a id="proxy"></a>
+
 ## 直连和代理怎么选
 
-在 **Dot 连接 → 选定连接 → 设置** 核对「隧道出口配置」和「通知回调配置」。这里显示配置来源。是否真实连通，还要按下节发起一次调用。
+从 **DSH 主机** 分别判断各目标服务是否可达，并遵循部署策略。到「设置」核对「隧道出口配置」和「通知回调配置」的来源，再用实际请求验证。
 
-- **可以直连**。保持连接代理为空，不设置 `DOT_USE_DSH_TUNNEL_PROXY`。使用站点配置时也省略 `events.proxy`。清除环境变量用 `unset`，不要赋空字符串。
-- **统一使用代理**。在启动 DSH Web 的同一环境中设置以下变量。端口仅为示例，代理须运行在 DSH 主机上并支持 HTTP CONNECT。
+| 请求 | 生效顺序 |
+|---|---|
+| 隧道运行和信息查询 | 单连接设置 → `DOT_USE_DSH_TUNNEL_PROXY` → 直连。通用 `HTTP_PROXY`、`HTTPS_PROXY` 不参与选择 |
+| 首次自动下载 | 优先使用上述连接或部署代理。两者均未设置时，下载程序读取常规代理和 `NO_PROXY` 环境变量 |
+| 通知回调 | 未配置站点文件时使用部署默认代理，未设置则直连。使用站点文件时，`events.mode: probe` 只读取 `events.proxy`，省略则直连。内部模式或未配置事件时只记录本地事件 |
+| 模型请求 | 由 DSH 的模型提供方和运行环境配置 |
+
+代理须在 DSH 主机上支持 HTTP CONNECT，格式为 `http://127.0.0.1:PORT`。将 `PORT` 替换为实际代理端口，和 MCP 监听端口分开。代理失败时不会自动切换为直连。
+
+- **单条连接**。在「编辑连接 → 高级选项 → 隧道 HTTP 代理」填写地址并保存。清空后恢复部署默认值。该字段仅影响隧道和客户端下载。
+- **部署默认值**。在启动 DSH Web 的环境设置 `DOT_USE_DSH_TUNNEL_PROXY`。例如先将 `PROXY_PORT` 设为代理端口，再执行下列命令。取消默认代理用 `unset DOT_USE_DSH_TUNNEL_PROXY`，不要赋空字符串。
 
 ```bash
-export DOT_USE_DSH_TUNNEL_PROXY=http://127.0.0.1:8080
+export DOT_USE_DSH_TUNNEL_PROXY="http://127.0.0.1:${PROXY_PORT:?Set PROXY_PORT}"
 dsh web
 ```
 
-- **由 systemd 管理**。在对应服务的 `[Service]` 段配置 `Environment=DOT_USE_DSH_TUNNEL_PROXY=http://127.0.0.1:8080`，重载单元并在没有在途任务时重启 DSH。只修改终端环境不能改变已运行的服务。
-- **某条连接单独配置**。在「编辑连接 → 高级选项 → 隧道 HTTP 代理」填写并保存。清空会恢复部署默认值。只接受 `http://127.0.0.1:端口`，与 MCP 监听端口分开。已配置代理失败时不会自动绕过代理。
-
-| 请求 | 生效规则 |
-|---|---|
-| 隧道客户端与隧道信息查询 | 连接设置优先，其次是 `DOT_USE_DSH_TUNNEL_PROXY`，都没有则直连。普通 `HTTP_PROXY` 和 `HTTPS_PROXY` 不代替这个变量 |
-| 首次下载官方客户端 | 优先使用上述代理。两处都省略时，下载程序还会读取常规代理和 `NO_PROXY` 环境变量。使用已校验的本地客户端可跳过下载 |
-| 通知回调 | 未指定 `DOT_USE_DSH_CONFIG` 时继承部署默认值。指定站点文件后，`events.mode` 为 `probe` 时只按 `events.proxy` 出站，省略就直连。内部模式或未启用事件时没有外部回调 |
-| 模型请求 | 由 DSH 提供方和运行环境配置。连接设置不修改模型出口 |
-
-站点配置启用了外部回调时，可在已有 `events` 对象中设置 `"proxy": "http://127.0.0.1:8080"`。保留原有密钥引用和回调域名限制。修改后重新加载服务。
+- **systemd**。在目标单元的 `[Service]` 设置 `Environment=DOT_USE_DSH_TUNNEL_PROXY=http://127.0.0.1:PORT`，替换端口后重载单元，待工作结束再重启服务。
+- **站点回调**。按[站点预配置](operation.md#可选的站点预配置)选择启动方式。在现有 `events` 中保留 `mode: probe`、独立的 `keyRef` 和 `callbackHosts`，按需增删 `proxy` 后重启宿主。密钥引用应解析为 32 字节的十六进制编码值。仅当启用 `events.proxy` 且 `callbackHosts` 只含 `connectors.api.openai.com` 时，可按策略设置 `events.dns: google-doh`，经代理向 Google 查询该域名。
 
 ## 按顺序定位失败位置
 
-在 DSH 的 **Dot 连接** 选中目标连接，查看「诊断」的连接状态、最近实际调用和可处理的错误。手动检查按需下载并校验客户端，运行本机自检，再读取隧道信息。要确认能否调用，请从 ChatGPT Dots 发起 `harness_list_workspaces`，核对返回范围及调用时间。
+| 现象 | 下一步 |
+|---|---|
+| 客户端安装失败 | 核对下载路径、平台、文件权限和校验结果。网络恢复后重试下载，或指定已安装的客户端 |
+| 读取 Tunnel 失败 | 401 查所选密钥，403 查组织、项目和 Tunnels 权限，404 查组织与 Tunnel ID，429 稍后重试。运行需 Read 和 Use 两项权限 |
+| 客户端未就绪 | 检查运行出口、Use 权限和同 ID 的旧进程。`ready` 取自客户端本地 `/readyz` 的 HTTP 200 |
+| 手检通过，客户端无工具 | 手检只执行本机自检和隧道读取。核对 ChatGPT 工作区授权、Tunnel 与 `main` 通道，再从目标客户端调用 `harness_list_workspaces`，对照返回范围与调用时间 |
+| 工作区缺失或超限 | 在「编辑连接」刷新工作区列表，核对[目录与授权范围](operation.md#3-配置和授权)。刷新保留草稿，手选范围须主动添加新项。自动扩展超限保留原范围 |
+| HTTP 200，工具失败 | 展开记录核对 RPC 或工具错误码、请求参数和权限。用委派号找回已有结果，避免重复提交 |
+| 可以查询，无法委派 | 查看 `can_dispatch`、模型目录、提供方凭据与原生会话。用获准的短任务核对模型调用 |
 
-| 观察点 | 可以确认什么 | 失败时先查 |
-|---|---|---|
-| 连接页显示已有 Key 来源 | DSH 检测到凭据来源 | 确认所选来源能解析。建议使用同组织的连接专用 Key，授予 Tunnels Read 和 Use。明确选择复用时才解析 DSH 的 `OPENAI_API_KEY` |
-| 远端读取目标 Tunnel | 指定凭据具有读取目标元数据的能力 | 401 查密钥，403 查权限，404 查组织及 ID，429 查限流。可读不保证已获 Use |
-| 客户端 `ready` | 受管客户端的本地 `/readyz` 返回 HTTP 200 | 核对出站代理、通道运行授权、同 ID 的旧进程和诊断错误码 |
-| 你的 Dot 能列出授权工作区 | 真实工具发现、请求转发及认证生效 | 核对 ChatGPT 工作区、插件安装授权、Tunnel 与 `main` 通道、所选工作区及调用记录 |
-| 委派正常结束 | DSH 能在目标工作区使用对应模型 | 核对委派受理状态、可用模型、提供方凭据和原生会话回执。检查通道不会自动调用模型 |
-| 你的 Dot 主动汇报 | 指定会话收到实际结果 | 核对下节的订阅、投递和会话证据 |
+连续约 60 秒未就绪或意外退出时，插件会尝试回收客户端并重连，重试间隔从 1 秒加倍至最多 60 秒。遇到 `TUNNEL_STOP_UNCONFIRMED`，先确认旧进程已退出。
 
-托管客户端持续探测就绪状态。连续约 60 秒未就绪或进程意外退出时，尝试回收并重连，重试等待从 1 秒递增至最多 60 秒。配置、凭据、子进程能力或健康文件不符合要求时，先排除具体故障。出现 `TUNNEL_STOP_UNCONFIRMED` 时应核实原进程已退出，避免另起实例竞争。连接重试不会重新委派任务。
-
-官方参考见 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)、[客户端权限](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md)和[配置](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md)。
+[Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) · [客户端权限](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md) · [客户端配置](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md)
 
 ## 完成通知
 
-通知默认列出可订阅事件。「执行过程」只列内部进度。逐条核对事件、投递、回执，使用「返回上页」保留原筛选。订阅可能晚于任务完成，补发时以入队时的订阅为准。未保存当时的证据时，不能从当前订阅倒推。
+客户端订阅后，DSH 通过独立的 [HTTPS 回调](https://developers.openai.com/plugins/build/mcp-events)发送事件。默认托管模式仅允许 `connectors.api.openai.com`。在「通知」按委派号查看订阅和投递，或查 `harness_get_task` 的 `notifications`。「执行过程」列出内部进度。
 
-工具请求通过 Tunnel 进入 DSH。主动通知还需要调用方订阅事件，由 DSH 主机向平台发起独立的 [HTTPS 回调](https://developers.openai.com/plugins/build/mcp-events)。插件默认托管模式仅允许 `connectors.api.openai.com`。工作区政策、客户端能力和网络都可能影响结果。
+![订阅生效、投递和回执](screenshots/delivery.png)
 
-![DSH 的通知页按委派列出订阅、投递、平台接收和处理回执](screenshots/delivery.png)
-
-1. **没有投递记录**。在「通知」中找到原委派，或用 `harness_get_task` 查看 `notifications`。核对是否通过 `events/subscribe` 订阅了实际发生的事件。完成、失败、取消分别是 `work.completed`、`work.failed`、`work.cancelled`。订阅需指定 `workspace_id` 和 `work_id`。多项任务要逐项收到通知时，分别指定 `job_id`。省略它时，晚到的终态订阅只核对最近受理的委派。
-2. **待处理或失败**。核对申请、回调验证、生效时间和订阅有效期，再查出站 DNS、HTTPS、代理及错误码。正常投递标记为 `live`，订阅晚于任务结束时可补发匹配的终态，标记为 `catch_up`。不要把回调 URL 或签名材料发进聊天。
-3. **OpenAI 已接收但聊天没有显示**。`received` 表示平台接收了回调，只显示实际记录的时间。有客户端回执才列出处理结果，回执不能证明对话显示或用户已读。只有在原对话看到未经追问的消息，才能确认主动汇报成功。需要立即取回时，在同一连接按原委派号读结果，避免重新派发。
+1. **没有投递记录**。核对 `events/subscribe` 的事件、`workspace_id` 和 `work_id`。完成、失败和取消分别订阅 `work.completed`、`work.failed`、`work.cancelled`。逐项通知需指定 `job_id`。晚到的终态订阅若省略它，只核对最近受理的委派。
+2. **验证或投递失败**。按申请、验证、生效、到期和重试时间排查。`dns_failed` 查 DNS，`invalid_address` 查解析结果是否全为公网地址，`proxy_failed` 查 CONNECT，`challenge_failed` 查接收端验证响应。即使使用代理，默认仍由 DSH 主机解析回调域名。妥善保管回调 URL 和签名材料。
+3. **平台已接收，未见汇报**。`live` 为正常投递，`catch_up` 为补发。按投递时的订阅记录核对。`received` 表示 OpenAI 已接收回调，客户端回执记录后续处理。主动汇报以原对话实际出现的消息为准。
 
 ## 本机隔离试用
 
-下列步骤供源码开发和诊断使用。**正常接入无需运行这些脚本。** 在独立的源码副本中执行，避免 `npm ci` 重建正在使用的依赖目录。使用非敏感数据，并确认依赖可从受控来源获取。
+在独立源码副本运行以下命令，启动临时 DSH Web、测试工作区和合成模型。
 
 ```bash
 npm ci --include=dev --ignore-scripts
@@ -85,18 +78,18 @@ npm run build
 npm run fixture
 ```
 
-脚本启动独立的 DSH Web、临时计算器工作区和合成模型，输出本机 MCP 地址与令牌文件路径。本机 MCP 客户端选择 Streamable HTTP，用文件内容作 Bearer 令牌，调用 `harness_status` 和 `harness_list_workspaces`。无需 Tunnel、ChatGPT Dots 或真实模型。Ctrl+C 或一小时后退出。不要将令牌写入命令行或报告。
+本机 MCP 客户端选择 Streamable HTTP，使用输出的 `mcp` 地址，从 `tokenFile` 读取 Bearer 令牌。调用 `harness_status` 和 `harness_list_workspaces`。按 Ctrl+C 退出，最长运行一小时。
 
-如需验证官方客户端对本机 MCP 的转发，保持示例运行，在同一源码目录另开 Bash 终端。按提示输入上一步 `mcp` 地址中的端口数字和 `tokenFile` 路径，切勿输入文件内容。下例从 GitHub 下载测试副本，已有核验过的客户端时可直接设置 `CLIENT` 并略过下载。
+若需验证官方客户端的本机转发，保持示例运行，在同一目录另开 Bash 终端。已有校验过的程序时直接设置 `CLIENT`，跳过下载。按提示输入端口和令牌文件路径，保留令牌内容在文件内。
 
 ```bash
-read -r -p 'MCP 端口数字：' PORT
-read -r -p 'tokenFile 绝对路径：' MCP_TOKEN_FILE
 CLIENT_DIR="$(cd "$(mktemp -d)" && pwd -P)/client"
 node scripts/tunnel-download.mjs "$CLIENT_DIR"
 CLIENT="$CLIENT_DIR/tunnel-client"
+read -r -p 'MCP 端口数字：' PORT
+read -r -p 'tokenFile 绝对路径：' MCP_TOKEN_FILE
 DOT_USE_DSH_TEST_TUNNEL_CLIENT="$CLIENT" node --test test/integration/{tunnel,installer,managed-tunnel}.test.ts
 node scripts/tunnel.mjs probe "$CLIENT" "$PORT" "$MCP_TOKEN_FILE"
 ```
 
-`probe` 使用客户端 `dev proxy` 和本机 Unix socket 验证 `initialize`、`tools/list`、`harness_status`，可用时检查 `events/list`。返回 `harness_status: ok` 和 `hosted: false` 表示本机转发成功。结束后清理本次下载的测试副本。未提供 `DOT_USE_DSH_TEST_TUNNEL_CLIENT` 时涉及真实客户端的测试可能跳过。安装器的联网下载测试须额外设置 `DOT_USE_DSH_TEST_TUNNEL_DOWNLOAD=1`。本机测试不能代替对 ChatGPT Dots、真实模型或主动通知的实际验收。
+`probe` 通过客户端 `dev proxy` 和 Unix socket 验证本机转发。成功时返回 `harness_status: ok`、`hosted: false`。独立的联网下载测试由 `DOT_USE_DSH_TEST_TUNNEL_DOWNLOAD=1` 启用。结束后清理本次下载的副本。

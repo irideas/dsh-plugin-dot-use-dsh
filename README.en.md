@@ -1,57 +1,73 @@
-# dot-use-dsh
+<div align="center">
 
-[中文](README.md) · English　|　[Website](https://dot-use-dsh.irideas.pro/en/) · [npm](https://www.npmjs.com/package/dot-use-dsh) · [Downloads](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/latest) · [Changelog](CHANGELOG.en.md) · [MIT](LICENSE)
+[中文](README.md) · English
 
-**Delegate from ChatGPT Dots and run work in your own DeepSeek Harness workspaces.** Leave the conversation, come back to the original answers, file changes and tool calls, or ask your Dot to pick up where it left off.
+<h1><a href="https://dot-use-dsh.irideas.pro/en/"><img src="site/icon.svg" width="38" alt=""></a> dot-use-dsh</h1>
 
-**0.8.0** links notifications to work, adds full answer copying and explains failed calls in expandable diagnostics.
+<p><strong>Give your Dot a task. Run it in your DSH workspace.</strong></p>
 
-> Prepare three sets of training exercises in parallel, covering Git, SQL and API testing. Write 30 questions per topic. Leave files alone. As each set is ready, send me its last question verbatim.
+<p>
+  <a href="https://learn.chatgpt.com/docs/dots"><img src="docs/images/conversation.svg" width="22" alt=""> ChatGPT Dots</a>
+  &nbsp; ↔ &nbsp;
+  <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="docs/images/deepseek-harness.svg" width="26" alt=""> DeepSeek Harness</a>
+</p>
 
-One request can start three independent DSH sessions. Tomorrow, ask “Switch just the SQL exercises to PostgreSQL.” Your Dot can find the right session by task ID. A different session can review an exact copy of the first answer.
+[Website](https://dot-use-dsh.irideas.pro/en/) · [Setup guide](docs/getting-started.en.md) · [npm](https://www.npmjs.com/package/dot-use-dsh) · [Releases](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/latest) · [Changelog](CHANGELOG.en.md) · [MIT](LICENSE)
 
-![Three tasks, two completed and one failed](docs/screenshots/work.en.png)
+</div>
 
-*Version 0.8.0 with synthetic training data and disconnected test tunnels. The interface follows the DSH language setting. User content stays in its original language.*
+**dot-use-dsh** is a DeepSeek Harness (DSH) Web plugin. Your Dot can delegate tasks in parallel, retrieve full results and hand them off to another session.
 
-## How it works
+## 🚀 Quick start
 
-![ChatGPT Dots connects through OpenAI Tunnel to the plugin inside DSH Web. The DSH agent runs tasks in authorized workspaces.](docs/images/architecture.en.svg)
-
-Install the plugin on **DSH Web**. Its managed Tunnel Client connects outbound. DSH uses its own models and workspaces. You can keep the Web login and MCP port private. Session content, files and results may travel to external services. Start with a test workspace.
-
-## Install and connect
-
-Use DSH Web `0.2.2-rc.5`, Node.js ≥ 24.22.0 and pnpm on Linux or macOS (x64 or arm64). Isolated engineering commands require Linux x64.
-
-If the host can connect directly, leave proxy settings blank. For a restricted network, check [tunnel, callback and model routes](docs/tunnel.en.md#proxy).
-
-1. Add `dot-use-dsh@0.8.0` in DSH Web under Plugins or run the command below with the same account and environment as your instance. You can also download the [GitHub package and checksum](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.0). See [installation and upgrades](docs/operation.en.md). Dependencies and the initial Tunnel Client download may need network access.
-2. [Create an OpenAI tunnel](docs/openai/create-tunnel.en.md), associate your ChatGPT workspace and prepare a [runtime key with Tunnels Read and Use](docs/openai/create-runtime-key.en.md).
-3. Open **Dot connections** in the DSH sidebar. Enter the Tunnel ID, select credentials and workspaces, then choose **Create connection**. Once connected, [configure an MCP plugin for the same tunnel](docs/openai/configure-chatgpt.en.md) in ChatGPT.
-4. Ask your Dot “Just list the workspaces available through this connection.” Check scope before delegating. Model calls may incur charges. See [Getting started](docs/getting-started.en.md).
+Add `dot-use-dsh` under **Plugins** in DSH Web, or run this command in the environment that hosts DSH.
 
 ```sh
-dsh plugin --profile web add dot-use-dsh@0.8.0
+dsh plugin --profile web add dot-use-dsh
 ```
 
-**Access** · A connection can read sessions and files in selected workspaces and delegate changes. Connections sharing a workspace may see the same native sessions and files. Work records, subscriptions and task control are separate per connection. [Security](SECURITY.en.md)
+Use DSH Web `0.2.2-rc.5`, Node.js ≥ 24.22.0 and pnpm on Linux or macOS (x64 or arm64).
 
-## Where is my update?
+1. **OpenAI Platform**  [Create a tunnel](docs/openai/create-tunnel.en.md), link the ChatGPT workspace your Dot belongs to and prepare a [runtime key](docs/openai/create-runtime-key.en.md) with Tunnels Read and Use permissions.
+2. **DSH Web**  In [Dot connections](docs/getting-started.en.md#dsh), enter the Tunnel ID and credentials, select workspaces and choose **Create connection**.
+3. **ChatGPT web**  In [Plugins → ＋ → Add custom MCP server](docs/openai/configure-chatgpt.en.md), select the same tunnel, create the plugin and install it.
 
-Open Work for execution progress, Artifacts for original results and Notifications for OpenAI acceptance and any client acknowledgement. Check the original conversation to see the actual reply. Other ChatGPT and Codex clients with tool access can request results directly. Background delivery depends on the client. [Observed behavior](docs/openai/clients.en.md#delivery)
+Type `@` in a conversation, select the plugin and ask “Which workspaces can you access? Don’t start a task yet.”
 
-![Completion, OpenAI acceptance and client acknowledgement](docs/screenshots/delivery.en.png)
+Access includes reading files and sessions and delegating file changes. Tasks may send content to external services and incur model charges. [Manage access](SECURITY.en.md)
 
-<details><summary>Artifacts and diagnostics</summary>
+## 💬 Try a task
 
-![Open the original artifact](docs/screenshots/artifact.en.png)
-![Inspect a failed tool call and the suggested action](docs/screenshots/calls.en.png)
+> Prepare three sets of 30 exercises in parallel, one each for Git, SQL and API testing. As each set is ready, send me the last question verbatim.
+
+Your Dot can send the three sets to separate DSH sessions. Track them together in **Work**. If one task fails, you can address it separately.
+
+![Track three sessions in one work record](docs/screenshots/work.en.png)
+
+- **Continue a session** — “Switch the SQL set to PostgreSQL. Keep the other two as they are.”
+- **Hand off a result** — “Ask a fresh session to check the full question bank for duplicates.”
+- **Check the original** — Open **Artifacts** by task ID. Read long answers in sections or [pass them directly to another session](specs/v0.8/protocol.en.md#resources).
+
+Proactive updates require a client that subscribes to completion events. Check platform receipts in **Notifications** and the actual reply in the original conversation. [Using ChatGPT Dots and Codex](docs/openai/clients.en.md)
+
+<details>
+<summary>View artifacts, notifications and tool calls</summary>
+
+![Read a full answer by task ID](docs/screenshots/artifact.en.png)
+![Check completion events and receipts](docs/screenshots/delivery.en.png)
+![Inspect a failed tool call](docs/screenshots/calls.en.png)
 
 </details>
 
-## Learn more
+## 🔗 How it works
 
-- [Troubleshooting](docs/tunnel.en.md) · [Operations](docs/operation.en.md) · [Contributing](CONTRIBUTING.en.md)
-- [Architecture](specs/02-architecture.en.md) · [Tool reference](specs/03-contracts.en.md) · [Parallel work](specs/v0.8/README.en.md) · [Verification](docs/acceptance.en.md)
-- Clients can read `dot-use-dsh://` MCP resource URIs with `resources/read` or pass a specific version to another task through `inputs`. Open Artifacts to inspect results yourself. [Example](specs/v0.8/protocol.en.md#resources)
+![ChatGPT Dots reaches the plugin in DSH Web through OpenAI Tunnel. The DSH agent works in the selected workspace.](docs/images/architecture.en.svg)
+
+The plugin uses your DSH models and workspaces. The Tunnel Client connects outbound to OpenAI, so the DSH sign-in page and MCP port can stay private.
+
+## 📚 Documentation
+
+| Topic | Guides |
+| --- | --- |
+| Deployment | [Install and upgrade](docs/operation.en.md#install) · [Proxy settings](docs/tunnel.en.md#proxy) · [Troubleshooting](docs/tunnel.en.md) |
+| Development | [Architecture](specs/02-architecture.en.md) · [MCP tools](specs/03-contracts.en.md) · [Parallel tasks](specs/v0.8/README.en.md) · [Contributing](CONTRIBUTING.en.md) |

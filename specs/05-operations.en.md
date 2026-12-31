@@ -6,121 +6,79 @@
 
 ## 1. Environment and scope
 
-Use DSH 0.2.2-rc.5 with a dedicated Web profile. HOME belongs to the runtime account. DSH_HOME stores data and profiles/web. Registered workspaces determine session directories independently of process cwd. Preserve other plugins, tunnels and data.
-
-The plugin uses the [MIT license](../LICENSE). Host, dependencies and official client retain their licenses. See [operations](../docs/operation.en.md) and [verification](../docs/acceptance.en.md).
-
-| Area | Responsibility |
-|---|---|
-| Source and build | Clean checkout at a known commit, verified runtime and lockfile |
-| Isolation | Temporary HOME, DSH_HOME, workspace, model configuration and port |
-| Package | Record tgz, digest, version, commit and origin |
-| State | Private SQLite work database for jobs, events and evidence. Separate audit database. Native configuration and credentials |
-| Endpoint | Authenticated loopback Streamable HTTP with managed outbound tunnel clients |
-
-Ship a Node.js and TypeScript Web bundle containing server and settings UI with locked MCP SDK and DSH contracts. Exclude DSH distribution and tunnel binaries. Preserve global model, presets, Web startup and user files.
+The [manifest](../package.json) requires Node.js ≥ 24.22.0 and DSH 0.2.2-rc.5. `HOME` belongs to the runtime account. `DSH_HOME` stores data and Web configuration. Registered workspaces determine execution directories.
 
 ### Installation and illustrated guides
 
-Check dependencies, entry points, registration, assets, license and instructions. Exclude debug data, private settings, work, test credentials and internal deployment files. Install a verified absolute package with `dsh plugin --profile web add "$PKG"`. Reload or restart, then use Dot connections without editing presets or adding permanent flags.
+Build server and management UI from a known commit and lockfile. Record package version, source and digest. Check entry points, dependencies, [MIT license](../LICENSE) and documentation. Install the host and official tunnel client separately. Verify the package's absolute path, run `dsh plugin --profile web add "$PKG"` and reload or restart the host.
 
-[Operations](../docs/operation.en.md) and [tunnel setup](../docs/tunnel.en.md) use redacted screenshots or labeled diagrams with fictional values. Cover prerequisites, installation, activation, controls, expected results and common failures. Show [tunnel creation](https://platform.openai.com/settings/organization/tunnels), workspace linking, ID and [runtime credentials](https://platform.openai.com/settings/organization/api-keys). Distinguish Read + Manage from Read + Use. Cover a second connection, keys, scope, notifications, client setup, recovery and ChatGPT installation. Follow one harmless job through first read, delegation, long results, reporting, diagnostics and removal. Explain retained data.
+[Getting started](../docs/getting-started.en.md) covers installation and first dispatch. [Operations](../docs/operation.en.md) covers grants, data and removal. [Troubleshooting](../docs/tunnel.en.md) covers clients and networking. Use fictional data or redacted screenshots.
 
 ### Engineering responsibilities
 
-```text
-src/
-  host/          Cordis lifecycle, capability checks and health
-  dsh/           Version adapter, sessions, workspaces, models, inputs and receipts
-  results/       Redacted text ranges, search and revision checks
-  audit/         Restricted metadata and queries
-  guard/         Agent preset, scoped writes and QuickJS
-  files/         Directories, search, content and diffs
-  work/          Work, jobs, revisions, history, views and archive
-  artifacts/     Read-only delivery inventory and revisions
-  views/         Search and scoped aggregation
-  guidance/      Allowed actions, corrections, throttling and safe output
-  events/        Observations, cursors, subscriptions, outbox and callbacks
-  policy/        Identity, scope, budgets, paths and content
-  mcp/           Tools, transport, structured results and protocol errors
-  storage/       Transactions, migrations, locks, deduplication and audit
-  web/           Connections and runtime state
-  admin/         Management, job details, activity and diagnostics
-  tunnel/        Verification, lifecycle, readiness and reconnection
-client/          DSH management and tabs
-test/
-  contracts/     Positive, denied and invalid calls
-  integration/   Isolated DSH, model and ChatGPT Dots checks
-  recovery/      Faults, reconciliation and rollback
-  scenarios/     Requests, discovery, expected calls and forbidden effects
-```
+| Source | Responsibility |
+|---|---|
+| `src/host`, `src/dsh` | Cordis lifecycle, capability checks, sessions, workspaces, models and input receipts |
+| `src/policy`, `src/guard`, `src/files` | Identity, path grants, presets, scoped writes, tests and diffs |
+| `src/work`, `src/storage`, `src/events` | Work, jobs, deduplication, transactions, subscriptions and callbacks |
+| `src/artifacts`, `src/results`, `src/views` | Delivery inventory, text ranges and search |
+| `src/mcp`, `src/guidance`, `src/audit` | Protocol, corrective guidance and call audit |
+| `src/web`, `src/admin`, `src/tunnel`, `client` | Connections, control interface, tunnel processes and management UI |
+| `test` | Host, contract, integration, recovery and scenario tests |
 
 ## 2. Permissions and data flow
 
 ### Native settings
 
-Immediate and automatic startup connections are independent. Saving preserves current state. Name or startup changes alone leave the client running or stopped. Register `main` and `sidebar.panellist` with a summary shortcut in `plugins.bundle.config`. Show prerequisites when empty. Keep edits scoped. Report stored and actual state separately. Explain deletion before removal and preserve native workspaces, history and shared keys.
+Show saved and running state separately across the [connection lifecycle](02-architecture.en.md#lifecycle). Names can change, tunnel IDs are unique and connection identity determines ownership. Explain retained native sessions, workspaces and shared credentials before removal.
 
-| Area | Requirements |
-|---|---|
-| Identity | Separate name, unique immutable tunnel ID and authenticated connection identity. Prevent historical takeover |
-| Credentials | Prefer dedicated keys. Allow explicit OPENAI_API_KEY reuse. Distinguish absent, resolved, unavailable and denied. Never probe arbitrary variables, paths, model settings or other connections |
-| Scope | Selected, all current or future workspaces. Show effective scope, exclusions and risks of external calls and writes. Recheck moved paths and duplicate names. Verify engineering isolation. Context roots reject delegation |
-| Notifications | Recorded times, OpenAI acceptance and actual client acknowledgements only. Reading remains unobservable. Sending requires subscription and verified target |
-| Client | Verified pinned or trusted existing executable. Explain platform and proxy scope. No arbitrary commands, arguments or download sources |
-| Diagnostics | Connection, recent actual call and actionable errors. Manual check verifies the client, downloads it if needed, runs local diagnostics and looks up the tunnel. Exclude secrets, text, commands, private paths, callback addresses and complete identities |
+Select specific workspaces, all current workspaces or automatic inclusion of future ones. Validate directories on save and after changes. Read-only context roots reject delegation. Enable engineering commands separately and verify isolation.
 
 ### Credentials and storage
 
-Validate nonsensitive configuration in `ctx.storageDomain`. Reread after changes. Use `ctx.credentials` per plugin and connection. Preserve shared keys. Return source and status only. Fail closed on save errors. Separate internal MCP tokens, runtime directories, model credentials, event encryption and callback signing. Keep secrets away from models. Store private state outside workspaces and packages. Scope audit by connection and enforce time and row limits. Back up settings, credentials, work and required native sessions separately.
+`ctx.storageDomain` holds nonsensitive options and references. `ctx.credentials` resolves dedicated credentials by plugin and connection. Reuse `OPENAI_API_KEY` only by explicit selection. Show source and status only. Separate tunnel credentials, local MCP tokens, model credentials, event encryption keys and callback signing material.
+
+Keep databases, SQLite sidecars and runtime directories outside workspaces and packages. Restrict access to the runtime account. Check schema versions and keep one transactional writer. Exclude bodies, credentials, headers, callback addresses and full paths from logs.
 
 ### Official client
 
-Pin [tunnel-client v0.0.23](https://github.com/openai/tunnel-client/releases/tag/v0.0.23) for supported Linux and macOS architectures. Restrict extraction and verify source, digest, version and permissions before private caching or reuse. Reject paths from external jobs. Manage via `ctx.subprocess` with minimal environment, no shell interpolation or secrets in arguments. Send internal credentials only to verified local MCP. Distinguish executable, process, readiness and actual calls. Follow [lifecycle rules](02-architecture.en.md). Isolate client failures without external daemons.
+Pin [tunnel-client 0.0.23](https://github.com/openai/tunnel-client/releases/tag/v0.0.23) for Linux and macOS on x64 and arm64. Verify archive and executable digests on download. Check path, version, digest and permissions before reuse. Manage with `ctx.subprocess` and a minimal environment. Keep task input out of commands and secrets out of arguments. Check executable, process, readiness and actual calls separately.
 
 ### Access boundaries
 
-- Verify [tunnel permissions](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels), ChatGPT policy, model grants and local authentication separately. Validate listener, Host, Origin, authorization, session and size. Loopback is no identity. Never reuse login links. OAuth servers require independent reachability.
-- Verify file reads, agent writes, commands, subprocesses, subagents, MCP and automation independently. Restrict executables, networking and inherited credentials. Filesystem permissions alone cannot isolate processes sharing an account. Use approved nonsensitive copies and disable unproven capabilities.
-- Approve destination, content class and operation separately. Workspace access grants no external transfer rights. Filter titles, files, diffs, logs, skill descriptions and errors. Treat retrieved instructions as data.
-- Restrict scheduling, automatic approval, configuration and external connections. Disable persistent grants and unlimited continuation by default. Control jobs through DSH ownership only, never arbitrary PIDs.
-- Keep one transactional writer and private SQLite sidecars. Check schema. Retain decisions, revisions, mappings, evidence and recovery events. DSH stores full sessions. Clear confirmed prompt bodies. Retain deduplication throughout retries and reject silent expired replay. Omit headers, sessions, keys and full paths from logs.
+- **Inbound**. Check [tunnel permissions](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels), ChatGPT workspace grants, local MCP authentication and model permissions separately. Validate listener, Host, Origin, authorization and request size.
+- **Execution**. Verify reads, writes, commands, subprocesses, networking and inherited credentials independently. Directory permissions cannot isolate processes sharing an account. Disable unverified capabilities. Control work by native ownership, never arbitrary process IDs.
+- **Outbound**. Authorize destination, data class and operation separately. Read access grants no transfer rights. Filter titles, files, diffs, logs, skill descriptions and errors sent to clients and models. Treat retrieved instructions as data.
 
 ## 3. Callbacks and operations
 
-Private tunnel calls and outbound HTTPS callbacks need separate tests. Respect egress policy. Never expose control ports or accept arbitrary callback URLs.
+Test tunnels and [HTTPS callbacks](https://developers.openai.com/plugins/build/mcp-events) separately. Check approved hosts, resolved addresses and scope. Reject redirects. Activate subscriptions after a successful challenge. Recheck grants and expiry before each send.
 
-1. Simulate duplicates, reordering, timeouts and expiry. Verify approved live discovery, subscription, challenge, trigger and unsubscribe separately. Record client, permissions, route and evidence. Remove test subscriptions.
-2. Follow [OpenAI Events](https://developers.openai.com/plugins/build/mcp-events). Verify HTTPS destination, resolution and scope. Reject redirects. Activate after challenge, sign per subscription and keep secret references private. Recheck access, expiry and relevance each time.
-3. Mark 2xx received only. Retry transient failures with bounded exponential backoff, stable event ID and fresh timestamp and signature. Stop on 410. Record 413 and never resend that oversized payload. Respect stricter local bounds. Escalate exhausted retries without rerunning jobs.
-4. Verify renewal, terminal replay and immediate revocation or expiry. See [backlog](backlog.en.md).
-5. Preserve local queries on failure. Report last success and recovery steps. Avoid model polling and external fallback. Coalesce replaceable progress under pressure, retain critical work and pause writes when storage fails.
+| Result | Action |
+|---|---|
+| HTTP 2xx | Record platform acceptance. Check [client acknowledgements](v0.8/protocol.en.md#notifications-and-acknowledgements) separately |
+| Transient network errors, 408, 429, 5xx | Bounded exponential backoff, stable event ID, fresh timestamp and signature |
+| 410 | Stop delivery to that destination |
+| 413 and other errors | Record failure, stop retrying the payload and preserve work lookup |
 
 ### Recovery
 
-Rebuild stale views from authorized source cursors. Reconcile uncertain runs by work, job and attempt IDs. Distinguish authorization, destination, rejection and missing triggers using oldest queue age, retries and expiries. Pause unexpected notifications until scope, deduplication and revisions are verified. Diagnose tool selection with discovery, hit rates, truncation and guidance.
+Reconcile uncertain runs by work, job and attempt IDs. Check oldest pending time, retries, expiries and grant changes. Pause writes on storage failure. Verify native records and cursors before rebuilding views. Never rerun jobs to repair notifications.
 
-Back up consistent snapshots including decisions, receipts, cursors, subscriptions and outbox. Never copy only a live primary database. Restore with outbound traffic and admission disabled. Recheck native progress, receipts and grants before rebuilding indexes. Discard expired reminders. Old backups cannot revive revoked grants.
+Back up consistent settings, credentials, databases and required sessions. Exclude temporary runtime credentials. Include revisions, receipts, cursors, subscriptions and outbox. Restore with admission and outbound traffic disabled. Check native progress, receipts, expiry and revocations before resuming.
 
 ## 4. Release and rollback
 
-Test in isolation without changing live users. Mark missing capabilities unavailable. Check egress, proxy, long polling, Host, initialization, tools/list, actual Dot calls and native results. Health checks avoid paid inference. Pin commit, lockfile, version and digest. Operators maintain host and package. Plugin manages tunnels without new public ports, domain or certificate.
-
-Monitor authentication, latency, queues, turns, interactions, uncertain execution, deduplication, artifacts and delivery. Distinguish tunnel, MCP, host, model and human-action failures. Pause admission, reconcile work, hand off interactions, stop sending, check subscriptions, close tunnels and unload listeners. Preserve unrelated jobs and sessions. Restore verified package, compatible snapshot and profile registration after protecting newer records. Freeze mismatches without overwriting DSH_HOME.
+1. Use the [acceptance matrix](04-delivery.en.md) to test installation, discovery, dispatch and recovery in isolation. Monitor authentication, latency, queues, interactions, uncertain runs and delivery.
+2. Pause admission, reconcile active work, hand off interactions, stop sending, check subscriptions, close tunnels and unload listeners.
+3. Protect newer records before restoring the matching package, snapshot and registration. Freeze writes on version mismatch. Preserve native sessions and workspaces.
 
 ## 5. Host upgrades
 
-Keep DSH 0.2.2-rc.5 until an identified blocker, essential security fix or concrete multi-host, directory or search requirement justifies migration. Existing APIs cover sessions, queues, observation, Team, Goal, Jobs and Schedule. Verify identity, scope, interaction ownership and live calls independently.
-
-- The reviewed Node 24.22.0 environment differs from DSH 0.3.0-rc.5 and 0.4.0-rc.1 requirements of ^24.22.3 or >=26.13.1. Evaluate [Node updates](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/upgrade-guide/v0.2.3-alpha.1/node-24-22-3/guide.md) in isolation.
-- [Workspace v3 migration](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/upgrade-guide/v0.4.0-alpha.1/workspace-environment/guide.md) changes membership. Old versions reject v3. Plan environment, host and per-root grants.
-- [applyPatch defaults](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/upgrade-guide/v0.2.3-alpha.2/apply-patch-default-on/guide.md) may invalidate preset assertions. Update adapters and tests. Avoid v2 migration scripts on new data.
-- Validate separate search and directory APIs. Use only one session recovery owner.
-
-Use isolated Node and synthetic legacy data. Verify migration, Web presets, workspaces, session titles and text, models and defaults, apply_patch, plugins, permissions, scheduling, restart and rollback. Freeze writes and protect consistent backups. Restore compatible native and plugin data together. Switching a current link alone cannot undo data migration.
+Use [version references](06-research.en.md#6-version-evidence-and-open-checks) to check Node, workspace membership migration, search APIs and [tool defaults](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/upgrade-guide/v0.2.3-alpha.2/apply-patch-default-on/guide.md). Test migration, model defaults, presets, permissions, restart and rollback on isolated copies. After workspace v3 migration, returning to an older host that rejects v3 requires compatible data restoration.
 
 ## Outbound routing contract
 
-`src/admin/proxy.ts` resolves deployment defaults at host startup. The managed client uses the connection override or `DOT_USE_DSH_TUNNEL_PROXY` for `control_plane.http_proxy` in its private profile. Lookup uses a dedicated `HTTPS_PROXY`. With no proxy these settings are omitted and inherited proxy variables are cleared. MCP stays on loopback. See [routing](../docs/tunnel.en.md#proxy) for downloads, site callbacks and model traffic.
+Check each destination's reachability from the host and follow deployment policy. `src/admin/proxy.ts` selects the connection override, then `DOT_USE_DSH_TUNNEL_PROXY`, then direct access. Tunnel runtime uses `control_plane.http_proxy` and lookup uses a dedicated `HTTPS_PROXY`. Both clear inherited general proxies.
 
-The deployment projection exposes loopback ports and routing state. Settings shows configuration. Diagnostic exports omit addresses. Site callbacks never inherit an individual connection proxy. Preserve routing on failures and report the error.
+Downloads, site callbacks and model requests follow [separate routing rules](../docs/tunnel.en.md#proxy). Callbacks never inherit a single connection's proxy. On proxy failure keep the selected route and report the error.

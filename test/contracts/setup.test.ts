@@ -11,7 +11,7 @@ test('bootstrap generates an isolated profile with dispatch paused without leaki
   const root = join(tmp.path, 'project')
   const dir = join(tmp.path, 'private')
   await mkdir(root)
-  const run = (path: string, port = '19661') =>
+  const run = (path: string, port = '8088') =>
     spawnSync(
       process.execPath,
       ['scripts/setup.mjs', '--dir', path, '--workspace', root, '--id', 'example', '--port', port],

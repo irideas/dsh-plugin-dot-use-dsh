@@ -2,11 +2,11 @@
 
 [中文](acceptance.md) · English
 
-Record environment, time, package digest and outcomes separately. Keep real work IDs, private paths and chats out of public examples.
+[Acceptance matrix](../specs/04-delivery.en.md) · [Interaction and reliability evaluation](evaluation.en.md)
 
 ## Basic checks
 
-Use a clean checkout, Node.js ≥ 24.22.0, npm, OpenSSL and tar. The first five steps match GitHub CI without live accounts or tunnels. The long test is optional locally.
+Use a clean checkout with Node.js ≥ 24.22.0, npm, OpenSSL and tar. Record the commit, package SHA-256, environment, outcomes and skipped checks.
 
 ```bash
 npm ci --ignore-scripts
@@ -14,59 +14,55 @@ npm run check
 npm test
 npm run test:tls
 npm run test:package
-npm run test:long
 ```
 
-CI also builds the website, installs Chromium and runs the isolated DSH Web workflow. The ordinary question test simulates an unconfirmed reply and checks that a retry preserves the exact request. The notification refresh test changes an isolated response to check that polling retains the selection.
+`npm test` builds first, then checks MCP, sessions, access, jobs, restarts, events and audit in isolation. `test:tls` uses a local TLS endpoint. `test:package` checks the manifest and documentation links, installs offline with locked dependencies and an empty cache, then runs DSH Web.
 
-`npm test` builds first. Isolated tests cover HTTP MCP, sessions, scope, jobs, restart, events and audit. TLS uses a local endpoint. Check package inventory, links, tools and events. The package fixture prepares locked local dependencies, installs offline with an empty cache and runs DSH Web with the bundle. Long jobs cover client disconnection for over two minutes.
+CI also runs `node site/build.mjs` and `npm run test:ui`. Prepare matching Chromium locally. For a specific package set `PKG` to its absolute path and `OUTPUT` to a new directory. Optionally append `--chromium` and the absolute browser path.
 
-With compatible Chromium, run `npm run test:ui -- --package /absolute/plugin.tgz --output /absolute/new-directory` and optionally `--chromium /absolute/browser`. Use an isolated profile to verify installation, sidebar, More, plugin details, workspace selection, save, reload, disable, restore, removal and credential masking. Seed fictional history. Check three connections, twelve tabs, late replies, long text, narrow screens, tool errors inside HTTP 200 and notifications.
-
-Separately read the same sample history from ordinary Codex and an independent client using different authorized connections. Compare work, audit ranges, native titles and bodies. Sharing native history grants no control over another connection's jobs.
+```bash
+npm run test:ui -- --package "${PKG:?Set PKG}" --output "${OUTPUT:?Set OUTPUT}"
+```
 
 ## 0.8 management regression
 
-Switch DSH between Chinese and English. Test all four combinations of immediate and startup connection, then restart. Save changes while running and stopped. Verify a name or startup preference change leaves a running client in place and a stopped client stopped. Distinguish manual tunnel reads from actual calls. Show recorded notification times and acknowledgements only when present. Omit unknown chat status and any inference of reading.
+Install the same package in an isolated Web profile. Check Chinese and English, light and dark themes, and narrow screens. Then disable, restore and uninstall the plugin.
 
-| Scenario | Expected result |
+| Scenario | Pass criteria |
 |---|---|
-| Create, edit and switch | Refresh preserves the draft, selection and pending key. Save selects the correct connection. Late responses cannot cross connections |
-| Work and follow-ups | Distinguish missing, pending, queued and terminal tasks. Withdrawn follow-ups cannot displace the current task. Preserve the answer and request ID on timeout so retries cannot duplicate work |
-| Paginated artifacts | Check version and byte count. Full copy matches joined pages. Incomplete reads and text above 1 MiB cannot claim complete copy. Copy diffs by page |
-| Notifications | Separate internal events. Check catch-up, expiry and multiple receipt times. Preserve filters and expanded state through refresh and linked work |
-| Diagnostics | Expand technical details and tool list. Compare preview and copy. Check redaction, cause and recovery guidance |
-| Distribution | Install, exercise and remove the same archive in a separate Web profile. Verify both languages, mobile, light and dark themes, package, site and document links |
+| Installation and navigation | The sidebar, More and plugin details open the panel. Reload preserves settings and hides stored credentials |
+| Creation and restart | All four immediate and startup combinations work. Changing only the name or startup preference preserves process and running state |
+| Selection and refresh | Duplicate names are distinguishable. Refresh keeps drafts and unsaved keys. Scope overflow preserves access while other connections update. Late responses leave the new selection intact |
+| Jobs and follow-ups | Pending registration, waiting, queued and terminal states are distinct. Withdrawing a follow-up preserves the effective job. Retrying an unconfirmed answer with identical content and request ID executes once |
+| Deliverables | Full copies match all pages of the same revision. Missing pages and the 1 MiB limit are surfaced. Diffs copy by page |
+| Notifications | Internal progress appears separately. Catch-up, expiry and multiple receipts have their own times. Refresh and navigation to related work preserve filters and expanded rows |
+| Diagnostics | Verify manual checks and actual calls separately. Tool errors inside HTTP 200 show causes and next steps. Original tool names remain visible. Copied text matches the redacted preview |
 
 ### Proxy verification
 
-Follow [routing](tunnel.en.md#proxy) in isolation. Check direct, default, overridden and cleared settings, native callbacks, proxied and direct site callbacks and internal-only events. Export the summary and check that it omits proxy addresses. Use a denying CONNECT proxy to observe lookup and polling without credential headers. On a real deployment, check client sockets, a workspace request and a separate callback acknowledgement. Verify model access separately.
+Follow the [routing rules](tunnel.en.md#proxy) to check direct access, the deployment default, a connection override and clearing it. Cover default callbacks, direct and proxied site callbacks, and internal events. Use a local proxy that rejects CONNECT to observe tunnel lookup and polling. Check that proxy request headers and diagnostic summaries exclude credentials and that summaries omit proxy addresses.
 
 ## Additional environments
 
-- Set `DOT_USE_DSH_TEST_TUNNEL_CLIENT` as in the [tunnel guide](tunnel.en.md) for offline official-client tests.
-- On [eligible Linux hosts](operation.en.md#engineering), set `DOT_USE_DSH_TEST_ENGINEERING=1` and `DOT_USE_DSH_BWRAP`. Keep commands disabled if isolation fails.
-- Record skipped cases. Distinguish controlled models, independent clients, actual ChatGPT Dots calls and visible notifications. Confirm data and spending authorization first.
+- **Client.** Set `DOT_USE_DSH_TEST_TUNNEL_CLIENT` as in the [local trial](tunnel.en.md#local) and verify forwarding.
+- **Engineering commands.** Verify bubblewrap on a Linux host meeting the [isolation requirements](operation.en.md#engineering).
+- **Long jobs.** Run `npm run test:long` to check recovery by original request ID and single execution after disconnect during a job lasting over two minutes.
+- **External testing.** Obtain approval for data and costs. Verify the target client’s workspace query, model execution, callback acceptance and proactive chat response separately. Record times using the [notification checks](tunnel.en.md#notifications).
 
 ## Long results and calls
 
-1. Generate three independent subjects with 30 headings each, middle markers, final questions and multibyte characters. See `test/integration/long-result.test.ts`. Record native assistant message sequences and redacted byte counts.
-2. Read only the ending. Check job identity and a gap at the start in audit. Page through all text, verify ranges and revisions, then compare reconstructed bytes with the redacted native message. Test follow-up, restart, cross-job cursors and revocation.
-3. In connected Codex or ChatGPT Dots request one complete original, quoting beginning, middle and end, plus only the final question of the other two. Avoid redispatch. Match time window, channel, job, sequence and revision to [audit](operation.en.md#audit). Compare originals with replies. Operator calls cannot fill client gaps.
-4. For proactive updates use an authorized nonsensitive job. Wait without prompting. Compare subscription activation, completion, callback receipt and visible reply times. Restart must avoid bulk replay.
-
-See [acceptance criteria](../specs/04-delivery.en.md) and [evaluation](evaluation.en.md).
+1. Create three sessions, each with a 30-question document containing multibyte characters and a middle marker. Each must exceed 100 KiB after redaction. Record message sequence, revision and redacted byte count.
+2. Read the last question first and check the leading gap in [audit](operation.en.md#audit). Read from the start and compare the pages byte for byte with the redacted native message. Check restart, follow-up, cross-job cursors and revoked access.
+3. Ask the target client to read one full result and quote its beginning, middle and end. Request only the final question from the others. Match replies by time, authentication channel, job, sequence and revision. Count operator queries separately to preserve client gaps.
 
 ## Resource reads
 
-Run in a built checkout with real MCP clients, temporary directories and a synthetic model. No tunnel required.
+After building, rerun the relevant tests independently.
 
-```sh
+```bash
 node --test test/contracts/mcp-tools.test.ts test/host/multi-runtime.test.ts test/host/web.test.ts test/integration/long-result.test.ts
 ```
 
-- Test templates, URIs, read-only delivery card, links and revocation with both SDK generations. Check pagination and cross-connection rejection on one host.
-- Modify a calculator and add tests in DSH. After cold restart check work, old answers, file invalidation and saved diffs.
-- Read a first page as a resource and continue with tools. Compare revision, byte ranges and text. A link alone proves no read.
-
-See [URI examples](../specs/v0.8/protocol.en.md#resources). Verify third-party card rendering, clickable links and automatic resource use separately.
+- With both MCP SDK generations check [resource URIs](../specs/v0.8/protocol.en.md#resources), delivery cards, tool links and revocation. Use different connections to the same authorized workspace to verify shared native history and isolated jobs, subscriptions and audits.
+- After a cold restart verify earlier answers, files and diffs by revision. Read the first page as a resource and finish with tool calls.
+- Test handoff between two independent sessions in one connection and workspace. Have the first generate data with a random marker. Reference its versioned URI only through `inputs` in the second. Compare the marker, calculation and source revision.

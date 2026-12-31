@@ -1,34 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 442" width="1040" height="442" role="img" aria-labelledby="title desc">
-  <title id="title">One setup, three checks</title>
-  <desc id="desc">After installing the plugin, delegate from ChatGPT Dots. Verify the session, callback and unsolicited reply separately.</desc>
-  <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#7992a4"/></marker></defs>
-  <g font-family="system-ui, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
-    <rect x="1" y="1" width="1038" height="440" rx="20" fill="#f7fafb" stroke="#dce6ec" stroke-width="1.5"/>
-    <rect x="32" y="25" width="55" height="39" rx="11" fill="#182e43" stroke="#182e43" stroke-width="1.5"/>
-    <text x="59" y="52" text-anchor="middle" font-size="21" fill="#fff" font-weight="700">03</text>
-    <text x="103" y="54" text-anchor="start" font-size="27" fill="#182e43" font-weight="650">Set up once, check three places</text>
-    <text x="1005" y="52" text-anchor="end" font-size="18" fill="#466074" font-weight="500">Setup diagram</text>
-    <rect x="32" y="96" width="288" height="100" rx="14" fill="#e8f0ff" stroke="#aac2ef" stroke-width="1.5"/>
-    <text x="176" y="134" text-anchor="middle" font-size="24" fill="#234d9e" font-weight="650">ChatGPT plugin</text>
-    <text x="176" y="172" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">Choose the same tunnel</text>
-    <path d="M321 146 H371" stroke="#7992a4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none" marker-end="url(#tip)"/>
-    <rect x="375" y="96" width="288" height="100" rx="14" fill="#e8f0ff" stroke="#aac2ef" stroke-width="1.5"/>
-    <text x="519" y="134" text-anchor="middle" font-size="24" fill="#234d9e" font-weight="650">Install and enable</text>
-    <text x="519" y="172" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">Select in ChatGPT Dots</text>
-    <path d="M664 146 H715" stroke="#7992a4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none" marker-end="url(#tip)"/>
-    <rect x="719" y="96" width="289" height="100" rx="14" fill="#e8f0ff" stroke="#aac2ef" stroke-width="1.5"/>
-    <text x="863.5" y="134" text-anchor="middle" font-size="24" fill="#234d9e" font-weight="650">Delegate a job</text>
-    <text x="863.5" y="172" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">Ask for a completion alert</text>
-    <text x="32" y="253" text-anchor="start" font-size="22" fill="#182e43" font-weight="600">Check the outcome in three places</text>
-    <rect x="32" y="282" width="288" height="100" rx="14" fill="#fff" stroke="#c6d5df" stroke-width="1.5"/>
-    <text x="176" y="320" text-anchor="middle" font-size="24" fill="#182e43" font-weight="650">1. DSH session</text>
-    <text x="176" y="358" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">Find the full answer</text>
-    <rect x="375" y="282" width="288" height="100" rx="14" fill="#fff" stroke="#c6d5df" stroke-width="1.5"/>
-    <text x="519" y="320" text-anchor="middle" font-size="24" fill="#182e43" font-weight="650">2. Notifications</text>
-    <text x="519" y="358" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">OpenAI accepted the event</text>
-    <rect x="719" y="282" width="289" height="100" rx="14" fill="#e3f6ef" stroke="#93cfc3" stroke-width="1.5"/>
-    <text x="863.5" y="320" text-anchor="middle" font-size="24" fill="#06645d" font-weight="650">3. Original chat</text>
-    <text x="863.5" y="358" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">Reply without a follow-up</text>
-    <text x="520" y="420" text-anchor="middle" font-size="19" fill="#466074" font-weight="400">A connection or callback receipt alone cannot establish that the user saw the message.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="390" viewBox="0 0 900 390" role="img" aria-labelledby="title desc">
+  <title id="title">Custom MCP server · Field guide</title>
+  <desc id="desc">Choose Tunnel with the ID from DSH settings.</desc>
+  <rect x="1" y="1" width="898" height="388" rx="20" fill="#f5f8ff" stroke="#dce6f5"/>
+  <rect x="18" y="84" width="864" height="285" rx="14" fill="#fff" stroke="#dce6f5"/>
+  <rect x="32" y="24" width="44" height="38" rx="10" fill="#305fd4"/>
+  <path d="M45 36h18M45 43h18M45 50h11" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
+  <g font-family="system-ui, PingFang SC, Microsoft YaHei, sans-serif" font-size="21" fill="#10294b">
+    <text x="92" y="52" font-size="26" font-weight="700">Custom MCP server</text>
+    <text x="858" y="51" text-anchor="end" fill="#305fd4" font-size="19" font-weight="600">Field guide</text>
+    <g stroke="#e1e9f2"><path d="M36 161H860"/><path d="M36 226H860"/><path d="M36 291H860"/></g>
+    <g transform="translate(0 138)">
+      <text x="39" fill="#475973">Name</text>
+      <text x="266" fill="#142c44" font-weight="650">DSH Practice</text>
+      <text x="554" fill="#425473" font-size="19">Select with @ in chat</text>
+    </g>
+    <g transform="translate(0 203)">
+      <text x="39" fill="#475973">Connection</text>
+      <text x="266" fill="#1b50bd" font-weight="650">Tunnel</text>
+      <text x="554" fill="#425473" font-size="19">Use the linked private tunnel</text>
+    </g>
+    <g transform="translate(0 268)">
+      <text x="39" fill="#475973">Tunnel ID</text>
+      <text x="266" fill="#1b50bd" font-weight="650">tunnel_example_dsh</text>
+      <text x="554" fill="#425473" font-size="19">Copy the full ID from DSH</text>
+    </g>
+    <g transform="translate(0 333)">
+      <text x="39" fill="#475973">Authentication</text>
+      <text x="266" fill="#142c44" font-weight="650">No authentication</text>
+      <text x="554" fill="#425473" font-size="19">Keep the runtime key in DSH</text>
+    </g>
   </g>
 </svg>

@@ -2,86 +2,79 @@
 
 [中文](tunnel.md) · English
 
-[Setup](getting-started.en.md) · [Tunnel](openai/create-tunnel.en.md) · [Runtime key](openai/create-runtime-key.en.md) · [ChatGPT](openai/configure-chatgpt.en.md)
+[Create a tunnel](openai/create-tunnel.en.md) · [Runtime key](openai/create-runtime-key.en.md) · [Connect ChatGPT](openai/configure-chatgpt.en.md) · [Proxy settings](#proxy) · [Notifications](#notifications)
 
-Select a connection and open **Diagnostics → Technical details and diagnostic summary**. Check versions, scope, client verification time, manual checks and subscriptions. Expand the tool list for exact names. If a call failed, inspect its error and suggested action in the call history. Check connection names and environment details before sharing the summary.
+Select a connection in **Dot connections** and open **Diagnostics → Technical details and diagnostic summary**. Check versions, scope, client verification, the last manual check and actual calls. Expand a failed call for error codes, next steps and related work. Review the redacted summary before sharing.
 
-![Technical details and available tools](screenshots/diagnostics.en.png)
-
-Use **Settings → Edit connection → Refresh workspace list** to keep your draft. Newly discovered workspaces stay outside manual selections until you add them. If the limit is exceeded, review the original scope and narrow the selection before saving.
+![Diagnostic summary and available tools](screenshots/diagnostics.en.png)
 
 ## Managed connections
 
-Connecting immediately, manually or at startup prepares the official [tunnel-client v0.0.23](https://github.com/openai/tunnel-client/releases/tag/v0.0.23) on the DSH host. Initial download requires GitHub Releases, `/usr/bin/curl` and `/usr/bin/unzip`. The plugin selects the OS and CPU archive and verifies pinned ZIP and executable SHA-256 digests before reuse.
+Each running connection uses one [tunnel-client v0.0.23](https://github.com/openai/tunnel-client/releases/tag/v0.0.23) to connect outward to OpenAI and forward requests to the DSH host’s loopback MCP endpoint. Each has a separate internal token. Stop any old client for the same tunnel ID before switching.
 
-Without GitHub access, enter the same official executable's absolute path under advanced settings. The runtime user or root must own the file and parent directories. Group and other writes, links, repackaged clients and unverified versions are disallowed. Install outside all eligible DSH workspaces, including unselected ones. OpenAI access is still required.
-
-Temporary keys and internal tokens live under private per-process directories in `$DSH_HOME/dot-use-dsh/run/`. Restrict access to the runtime account. Exclude them from backups, version control and workspaces.
-
-- **One client per connection.** DSH uses `ctx.subprocess` with separate temporary configuration, credential references and authentication. Each connects outward to OpenAI and forwards requests to one loopback MCP endpoint. Internal tokens are separate from DSH sign-in and model keys.
-- **One manager per tunnel.** Stop any standalone client for the same tunnel before switching. Different tunnels run concurrently. Disconnecting one reclaims its client only. Never stop clients in bulk by name.
+- **Automatic installation.** Connecting or running a manual check downloads the client from GitHub Releases as needed. The host needs `/usr/bin/curl` and `/usr/bin/unzip`. The plugin verifies separate SHA-256 digests for the ZIP and executable and reuses verified clients.
+- **Installed client.** Enter the official executable’s absolute path under advanced settings or set the deployment default `DOT_USE_DSH_TUNNEL_CLIENT`. Match the platform and version. Use a real path outside all eligible workspaces and a single-link file. The runtime account or root must own the file and its parent directory. Neither may be writable by group or others.
+- **Temporary credentials.** Restrict process directories under `$DSH_HOME/dot-use-dsh/run/` to the runtime account. Exclude them from backups, version control and workspaces.
 
 <a id="proxy"></a>
+
 ## Choosing direct access or a proxy
 
-Open **Dot connections → your connection → Settings** to inspect **Tunnel route** and **Notification route**. These are configured routes. Test real access with the next section.
+Check reachability for each destination **from the DSH host** and follow deployment policy. Under **Settings**, inspect the sources of **Tunnel route** and **Notification route**, then verify each with a request.
 
-- **Direct access**. Leave the connection override blank and unset `DOT_USE_DSH_TUNNEL_PROXY`. Omit `events.proxy` in a site file. Use `unset` instead of an empty string.
-- **Deployment default**. Set the variable in the environment that starts DSH Web. The port is an example. Use an HTTP CONNECT proxy on the DSH host.
+| Request | Precedence |
+|---|---|
+| Tunnel operation and lookup | Connection override → `DOT_USE_DSH_TUNNEL_PROXY` → direct. General `HTTP_PROXY` and `HTTPS_PROXY` settings do not enter this selection |
+| First automatic download | Use the connection or deployment proxy first. With both unset, the downloader reads standard proxy and `NO_PROXY` variables |
+| Notification callback | Without a site file, use the deployment default or connect directly. With a site file and `events.mode: probe`, use only `events.proxy` or connect directly if omitted. Internal mode or omitted events keep local records only |
+| Model requests | Configured by the DSH provider and runtime environment |
+
+Use an HTTP CONNECT proxy on the DSH host in the form `http://127.0.0.1:PORT`. Replace `PORT` with the proxy port, distinct from the MCP listener. Proxy failures do not trigger direct fallback.
+
+- **One connection.** Save the address under **Edit connection → Advanced options → Tunnel HTTP proxy**. Clear it to inherit the deployment default. This affects only the tunnel and client download.
+- **Deployment default.** Set `DOT_USE_DSH_TUNNEL_PROXY` in the environment that starts DSH Web. Set `PROXY_PORT` to your port before running the example. Remove the default with `unset DOT_USE_DSH_TUNNEL_PROXY`. An empty string is invalid.
 
 ```bash
-export DOT_USE_DSH_TUNNEL_PROXY=http://127.0.0.1:8080
+export DOT_USE_DSH_TUNNEL_PROXY="http://127.0.0.1:${PROXY_PORT:?Set PROXY_PORT}"
 dsh web
 ```
 
-- **systemd**. Add `Environment=DOT_USE_DSH_TUNNEL_PROXY=http://127.0.0.1:8080` under the service's `[Service]` section. Reload the unit and restart DSH after active work finishes. Shell exports cannot change a running service.
-- **One connection**. Save a value under **Edit connection → Advanced → Tunnel HTTP proxy**. Clear it to inherit the deployment default. Use `http://127.0.0.1:PORT` on a port distinct from MCP. Proxy failure does not trigger direct fallback.
-
-| Request | Routing rule |
-|---|---|
-| Tunnel client and tunnel lookup | Connection override, then `DOT_USE_DSH_TUNNEL_PROXY`, then direct. Ordinary `HTTP_PROXY` and `HTTPS_PROXY` do not replace the dedicated variable |
-| First client download | Uses the same proxy if configured. Without it, the downloader can also use standard proxy variables and `NO_PROXY`. A verified local client avoids the download |
-| Event callbacks | Without `DOT_USE_DSH_CONFIG`, callbacks inherit the deployment default. With a site file and `events.mode` set to `probe`, only `events.proxy` applies. Omit it for direct access. Internal or disabled events have no external callbacks |
-| Model traffic | Managed by the DSH provider and runtime, independently from the tunnel |
-
-For site-managed external callbacks, add `"proxy": "http://127.0.0.1:8080"` to the existing `events` object. Preserve the key reference and allowed hosts. Reload the service after changes.
+- **systemd.** Set `Environment=DOT_USE_DSH_TUNNEL_PROXY=http://127.0.0.1:PORT` under `[Service]` in the target unit. Replace the port, reload the unit and restart the service once active jobs finish.
+- **Site callbacks.** Choose the [site startup mode](operation.en.md#optional-site-configuration). Keep `mode: probe`, a dedicated `keyRef` and `callbackHosts` in `events`. Add or remove `proxy` as needed and restart the host. The key reference must resolve to 32 bytes encoded as hex. If policy allows, set `events.dns: google-doh` to query Google through the proxy. This requires `events.proxy` and a `callbackHosts` list containing only `connectors.api.openai.com`.
 
 ## Locate failures
 
-Select the connection under **Dot connections**. Check Diagnostics for connection state, latest actual call and actionable errors. A manual check verifies the client, downloads it if needed, runs local diagnostics and looks up the tunnel. Call `harness_list_workspaces` from ChatGPT Dots and match time and scope.
+| Symptom | Next check |
+|---|---|
+| Client installation fails | Verify download access, platform, permissions and digest. Retry the download after connectivity returns or select an installed client |
+| Tunnel lookup fails | For 401 check the selected key, 403 the organization, project and permissions, 404 the organization and tunnel ID, and 429 retry later. Operation requires both Tunnels Read and Use |
+| Client stays offline | Check outbound access, Use permission and other processes for the same ID. Local `/readyz` must return HTTP 200 for `ready` |
+| Manual check passes but tools are missing | The check covers client diagnostics and tunnel lookup. Check ChatGPT workspace authorization, the tunnel and the `main` channel. Call `harness_list_workspaces` from the target client and match the returned scope and time |
+| Workspace missing or scope limit reached | Refresh the workspace list while editing and check [directory and scope rules](operation.en.md#3-configure-access). Refresh preserves drafts. Add new items to manual selections explicitly. Failed automatic expansion keeps the original scope |
+| HTTP 200 with a tool error | Expand the record and check RPC or tool errors, parameters and permissions. Recover existing results by job ID before resubmitting |
+| Queries work but delegation fails | Check `can_dispatch`, the model catalog, provider credentials and native session. Confirm model access with an authorized short job |
 
-| Observation | Establishes | Check next |
-|---|---|---|
-| Key source detected | Known source | Check resolution. Prefer a dedicated key in the same organization with Tunnels Read and Use. Reuse `OPENAI_API_KEY` only explicitly |
-| Tunnel read | Access to metadata | 401 key, 403 permission, 404 organization and ID, 429 rate limits. Verify Use separately |
-| Client ready | Local `/readyz` responds HTTP 200 | Outbound proxy, tunnel permission, competing process and error code |
-| Dot lists authorized workspaces | Actual discovery, forwarding and authentication | Workspace, plugin grant, tunnel, `main` channel, selected workspaces and calls |
-| Job completes | DSH ran the model | Acceptance, models, credentials and native receipts. Checking the tunnel never runs a model |
-| Dot reports automatically | An unsolicited reply reached the chat | Check subscription, delivery and chat evidence |
+After about 60 seconds without readiness or an unexpected exit, the plugin attempts to stop and reconnect the client. Retry delays double from 1 second up to 60 seconds. For `TUNNEL_STOP_UNCONFIRMED`, first verify that the previous process exited.
 
-After about 60 seconds of failed readiness checks or an unexpected exit, the manager attempts cleanup and reconnection. Retry delay increases from 1 to 60 seconds. Resolve configuration, credential, subprocess and health-file errors first. For `TUNNEL_STOP_UNCONFIRMED`, verify the old process exited before starting another. Reconnection never resubmits jobs.
-
-See [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels), [permissions](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md) and [configuration](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md).
+[Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) · [Permissions](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md) · [Configuration](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md)
 
 <a id="notifications"></a>
 
 ## Completion notifications
 
-Notifications initially lists subscribable events. **Execution history** shows internal progress. Inspect each event, delivery and receipt. **Back to previous view** restores the filter. A subscription may start after completion. For catch-up, inspect the subscription at enqueue time. Current state cannot supply missing historical evidence.
+Once a client subscribes, DSH sends events via a separate [HTTPS callback](https://developers.openai.com/plugins/build/mcp-events). Default managed mode allows only `connectors.api.openai.com`. Look up subscriptions and deliveries by job ID in **Notifications** or check `notifications` in `harness_get_task`. The execution view lists internal progress.
 
-Tool requests arrive through the tunnel. Notifications require client subscriptions and a separate [HTTPS callback](https://developers.openai.com/plugins/build/mcp-events) from DSH. Default managed mode allows only `connectors.api.openai.com`. Policy, client support and network access affect delivery.
+![Subscription activation, deliveries and receipts](screenshots/delivery.en.png)
 
-![Job notifications including OpenAI acceptance and any acknowledgement](screenshots/delivery.en.png)
-
-1. **No delivery.** Find the job in Notifications or inspect `harness_get_task.notifications`. Check `events/subscribe` for `work.completed`, `work.failed` or `work.cancelled` as applicable. Include `workspace_id` and `work_id`. Specify each `job_id` for individual updates. Without it a late terminal subscription checks only the last accepted job.
-2. **Pending or failed.** Check request, verification, activation, expiry, DNS, HTTPS, proxy and error code. Regular delivery uses `live`. A late matching event uses `catch_up`. Keep URLs and signing material out of chats.
-3. **Accepted without a visible update.** `received` means OpenAI accepted the callback. The page shows recorded times and a client acknowledgement only when present. Neither establishes display or read status. Verify an unsolicited message in the original chat. Retrieve by job ID on the same connection without resubmitting.
+1. **No delivery.** Check the event, `workspace_id` and `work_id` in `events/subscribe`. Subscribe separately to `work.completed`, `work.failed` and `work.cancelled`. Supply `job_id` for each job. Late terminal subscriptions without it check only the latest accepted job.
+2. **Verification or delivery fails.** Compare request, verification, activation, expiry and retry times. For `dns_failed` check DNS, `invalid_address` check that every resolved IP is public, `proxy_failed` check CONNECT, and `challenge_failed` check the receiver’s challenge response. The DSH host resolves callback names by default even with a proxy. Keep callback URLs and signing material private.
+3. **Platform accepted the callback but no report appeared.** Check the subscription at delivery time. `live` indicates normal delivery and `catch_up` a late subscription. `received` records OpenAI acceptance. Client receipts record subsequent handling. Verify proactive reporting in the original chat.
 
 <a id="local"></a>
 
 ## Local isolated trial
 
-Use a separate source checkout. `npm ci` rebuilds its dependency directory. Use nonsensitive data and a trusted registry.
+In a separate source checkout, start a temporary DSH Web instance, test workspace and synthetic model.
 
 ```bash
 npm ci --include=dev --ignore-scripts
@@ -89,18 +82,18 @@ npm run build
 npm run fixture
 ```
 
-The fixture starts isolated DSH Web, a temporary calculator workspace and a synthetic model. Configure a local Streamable HTTP client with the printed MCP address and token file contents as a Bearer token. Call `harness_status` and `harness_list_workspaces` without a tunnel, ChatGPT Dots or live model. Exit with Ctrl+C or wait one hour. Keep tokens out of commands and reports.
+Use Streamable HTTP in a local MCP client with the printed `mcp` address. Read the Bearer token from `tokenFile`. Call `harness_status` and `harness_list_workspaces`. Stop with Ctrl+C or let the fixture expire after one hour.
 
-Leave the fixture running and open Bash in the same checkout. Provide only the port from `mcp` and the `tokenFile` path. Skip the GitHub download and set `CLIENT` directly if you have a verified client.
+To test local forwarding, leave the fixture running and open another Bash terminal in the same directory. If you have a verified executable, set `CLIENT` and skip the download. Enter the port and token file path at the prompts. Keep the token in the file.
 
 ```bash
-read -r -p 'MCP port: ' PORT
-read -r -p 'Absolute tokenFile path: ' MCP_TOKEN_FILE
 CLIENT_DIR="$(cd "$(mktemp -d)" && pwd -P)/client"
 node scripts/tunnel-download.mjs "$CLIENT_DIR"
 CLIENT="$CLIENT_DIR/tunnel-client"
+read -r -p 'MCP port number: ' PORT
+read -r -p 'Absolute tokenFile path: ' MCP_TOKEN_FILE
 DOT_USE_DSH_TEST_TUNNEL_CLIENT="$CLIENT" node --test test/integration/{tunnel,installer,managed-tunnel}.test.ts
 node scripts/tunnel.mjs probe "$CLIENT" "$PORT" "$MCP_TOKEN_FILE"
 ```
 
-`probe` uses `dev proxy` over a local Unix socket to verify `initialize`, `tools/list`, `harness_status` and, where available, `events/list`. Expect `harness_status: ok` and `hosted: false`. Remove the test copy afterwards. Real-client tests may skip without `DOT_USE_DSH_TEST_TUNNEL_CLIENT`. Network download tests also require `DOT_USE_DSH_TEST_TUNNEL_DOWNLOAD=1`. Verify ChatGPT Dots, live models and proactive replies independently.
+`probe` checks local forwarding via the client’s `dev proxy` and a Unix socket. Success returns `harness_status: ok` and `hosted: false`. Enable the separate online download test with `DOT_USE_DSH_TEST_TUNNEL_DOWNLOAD=1`. Remove the temporary test copy when finished.

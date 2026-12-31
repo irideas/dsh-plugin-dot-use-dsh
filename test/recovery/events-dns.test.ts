@@ -53,7 +53,7 @@ test('DoH requires an explicit loopback proxy, exact domain and probe mode', (t)
   assert.throws(() => publicSender(undefined, 'google-doh'))
   const direct = { ...events, proxy: undefined, dns: undefined }
   assert.equal(parseConfig({ ...config, events: direct }).events?.proxy, undefined)
-  for (const port of [1, 80, 8080, 18000, 65535]) {
+  for (const port of [1, 80, 8080, 65534, 65535]) {
     const proxy = 'http://127.0.0.1:' + port
     assert.equal(eventProxyPort(proxy), port)
     for (const dns of [undefined, 'google-doh'] as const) {

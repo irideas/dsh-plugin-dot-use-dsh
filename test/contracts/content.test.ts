@@ -4,7 +4,7 @@ import { contentMeta, contentPage, matches, messageIdentity } from '../../src/re
 import { redact, sanitize } from '../../src/redact.ts'
 import type { Data } from '../../src/types.ts'
 
-const id = messageIdentity('workspace-default', 'session-1', 19)
+const id = messageIdentity('workspace-a', 'session-1', 19)
 const invalid = { code: 'INVALID_ARGUMENT' }
 const changed = { code: 'REVISION_CHANGED' }
 
@@ -106,8 +106,8 @@ test('revision and cursors bind to content, workspace, session and exact message
   const { revision, next_cursor } = contentPage(text, id, { max_bytes: 10 })
   assert.deepEqual(contentMeta(text, id), { revision, total_bytes: Buffer.byteLength(text) })
   for (const other of [
-    messageIdentity('workspace-default', 'session-1', 20),
-    messageIdentity('workspace-default', 'session-2', 19),
+    messageIdentity('workspace-a', 'session-1', 20),
+    messageIdentity('workspace-a', 'session-2', 19),
     messageIdentity('other', 'session-1', 19),
   ]) {
     assert.throws(() => contentPage(text, other, { cursor: next_cursor }), changed)

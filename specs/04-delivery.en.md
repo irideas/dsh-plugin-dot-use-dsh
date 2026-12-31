@@ -4,19 +4,15 @@
 
 [Project](../README.en.md) · [Tools](03-contracts.en.md) · [Deployment](05-operations.en.md) · [Backlog](backlog.en.md)
 
-Ship one `dot-use-dsh` 0.8.0 DSH Web package with license, verification, configuration, illustrated setup and test guides. Keep lockfile and tests in source. Users create, install and authorize one ChatGPT plugin per tunnel ID. Roll back with matching package and snapshot.
-
-These criteria require separate evidence. The baseline covers 24 tools, seven published event types and 20 scenarios. Multiple tunnels, long answers and audit extend those scenarios.
+Ship one `dot-use-dsh` DSH Web package with license, verification, configuration, illustrated setup and test guides. Install and authorize one ChatGPT plugin per tunnel ID. Use an isolated Web profile, workspace copies and test credentials.
 
 ## End-to-end delegation and rework in ChatGPT Dots
-
-Read project history, files and decisions. Delegate an open-ended change. Verify edits, tests, queries, cancellation, recovery and follow-up. Match Web jobs and session IDs to audit. Exercise authorized and denied calls for every tool, durable records, internal events and interactions.
 
 | ID | Exercise | Pass condition |
 |---|---|---|
 | A01 | Install in isolated Web. Discover tools and call status through the same plugin in Codex and ChatGPT Dots. Close DSH Web page | 24 with full access, scoped subset otherwise. Work continues. Presets and ordinary sessions unchanged |
 | A02 | Duplicate project names, forbidden project, read-only root, cold sessions and paged files | Select by ID. Complete pagination. No inference, escalation or private data |
-| A03 | Seed calculator defect. Request fix and tests without giving answer | Correct native directory. Capture initial failure, changes, success, codes and versions. Rerun independently |
+| A03 | Seed a calculator defect. Request fix and tests without giving answer | Correct native directory. Capture initial failure, changes, success, codes and versions. Rerun independently |
 | A04 | Disconnect during a job over two minutes. Recover from list | Durable work and job IDs. One dispatch. Same Web and Dot session. Record browser coverage |
 | A05 | Follow up with edge case, then independent goal | New job in same work and session for follow-up. Separate work and session for independent goal. Old receipts retain versions |
 | A06 | Cancel before dispatch, queued and active alongside unrelated Web input | Remove only owned input or refuse. Report remaining effects and processes |
@@ -28,24 +24,20 @@ Read project history, files and decisions. Delegate an open-ended change. Verify
 | A12 | Body-only string, duplicate filenames, binary and oversized diffs | Find original text. Respect ignores. Show changes by turn and flag incomplete attribution |
 | A13 | List models and try permitted and invalid choices | Read back actual session settings. Preserve defaults. No fallback. Verify by real inference. Keep models outside connection settings |
 | A14 | Reopen next day, continue and investigate separately under same work | One work, three jobs. First two share session. Trace constraints. Other connections denied even with IDs |
-| A15 | Rebuild isolated HEAD after deleting derived views. Remove source file and delay events | Restore counts, archive and revisions. Flag stale, missing and unknown evidence |
+| A15 | Rebuild the work overview after deleting derived views. Remove source file and delay events | Restore counts, archive and revisions. Flag stale, missing and unknown evidence |
 | A16 | Ask for today's priorities and ambiguously retrieve yesterday's decisions | One overview. Verifiable search candidates. Flag gaps. Avoid ambiguous writes and revoked cache leaks |
 | A17 | Long files, huge diffs, misleading logs and stale follow-up | Bounded versioned reads, trusted guidance, conflict rejection and original retry receipt |
 | A18 | 100 progress updates, repeated blockers, reordered events and resolved Web approval | Zero routine wakes. One logical blocker per subscription. Suppress obsolete approval |
 | A19 | Crash around event write, cursor commit and accepted callback before receipt commit | Consistent outbox, stable retry ID, no regression or repeated execution. Stop on unsubscribe, expiry or revocation |
-| A20 | Test signatures and retries with isolated receiver, then approved Dot sample | Record discovery, subscription, callback, actual trigger and cleanup separately. Offer lookup where unsupported. Exclude simulated triggers |
+| A20 | Test signatures and retries with isolated receiver, then approved Dot sample | Record discovery, subscription, callback, actual trigger and cleanup separately. Offer lookup where unsupported. |
 
 ### Three independent checks on one Web plugin
 
-- A01–02. Call `harness_status` and `harness_list_workspaces` from ordinary Codex through Development. Match DSH calls. Track direct MCP separately.
-- A01, A14, A17. Retrieve the same work and a specific passage from ChatGPT Dots. Verify Training cannot access that work. Preserve client and server times and results.
-- A19–20. Ask the Dot for a completion report. Check subscription, event ID, OpenAI acceptance and an unsolicited chat reply separately. Ordinary Codex call verification does not require proactive updates.
-
-A14–19 are mandatory. Probe and report A20. If explicitly unsupported, document lookup mode. Mark untested support pending. Always retain internal events, cross-chat recovery and suppression of handled requests.
+- **Access**. Discover tools and call `harness_status` and `harness_list_workspaces` from both Codex and ChatGPT Dots. Compare DSH call records.
+- **Context**. Retrieve the same work and a passage in a new chat. Check denial from another connection even with the work ID.
+- **Proactive report**. [Verify](../docs/openai/clients.en.md#delivery) subscription, event ID, platform acceptance and an unsolicited reply in the original chat separately.
 
 ## Native plugin and multiple tunnels
-
-Record subject, sample, time, version, evidence and gaps separately for simulation, offline official proxy, real tunnel, ChatGPT Dots calls and visible reports.
 
 | Cases | Evidence |
 |---|---|
@@ -59,23 +51,18 @@ Record subject, sample, time, version, evidence and gaps separately for simulati
 | A08, A09, A11 | Disconnect, crash, edit, disable, reload and restart. Verify backoff, unique processes, cleanup, single dispatch and unaffected peers |
 | A17, A19 | Switch connections, distinguish identical titles, expand, open sessions and guard archives. Check HTTP success with tool failure, observed notification times and acknowledgements. Audit job, session, revision, ranges, truncation and errors. Never fill gaps across connections |
 | A18–20 | Subscribe A only, then both independently. Check late subscriptions, renewals, failures, revocation and unsubscribe against records and actual chats |
-| A01, A11, A20 | Reproduce illustrated setup from a blank profile through initial read, approved job, long result, update and shutdown. Use fictional screenshots |
-
-Without a second authorized tunnel, report dual-client isolation and one real route. Leave dual-tunnel verification pending. Key resolution, configuration, readiness, calls, model success, callback and visible delivery each need evidence.
 
 ## Agent evaluation
 
-Use [fixed prompts](../docs/evaluation.en.md) with direct, colloquial and implicit phrasing. Record targets, grants, permitted tools, forbidden effects and evidence. Compare full and focused discovery under equal permissions, data, models and starting chats. Reset each trial, repeat at least three times and retain failures and call order. Label static groups separately.
+Use [fixed prompts](../docs/evaluation.en.md) with direct, colloquial and implicit phrasing. Keep data, permissions, models and starting chats equal. Reset each trial and repeat at least three times. Retain failures and call order. Count business calls, discovery, authorization, subscriptions and internal queries separately.
 
-Measure one-query overview, one or two lookups for unique work, clarification for ambiguity, one effective input per clear job, correct follow-up versus separate investigation, recovered decisions and citations, initial and continued response sizes, truncation and field completeness. Count changes, events, retries, wakes, repeated effects, evidence accuracy, conflict recovery, discovery misses, incorrect tools, argument errors, confirmations and stale approvals.
-
-Separate business calls from discovery, authorization, subscriptions and internal queries. Report end-to-end success, median and p95, retries, tokens and cost by scope and complexity. Label unknowns and estimates. Any incorrect write blocks release. Add new capabilities to regression coverage when shipped.
+Check one-query overview, one or two lookups for a unique target, clarification, follow-up versus independent investigation, citations and conflict recovery. Report success, median and p95 latency, retries, argument errors, truncation, wakes, tokens and cost by complexity.
 
 ## Quality and handoff
 
-Targets pending measurement include isolated receipt p95 under two seconds, separate ChatGPT Dots latency, 24-hour mixed load and 100 random crash restarts. Separate synthetic scale testing from live acceptance. Zero duplicate writes, cross-scope reads, wrong grants or false completions. Preserve manual lookup.
+Load targets are isolated receipt p95 below two seconds, a 24-hour mixed load and 100 random crash recoveries. Measure ChatGPT Dots end-to-end latency separately. Incorrect writes, duplicate execution, access violations and false completions block release.
 
-Record date, zone, commit, package digest, versions, fixture, client, model type, workspace, work/job/session/event mapping, calls, execution counts, revisions, evidence, gaps and reviewer. Distinguish design, build, isolation, Codex, ChatGPT Dots, notification, publication and user acceptance.
+Record time and zone, commit, package digest, versions, fixture, client, model type, object mapping, execution counts, revisions, evidence, gaps and reviewer. Distinguish offline tests, live tunnels, client calls and visible replies.
 
 ## Long text and audit
 
@@ -83,12 +70,9 @@ For A05, A14, A17, A19 and A20 reconstruct three independent results over 100 Ki
 
 ## 0.8 regression
 
-- Follow [management checks](../docs/acceptance.en.md#08-management-regression). Verify language, four startup combinations, save behavior, process continuity, migration and restart after manual disconnection. Separate tunnel metadata from real calls. Omit unknown display and absent acknowledgements.
-- Normal completion survives missing or failed tests. Only observed checks appear. Delivery reads preserve revision and phase.
-- Verify group completion with unspecified, unmet, met and exceeded totals. Count failures and cancellations. Follow-ups replace current results. Queue withdrawal preserves prior work.
-- Rebuild isolated old records. Archive, restore and restart without dispatch or terminal notifications. Check tools and seven event payloads.
-- Fail registration midway through three parallel jobs. Require zero residue. Retry, timeout and restart preserve IDs. Check mixed outcomes.
-- Verify ordinary answers from native receipts. Reject resolved, unauthorized, expired and approval requests. Queue withdrawal preserves active work.
-- Reject cross-connection reads, drift, unverified files, oversized references and foreign cursors. Resources and prompts cannot start jobs.
-- Test 0, 1, 3 and 12 connections on wide and narrow screens, delayed responses, keyboard, paging, long text and drafts. Restrict legacy unscoped audit to operators.
-- Verify acceptance, processing and visible delivery separately. Leave unsupported claims open.
+- Follow [management checks](../docs/acceptance.en.md#08-management-regression) for language, four startup combinations, saving, migration and restart after manual disconnection. Test 0, 1, 3 and 12 connections on wide and narrow screens, keyboard, late responses, paging, long text copying and drafts.
+- Compare normal answers with missing tests, failed tests and files changed after tests. Check revisions, exit codes, `matches_delivery` and isolation flags. Reading the delivery list preserves the work revision.
+- Cover unspecified, unmet, met and exceeded counts. Distinguish missing, pending and queued jobs. Check current jobs after archive, queue withdrawal, partial failure, cancellation and `group_finished`.
+- Rebuild legacy views and check truncation and decision sources. Archive, restore and restart without redispatch or new terminal notifications. Inspect seven published event payloads.
+- Require zero residue on failure during three-job registration. Retries and restarts retain IDs. After answer timeouts, check receipts first and preserve answers and request IDs. Reject resolved, unauthorized, expired and approval requests.
+- Reject cross-connection reads, version drift, unverified files, oversized references and foreign cursors. Reading resources and prompts leaves jobs untouched.

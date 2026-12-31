@@ -1,13 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 493" width="1040" height="493" role="img" aria-labelledby="title desc">
-  <title id="title">同一个 Tunnel ID，填在两处（示意）</title>
-  <desc id="desc">平台组织负责管理通道，关联到你的 Dot 所在的 ChatGPT 工作区。分别在 DSH 和 ChatGPT 选择同一条通道。</desc>
+  <title id="title">在 DSH 和 ChatGPT 选择同一条隧道</title>
+  <desc id="desc">在 OpenAI Platform 创建隧道，关联 Dot 所在的工作区，再用 Tunnel ID 配置两端。</desc>
   <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#7992a4"/></marker></defs>
   <g font-family="system-ui, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
     <rect x="1" y="1" width="1038" height="491" rx="20" fill="#f7fafb" stroke="#dce6ec" stroke-width="1.5"/>
     <rect x="32" y="25" width="55" height="39" rx="11" fill="#182e43" stroke="#182e43" stroke-width="1.5"/>
     <text x="59" y="52" text-anchor="middle" font-size="21" fill="#fff" font-weight="700">01</text>
-    <text x="103" y="54" text-anchor="start" font-size="27" fill="#182e43" font-weight="650">同一个 Tunnel ID，填在两处</text>
-    <text x="1005" y="52" text-anchor="end" font-size="18" fill="#466074" font-weight="500">流程示意 · 非界面截图</text>
+    <text x="103" y="54" text-anchor="start" font-size="27" fill="#182e43" font-weight="650">在 DSH 和 ChatGPT 选择同一条隧道</text>
     <rect x="32" y="98" width="458" height="100" rx="14" fill="#e8f0ff" stroke="#aac2ef" stroke-width="1.5"/>
     <text x="261" y="136" text-anchor="middle" font-size="24" fill="#234d9e" font-weight="650">Platform Organization</text>
     <text x="261" y="174" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">管理这条通道的 OpenAI 组织</text>

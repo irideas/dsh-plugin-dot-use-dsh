@@ -16,8 +16,8 @@ for (const en of [false, true]) {
   const t = (zh, eng) => (en ? eng : zh)
   const title = t('从 ChatGPT Dots 交办，在 DSH 执行', 'Delegate in ChatGPT Dots. Run in DSH.')
   const desc = t(
-    '把工作交给自己的 DeepSeek Harness 工作区。并行执行，查看原始成果，随时接着做。',
-    'Run tasks in parallel in your own DeepSeek Harness workspaces. Inspect the original results and pick up where you left off.',
+    '让 ChatGPT Dots 在你的 DeepSeek Harness 工作区并行处理任务，随时查看原文或继续修改。',
+    'Ask ChatGPT Dots to run tasks in parallel in your DeepSeek Harness workspace. Read the results or continue a session.',
   )
   const guide = doc('docs/getting-started')
   const release = repo + '/releases/tag/v' + version
@@ -38,7 +38,7 @@ for (const en of [false, true]) {
 <nav><a href="${en ? '../' : './en/'}" lang="${t('en', 'zh-CN')}">${t('English', '简体中文')}</a><a href="${repo}">GitHub ↗</a></nav></header>
 <main>
 <section class="hero">
-<div><a class="version" href="${release}">DSH Web · v${version}</a>
+<div><a class="version" href="${release}">${name} · v${version}</a>
 <h1>${t('在 Dot 里交办，<br>在 DSH 里执行。', 'Delegate in Dot.<br>Run in DSH.')}</h1>
 <p>${desc}</p>
 <div class="actions"><a class="primary" href="#install">${t('安装插件', 'Install plugin')} ↓</a><a href="${guide}">${t('图文指南', 'Setup guide')} ↗</a></div></div>
@@ -64,8 +64,8 @@ for (const en of [false, true]) {
       [
         t('接着做', 'Continue later'),
         t(
-          '明天只改 SQL 这一组。沿用原会话，保留其他两组和第一版答案。',
-          'Revise only the SQL exercises tomorrow. Keep the original answers and the other two sessions intact.',
+          '告诉 Dot「把 SQL 题改成 PostgreSQL」，它可以接着原会话修改这一组。',
+          'Ask your Dot to switch the SQL exercises to PostgreSQL. It can continue that session and leave the others alone.',
         ),
       ],
     ]
@@ -80,12 +80,12 @@ for (const en of [false, true]) {
 <div class="actions"><a href="${release}">${t('下载 .tgz 和校验文件', 'Download .tgz and checksum')} ↗</a><a href="https://www.npmjs.com/package/${name}">npm ↗</a></div>
 <ol>
 <li>${t('准备 OpenAI Tunnel 和有 Tunnels Read、Use 权限的运行密钥。', 'Prepare an OpenAI tunnel and a runtime key with Tunnels Read and Use permissions.')}</li>
-<li>${t('在「Dot 连接」中创建连接，先只选一个测试工作区。', 'Open Dot connections and create a connection scoped to a test workspace.')}</li>
+<li>${t('在「Dot 连接」填写 Tunnel ID，选择凭据和要授权的工作区。', 'In Dot connections, enter the Tunnel ID and select credentials and workspaces.')}</li>
 <li>${t('在 ChatGPT 关联同一隧道，请 Dot 列出可访问的工作区。', 'Use the same tunnel in ChatGPT. Ask Dot to list the workspaces it can access.')}</li></ol>
 <a href="${guide}">${t('逐步配置与验证', 'Configure and verify')} →</a>
 </section>
-<section><h2>${t('使用前要知道', 'Before you start')}</h2>
-<details><summary>${t('哪些内容会被访问？', 'What can a connection access?')}</summary><p>${t('已授权工作区的文件、会话可能被读取，文件可通过委派修改。内容可能发往外部服务，模型调用可能计费。', 'Authorized files and sessions may be read. Tasks can modify files and send content to external services. Model usage may incur charges.')}</p><a href="${doc('SECURITY')}">${t('安全边界', 'Security')} ↗</a></details>
+<section><h2>${t('常见问题', 'Common questions')}</h2>
+<details><summary>${t('哪些内容会被访问？', 'What can a connection access?')}</summary><p>${t('连接可以读取所选工作区的文件和会话，也可委派修改文件。内容可能发送给外部服务，模型调用可能计费。', 'Authorized files and sessions may be read. Tasks can modify files and send content to external services. Model usage may incur charges.')}</p><a href="${doc('SECURITY')}">${t('安全边界', 'Security')} ↗</a></details>
 <details><summary>${t('工作结束后会主动通知吗？', 'Will I get a message when work finishes?')}</summary><p>${t('ChatGPT Dots 可以订阅事件。插件记录平台接收和客户端回执，实际汇报请在原对话确认。其他客户端可凭委派号查询。', 'ChatGPT Dots can subscribe to events. The plugin records platform acceptance and client receipts. Check the original chat for a reply. Other clients can request results by task ID.')}</p><a href="${doc('docs/openai/clients')}">${t('客户端差异', 'Client support')} ↗</a></details>
 </section></main>
 <footer><span>dot-use-dsh · MIT</span><a href="${doc('CHANGELOG')}">${t('更新日志', 'Changelog')}</a><a href="${repo}/issues">${t('反馈', 'Issues')} ↗</a></footer>

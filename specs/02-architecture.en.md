@@ -8,29 +8,26 @@ Register a Cordis server plugin in the running DSH Web host, targeting `0.2.2-rc
 
 ## 1. Compare five approaches
 
-Evaluate unattended operation, native session and workspace continuity, follow-up, cancellation, ownership, interaction and recovery in that order.
-
 | Approach | Benefits | Decision |
 |---|---|---|
 | A. Host plugin | Resident in the same host with native events, workspaces and interactions | Selected. Requires version binding, authorization and idempotency |
-| B. Persistent API Gateway Remote client | Same host with explicit identity, method policies and Web contracts | Fallback if in-process context fails. Verify supported non-owner issuance, subscriptions, reconnection and permissions. Never copy login cookies |
-| C. Official Webhook rules | Create Web root sessions with preset, scope, source and failure cleanup | Reference only. Returns after submission and lacks durable queue, deduplication and arbitrary follow-up |
+| B. Persistent API Gateway Remote client | Same host with explicit identity, method policies and Web contracts | Alternative. Verify supported non-owner issuance, subscriptions, reconnection and permissions. |
+| C. Official Webhook rules | Create Web root sessions with preset, scope, source and failure cleanup | Creation reference. Requires separate durable queue, deduplication and follow-up |
 | D. Separate SDK JSON-RPC or ACP | Controlled independent agent and structured events | Shared paths cannot ensure Web execution, approvals or a single writer |
 | E. Browser or desktop renderer | Can see existing sessions | Requires persistent client. Freezing, offline operation, loopback routing and competing clients prevent unattended guarantees |
 
-In-process code is trusted. `remoteAccess.allows` can return true outside Remote calls. Validate identity, action, resource and expiry independently. Stop rollout if isolation fails and evaluate B without impersonation.
+In-process calls may pass the non-Remote branch of `remoteAccess.allows`. The MCP endpoint checks identity, action, resource and expiry independently.
 
 <a id="tunnels"></a>
 
 ## 2. Two tunnels on one host
 
-Create Development and Training separately in ChatGPT with distinct tunnel IDs. Arrows trace requests. DSH initiates network connections outward.
+Both connections grant access to X. Only B grants access to Y. Arrows trace requests. The host opens outbound connections.
 
 ```mermaid
 flowchart TB
-  C["Codex session"] --> A["ChatGPT plugin · Development"]
-  D["ChatGPT Dots"] --> A
-  D --> B["ChatGPT plugin · Training"]
+  D["ChatGPT Dots"] --> A["ChatGPT · A"]
+  D --> B["ChatGPT · B"]
   A --> TA["Tunnel A"]
   B --> TBX["Tunnel B"]
   subgraph Host["One DSH Web host and dot-use-dsh bundle"]
@@ -39,21 +36,17 @@ flowchart TB
     CA -->|Internal token A| M["Loopback MCP"]
     CB -->|Internal token B| M
     M --> P["Per-connection authorization and shared write scheduling"]
-    P -->|A and B| W1["Calculator sessions and files"]
-    P -->|B only| W2["Manual sessions and files"]
+    P -->|A and B| W1["Workspace X"]
+    P -->|B only| W2["Workspace Y"]
     P --> J["Shared database with scoped jobs and subscriptions"]
   end
   J -.->|Valid subscription| E["Platform HTTPS callback"]
   E -.->|Verify in original chat| D
 ```
 
-Codex and ChatGPT Dots using Development both appear as A. Logs alone cannot identify users or clients. Training requires separate authorization. Callbacks require subscriptions independent of tool calls.
+Calls on one connection share its grants. Audit identifies the connection only. Subscriptions require separate registration.
 
 ### Configuration and runtime
-
-Register once per Web profile. Share the package panel ID across `sidebar.panellist` and `main`. DSH manages pinning, collapse and navigation. `plugins.bundle.config` provides a summary and `layout.selectPanel` shortcut. Release slots on unload.
-
-Use authorized `dotUseDshAdmin.call`. Refresh every six seconds while visible or manually. Clear timers and unsaved keys on unload. Ignore stale responses. Check `sessions.list` and `workspaces.list` for availability and archive state before `uiWorkspace.openSession`. Keep configuration, keys and diagnostics outside MCP. Closing the page leaves jobs and callbacks running.
 
 | Owner | Responsibilities |
 |---|---|
@@ -63,31 +56,28 @@ Use authorized `dotUseDshAdmin.call`. Refresh every six seconds while visible or
 | Streamable HTTP MCP | One loopback endpoint. Reject missing, ambiguous, expired and disabled credentials. Never trust self-reported identity or select a fallback connection |
 | Scheduler and storage | One scheduler. `journal.sqlite` for work, events and outbox. `audit.sqlite` for scoped calls. Native history stays in DSH |
 
+Register the same panel ID in `sidebar.panellist` and `main`. The panel calls `dotUseDshAdmin.call`. While visible, it checks for updates every six seconds, pausing for editing and open dialogs. Recheck membership and archive status before opening native sessions. Jobs and notifications continue when the page closes.
+
 ### Lifecycle
 
-1. Check versions and capabilities, open storage, acquire sole writer and reconcile pending work. Allow empty setup without inheriting grants.
-2. Validate scope and secure MCP before preparing pinned downloads or trusted installed clients. Verify before launch. Connect outward with per-connection credentials.
-3. Observe per-process readiness. Use bounded backoff for exits, avoid duplicate clients and isolate failures. Report configuration, verification and credential actions.
-4. Separate immediate and startup connection. Save preserves current state. Name or preference changes alone avoid reconnection. Manual disconnection preserves startup preference. Stop the client and revoke its internal route. Check accepted jobs and subscriptions separately. Block revoked deliveries and stale reconnects. Never replay work on disconnect.
-5. On reload or shutdown pause admission, checkpoint, detach listeners, stop retries and reclaim clients before closing MCP and storage. Preserve sessions and workspaces.
+1. Verify capabilities, open storage, acquire the writer lock and reconcile pending work. Check scope and executable before starting clients.
+2. Check readiness and back off on exits per connection. Immediate connection and automatic startup are separate. Renaming keeps the connection. Manual disconnection preserves the startup preference.
+3. Disconnect by revoking the route and stopping its client. Recheck accepted work and subscriptions separately. On unload pause admission, stop retries and listeners, reclaim clients, then close MCP and storage.
 
 ## 3. Durable work records
 
-One plugin and SQLite ledger share transactions and authorization. No extra model executor. Logical records may share tables if constraints remain intact.
+### Storage and consistency
 
-| Records | Constraints |
+| Records | Invariant |
 |---|---|
-| works, work_revisions, decisions | Bind scope and workspace. Append monotonic revisions with source, reason, time and confirmation. Compare expected versions |
-| jobs, attempts, receipts | One work per job. Parents stay within work. Record session, input, turns, attempts and unique connection/request pair |
-| artifacts, checks | Pin job, version, native turn and actual command outcome. Git, files and build records own originals |
-| observations, checkpoints | Deduplicate source, session, generation and position. Advance only continuous ranges. Retain gaps |
-| work_heads, search_index | Rebuild from confirmed facts with work_revision, as_of, missing and stale markers. Filter before ranking, counting or excerpts. Invalidate revoked access |
-| events, subscriptions, outbox | Persist facts, grants and pending sends separately. One delivery per subscription and event. Keep unsubscribed changes internal |
-| Audit and subscription history | Record tool, time, origin, object, ranges, errors and changes separately from delivery receipts |
+| `works`, `revisions`, `decisions` | Bind connection and workspace. Append sources and constraints by revision |
+| `jobs`, `receipts` | Commit jobs, input IDs, pending prompts and receipts together. Keep parent and child in one work item |
+| `observations`, `work_heads` | Check event order and ownership. Update [chain counts](03-contracts.en.md#work) and overview. Flag gaps |
+| `artifacts`, `deliveries` | Bind jobs to output versions. Sessions and files retain originals |
+| `dw_events`, `dw_subscriptions`, `dw_outbox` | Separate facts, grants and queued sends. Send after commit |
+| `mcp_calls` | Record objects, outcomes and ranges separately |
 
-Atomically create or validate work and store attempts, receipts, constraints, initial facts and intent before contacting DSH. Independent investigations may add roots. Follow-ups reuse sessions. Cancellation affects one job.
-
-Deduplicate native changes and verify turn and version. Commit observation, progress, [chain counts](03-contracts.en.md#work), archive state, cursor and notifications together. Increment revision for material changes only. Keep inference, network and slow reads outside transactions. Never authorize writes from stale views. Preserve explicit objectives and sourced constraints. Summaries, guesses and unattributed Web inputs cannot become confirmation. Recheck native access without copying complete sessions.
+Keep inference, network calls and slow reads outside transactions. The first `write` or `edit` claims a writer by workspace and directory binding. Conflicts return `BUSY`. Terminal states release the lock. `needs_check` retains it. Detect external writes by checking content and revision.
 
 ### Events and delivery
 
@@ -108,11 +98,7 @@ flowchart LR
   W -->|Accepted| R[Persist receipt]
 ```
 
-Prefer native events. Check missing sources incrementally only for pending work. Separate observation, work and subscription cursors. Coalesce progress and suppress duplicate blockers or resolved interactions. Preserve terminal facts and required decisions.
-
-Send after commit. Deduplicate by event ID and revision. Distinguish acceptance, platform triggers and actual user action. Recover observation and native inputs before retrying valid deliveries. Flag gaps without replaying jobs. Freeze temporary subscriptions on completion while preserving pending final delivery until success, expiry or abandonment. Stop immediately on revocation or unsubscribe. Authorize longer subscriptions separately.
-
-After callback verification, atomically register and match late subscriptions by exact job or latest accepted job. Dispatch never waits for subscription. See [seven published events and four internal records](03-contracts.en.md#events) and [acceptance](04-delivery.en.md).
+Recheck subscriptions and grants before sending. Retry temporary failures and stop on revocation or unsubscribe. After callback verification, match late subscriptions to recorded terminal events. See [matching, deduplication and receipts](03-contracts.en.md#events).
 
 ## 4. Reuse DSH
 
@@ -126,12 +112,12 @@ After callback verification, atomically register and match late subscriptions by
 | Resume | Continue after completion or queue locally. Preserve parent and input IDs. Reject ordinary prompts to subagent-only sessions |
 | `updateQueue` and `cancel` | Remove only owned input. Check active ownership and remaining queue |
 | Goal | Keep requirements in prompts and work records. Preserve long-term goals independently of execution |
-| `deliverables/presented` and `workspace/changes` | Verify type, boundary, version, digest and source. Changes can be truncated |
+| Tool results and workspace snapshots | Compare write receipts and file digests to report attribution, gaps and readable versions |
 | Questions and approval | Relay eligible questions only. Keep approvals in DSH |
 
 ## 5. Official examples
 
-Schedule creates or restores sessions, manages inboxes and calls `sessions.flush` after delivery. Receipts can precede answers. Recovery handles idle agents with queued input. Preserve source and implement independent retry rules. Webhook creates root sessions and applies presets under trusted code without durable replay. Restrict natural-language requests by resource, action and concurrency. Use registered IDs instead of path-based workspace creation.
+[Schedule and Webhook](06-research.en.md#2-dsh-documentation-and-installed-source) illustrate session resumption and restricted root creation. Register input intent before observing native events. `sessions.flush` confirms persistence. An answer still requires a matching completed turn.
 
 ## 6. First job
 
@@ -175,18 +161,14 @@ sequenceDiagram
 
 ## 7. Follow-up and deduplication
 
-`principalOf` in `dsh-typert-protocol/src/principal.ts` returns undefined for owner and in-process calls outside Remote context. Audit trusted endpoint, grant, request and native input separately without claiming a Web identity.
+The session adapter supplies a registered workspace and proposed session ID. `agent.model.select` preserves the host default. Follow-ups skip creation. Before restoring a cold session, check prior events, directory, agent and permission presets.
 
-Creation accepts either workspaceId or cwd. Use the registered ID and verify the result. Skip creation on follow-up. Prompt takes sessionId, requestId, mode, content and optional clientTimeZone. Nonempty input stores source.rpcId. Reject blank prompts that could resume failure. Native queue calls agent.followup and steer calls agent.steer. Plugin queue waits locally until success.
-
-`hasPromptRequest` in commands.ts checks agent/inbox/spliced and user/message excluding inherited fork events. Plugin receipts also cover pre-creation, lost acknowledgements, duplicate decisions and cross-session lookup.
+Plugin `queue` waits for predecessor success. At dispatch, `sessionController.prompt` uses native `mode=queue` and links `requestId` to `source.rpcId`. Native deduplication checks inbox and user messages. Plugin receipts also cover retries before creation and lookup across sessions.
 
 ## 8. Verification boundaries
 
-Test headless prompt context and deduplication without impersonation. Require equivalent source, IDs, durable receipts, workspace and grants before using lower-level followup. Otherwise evaluate authorized Remote. Verify actual file, tool, proxy and approval isolation. Disable team members until equal or narrower permissions are proven. Crash-test database, queue and persistence windows. Leave unreconciled outcomes unknown. Verify question receipts, competing answers, cancellation and reload. Verify private MCP and callbacks separately with actual Dot discovery, writes, identity, receipts and refresh.
+Use the [acceptance matrix](04-delivery.en.md) for headless operation, denied access, interrupted dispatch, competing answers, cancellation and recovery. Cover the interval after local commit when native acceptance is uncertain.
 
 ## 9. Long results
 
-Freeze session, request, turn, assistant sequence, revision, length and preview at completion. Keep original text in DSH. Recheck RPC, unique completed turn, visible user and assistant messages, sequence, role, length and revision on each read. Report unavailable or changed content without reconstructing from previews or using newer answers.
-
-Redact before UTF-8 paging. Bind revisions to workspace, session, sequence and full redacted text. Reauthorize cursors. Work, audit and native sessions have separate lifetimes. Audit stores metadata only. See [operations](../docs/operation.en.md#pagination).
+At completion record the session, input ID, turn, assistant sequence, revision, length and preview. Recheck visible messages and version on each read. Redact before [UTF-8 pagination](03-contracts.en.md#6-long-results-and-audit). Report missing or changed originals without substituting previews or newer answers.

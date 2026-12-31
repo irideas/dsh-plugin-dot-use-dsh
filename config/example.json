@@ -2,14 +2,14 @@
   "enabled": false,
   "admission": false,
   "audit": { "enabled": true, "retentionDays": 30, "maxRows": 50000 },
-  "port": 19661,
+  "port": 8088,
   "stateDir": "/var/lib/example/dot-use-dsh",
   "credentialRef": "DOT_USE_DSH_TOKEN",
   "connectionId": "private-test",
   "workspaceBindings": [
     {
       "id": "replace-with-dsh-workspace-id",
-      "name": "隔离计算器",
+      "name": "calculator",
       "kind": "workspace",
       "root": "/var/lib/example/calculator",
       "agentPreset": "dot-work-guard",

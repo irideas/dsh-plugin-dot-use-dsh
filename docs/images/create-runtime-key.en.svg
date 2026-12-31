@@ -1,13 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 452" width="1040" height="452" role="img" aria-labelledby="title desc">
-  <title id="title">Check the identity and the key</title>
+  <title id="title">Set up a runtime key for the tunnel</title>
   <desc id="desc">The identity and its restricted key both need tunnel access. Reuse a DSH key only with authorization.</desc>
   <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#7992a4"/></marker></defs>
   <g font-family="system-ui, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
     <rect x="1" y="1" width="1038" height="450" rx="20" fill="#f7fafb" stroke="#dce6ec" stroke-width="1.5"/>
     <rect x="32" y="25" width="55" height="39" rx="11" fill="#182e43" stroke="#182e43" stroke-width="1.5"/>
     <text x="59" y="52" text-anchor="middle" font-size="21" fill="#fff" font-weight="700">02</text>
-    <text x="103" y="54" text-anchor="start" font-size="27" fill="#182e43" font-weight="650">Both the identity and key need tunnel access</text>
-    <text x="1005" y="52" text-anchor="end" font-size="18" fill="#466074" font-weight="500">Setup diagram</text>
+    <text x="103" y="54" text-anchor="start" font-size="27" fill="#182e43" font-weight="650">Set up a runtime key for the tunnel</text>
     <rect x="32" y="96" width="458" height="100" rx="14" fill="#e8f0ff" stroke="#aac2ef" stroke-width="1.5"/>
     <text x="261" y="134" text-anchor="middle" font-size="24" fill="#234d9e" font-weight="650">Key owner</text>
     <text x="261" y="172" text-anchor="middle" font-size="20" fill="#466074" font-weight="400">User or service account with Read + Use</text>

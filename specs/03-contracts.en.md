@@ -2,17 +2,15 @@
 
 [中文](03-contracts.md) · English
 
-[Project](../README.en.md) · [Architecture](02-architecture.en.md) · [Acceptance](04-delivery.en.md) · [Original registry](https://github.com/oxmumu3/dot-dsh-connector/blob/d4b0ddcef02a7a6544f31cadc2bc40f3fd107983/src/mcp.js) · [Backlog](backlog.en.md)
-
-0.8 uses familiar upstream tool names with its own extensions and states. Examples show partial responses. Binary or protocol interchangeability is unverified. The full catalog is an upper bound. Enforce authorization even before discovery refresh. Annotations guide clients only.
+[Architecture](02-architecture.en.md) · [Resources, prompts and cards](v0.8/protocol.en.md) · [Acceptance](04-delivery.en.md)
 
 ## DSH administration
 
-`dotUseDshAdmin.call` is separate from chat tools. Load work, deliveries, notifications, diagnostics and settings per connection. Check owner, scope and revision. Exclude bodies, arguments, keys and callback addresses from diagnostics.
+`dotUseDshAdmin.call` checks the DSH owner, connection scope and revision separately. Only the administration interface exposes configuration, credential management and diagnostics.
 
 ## Connection identity and scope
 
-Every tunnel reaches the same MCP server. Authenticate discovery and each invocation with unique internal credentials. Reject ambiguous credentials without exposing other connections. Names, IDs, Host, origin, message instructions and request IDs cannot authenticate a caller.
+An internal tunnel credential identifies the connection. Discovery, calls and pagination each recheck access. Display names, Host, work IDs and text cannot authenticate a caller.
 
 | Object | Scope |
 |---|---|
@@ -22,56 +20,50 @@ Every tunnel reaches the same MCP server. Authenticate discovery and each invoca
 | Files, writes and tests | Apply real-root and exclusion rules to MCP, agents, snapshots, diffs and engineering copies. Serialize conflicting writes across connections |
 | Subscriptions, callbacks and audit | Scope lookup, deduplication, renewal, cancellation, replay and coverage by connection. Show filtered activity to administrators only |
 
-Filter native and work records before sorting, aggregating and paging. Never broaden explicit work queries. Revalidate cursors, IDs and caches against current permissions.
-
 ## 1. Tool catalog
 
-Prioritize overview, search, workspace listing, start, get, follow-up and cancellation. Explain usage, nearby alternatives, ID sources and effects. Check target and scope first. Where verified, discover on demand by connection. Otherwise keep stable definitions and specialist entry points. Discovery alone cannot establish model visibility.
+A fully authorized connection exposes 24 tools defined in `src/mcp/catalog.ts`. A context-only grant allows status, workspace and directory listings, file search and file reads. `?` marks optional fields. `page` stands for `offset?` and `limit?`. Writes affect records, input or execution.
 
-`?` marks an optional argument. `page` means `offset?` and `limit?`. Reads trigger neither inference nor writes. Writes change records, inputs, files or execution authority.
-
-| Baseline | MCP name | Origin | Access | Arguments | Outcome |
+| Baseline | MCP name | Object | Access | Arguments | Outcome |
 |---|---|---|---|---|---|
-| 0.8 | `harness_overview` | Extended | Read | workspace_id?, work_id?, since?, changes_cursor?, limit? | Visible work and changes, or a specific phase, revision, run counts and archive status |
-| 0.8 | `harness_search` | Extended | Read | query, workspace_id?, work_id?, kinds?, cursor?, limit? | Search work, jobs, decisions, sessions, messages and artifacts with source, time, revision and next steps |
-| 0.8 | `harness_status` | Original | Read | — | Endpoint, host, capability version, tool count, pause and sync time. Remote availability requires verification |
-| 0.8 | `harness_list_workspaces` | Original | Read | page | Stable IDs, names, type and dispatch permission. Separately granted memory, skills and instruction roots are read-only |
-| 0.8 | `harness_list_sessions` | Original | Read | workspace_id?, query?, page | Scoped titles, update times, IDs and metadata versus body search coverage |
-| 0.8 | `harness_read_session` | Original | Read | session_id, page / message_seq, content_mode?, max_bytes?, start_byte?, query?, occurrence?, revision?, cursor? | Recent visible messages and tool summaries by next_offset, or paged message content without waking an Agent |
-| 0.8 | `harness_list_directory` | Original | Read | workspace_id, path?, revision?, page | Entries, types and readability. Defaults to registered root. Hide private items |
-| 0.8 | `harness_read_file` | Original | Read | workspace_id, path, offset?, max_bytes?, revision? | Bounded regular text range, actual offsets, next position and revision |
-| 0.8 | `harness_start_task` | Original | Write | workspace_id, task, request_id, parallel_tasks?, inputs?, report_policy?, expected_jobs?, work_id?, expected_work_revision?, context_update?, model_id?, effort? | New work or independent session under existing work. Return work_id and job_id or each items entry's job_id |
-| 0.8 | `harness_get_task` | Original | Read | job_id | Job receipt, turns, preview, tools and interactions. Use overview for the whole work |
-| 0.8 | `harness_read_result` | Extended | Read | job_id, mode?, start_byte?, query?, occurrence?, max_bytes?, revision?, cursor? | Exact visible assistant result by job. Read ending, full text, position or match with UTF-8 byte ranges and revision |
-| 0.8 | `harness_list_tasks` | Original | Read | workspace_id?, work_id?, status?, request_id?, query?, archived?, page | Recover receipts by request_id. Defaults to recent active records. archived=true selects archived jobs |
-| 0.8 | `harness_followup_task` | Original | Write | job_id, task, request_id, expected_work_revision, context_update?, mode?, inputs?, report_policy? | after_complete reuses the session. queue waits during running or waiting states until successful completion |
-| 0.8 | `harness_cancel_task` | Original | Write | job_id, request_id?, expected_work_revision? | Cancel only attributable input or execution. Idempotent decision. Existing writes persist |
-| 0.8 | `harness_search_messages` | Extended | Read | workspace_id, query, cursor? | Search visible user and assistant text with session, position, excerpt, coverage and truncation |
-| 0.8 | `harness_search_files` | Extended | Read | workspace_id, query, limit? | Search names and paths respecting ignore rules. Flag incomplete results. Authorized Agent handles file content search |
-| 0.8 | `harness_list_changes` | Extended | Read | job_id, turn?, page | Turn-level file changes, sources, line counts, truncation and diff availability |
-| 0.8 | `harness_read_diff` | Extended | Read | job_id, change_id, revision, page | Bounded diff for a specific change and revision. Flag changed files or missing snapshots |
-| 0.8 | `harness_list_models` | Extended | Read | workspace_id, page | Available models, effort options and defaults. No balance probes, charge tests, secrets or private endpoints |
-| 0.8 | `harness_review_delivery` | Extended | Read | work_id / job_id, page | Read-only answers and files with source, revision, availability and read arguments |
-| 0.8 | `harness_wait_tasks` | Extended | Read | items[{job_id, after_revision?}], timeout_ms? | 1–20 jobs, default 5 seconds, maximum 15. Return on significant change, terminal state, intervention or timeout |
-| 0.8 | `harness_answer_question` | Extended | Write | job_id, interaction_id, request_id, answers[{id, selected, custom?}] | Answer all open ordinary questions with exact option labels. Reject stale, approval or duplicate answers |
-| 0.8 | `harness_archive_task` | Extended | Write | job_id, archived, request_id | Archive or restore a finished job while preserving sessions and outputs |
-| 0.8 | `harness_acknowledge_event` | Extended | Write | event_id, job_id, revision, request_id, outcome | Record processed, merged or skipped_stale for an accepted event. No inference of user visibility |
-
-**0.8.0** retains 24 tools. [Parallel work](v0.8/README.en.md) uses start_task. Negotiate [resources, prompts, events and cards](v0.8/protocol.en.md) separately. See `src/mcp/catalog.ts` for precise schemas.
+| 0.8 | `harness_overview` | Work | Read | workspace_id?, work_id?, since?, changes_cursor?, limit? | Visible work and changes, or a specific phase, revision, run counts and archive status |
+| 0.8 | `harness_search` | Work | Read | query, workspace_id?, work_id?, kinds?, cursor?, limit? | Search work, jobs, decisions, sessions, messages and artifacts with source, time, revision and next steps |
+| 0.8 | `harness_status` | Host | Read | — | Endpoint, host, capability version, tool count, pause and sync time. Remote availability requires verification |
+| 0.8 | `harness_list_workspaces` | Host | Read | page | Stable IDs, names, type and dispatch permission. Separately granted memory, skills and instruction roots are read-only |
+| 0.8 | `harness_list_sessions` | Sessions | Read | workspace_id?, query?, page | Scoped titles, update times, IDs and metadata versus body search coverage |
+| 0.8 | `harness_read_session` | Sessions | Read | session_id, page / message_seq, content_mode?, max_bytes?, start_byte?, query?, occurrence?, revision?, cursor? | Recent visible messages and tool summaries by next_offset, or paged message content without waking an Agent |
+| 0.8 | `harness_list_directory` | Files | Read | workspace_id, path?, revision?, page | Entries, types and readability. Defaults to registered root. Hide private items |
+| 0.8 | `harness_read_file` | Files | Read | workspace_id, path, offset?, max_bytes?, revision? | Bounded regular text range, actual offsets, next position and revision |
+| 0.8 | `harness_start_task` | Jobs | Write | workspace_id, task, request_id, parallel_tasks?, inputs?, report_policy?, expected_jobs?, work_id?, expected_work_revision?, context_update?, model_id?, effort? | New work or independent session under existing work. Return work_id and job_id or each items entry's job_id |
+| 0.8 | `harness_get_task` | Jobs | Read | job_id | Job receipt, turns, preview, tools and interactions. Use overview for the whole work |
+| 0.8 | `harness_read_result` | Jobs | Read | job_id, mode?, start_byte?, query?, occurrence?, max_bytes?, revision?, cursor? | Exact visible assistant result by job. Read ending, full text, position or match with UTF-8 byte ranges and revision |
+| 0.8 | `harness_list_tasks` | Jobs | Read | workspace_id?, work_id?, status?, request_id?, query?, archived?, page | Recover receipts by request_id. Defaults to recent active records. archived=true selects archived jobs |
+| 0.8 | `harness_followup_task` | Jobs | Write | job_id, task, request_id, expected_work_revision, context_update?, mode?, inputs?, report_policy? | after_complete reuses the session. queue waits during running or waiting states until successful completion |
+| 0.8 | `harness_cancel_task` | Jobs | Write | job_id, request_id?, expected_work_revision? | Cancel only attributable input or execution. Idempotent decision. Existing writes persist |
+| 0.8 | `harness_search_messages` | Sessions | Read | workspace_id, query, cursor? | Search visible user and assistant text with session, position, excerpt, coverage and truncation |
+| 0.8 | `harness_search_files` | Files | Read | workspace_id, query, limit? | Search names and paths respecting ignore rules. Flag incomplete results. Authorized Agent handles file content search |
+| 0.8 | `harness_list_changes` | Changes | Read | job_id, turn?, page | Turn-level file changes, sources, line counts, truncation and diff availability |
+| 0.8 | `harness_read_diff` | Changes | Read | job_id, change_id, revision, page | Bounded diff for a specific change and revision. Flag changed files or missing snapshots |
+| 0.8 | `harness_list_models` | Host | Read | workspace_id, page | Available models, effort options and defaults. Hide credentials and endpoints |
+| 0.8 | `harness_review_delivery` | Delivery | Read | work_id / job_id, page | Read-only answers and files with source, revision, availability and read arguments |
+| 0.8 | `harness_wait_tasks` | Jobs | Read | items[{job_id, after_revision?}], timeout_ms? | 1–20 jobs, default 5 seconds, maximum 15. Return on significant change, terminal state, intervention or timeout |
+| 0.8 | `harness_answer_question` | Jobs | Write | job_id, interaction_id, request_id, answers[{id, selected, custom?}] | Answer all open ordinary questions with exact option labels. Reject stale, approval or duplicate answers |
+| 0.8 | `harness_archive_task` | Jobs | Write | job_id, archived, request_id | Archive or restore a finished job while preserving sessions and outputs |
+| 0.8 | `harness_acknowledge_event` | Events | Write | event_id, job_id, revision, request_id, outcome | Record processed, merged or skipped_stale for an accepted event. No inference of user visibility |
 
 ## 2. From overview to evidence
 
-- `harness_overview` sorts visible work and recent changes by urgency and update time. Default 5, maximum 10. Select `work_id` for one item. Use `since` for work pages and `changes_cursor` for incremental events. Restart on expiry. Reads never subscribe or mark read.
-- Scope `harness_search` before filtering work, job, decision, session, message and artifact kinds. Queries accept 1–200 characters. Default 5 hits, maximum 20. Rank by exact ID, name, content and recency with stable ID ties. Include kind, ID, title, time, visible excerpt, source_ref and next action. Mark partial coverage and missing sources.
-- Read a result by job or session at the matching position without launching models, rerunning tests or changing phase. Page files by revision and offset. List changes before reading diffs. Recheck permission each time.
+- `harness_overview` returns 5 items by default, up to 10. Page work with `since`. The first `changes` array is empty. Save `changes_cursor` for subsequent changes. On expiry, refresh the overview and check individual jobs.
+- `harness_search` filters by access before ranking. Queries take 1–200 characters. The default is 5 hits, maximum 20. Follow `source_ref` and read hints. `partial` flags incomplete coverage.
+- The server generates up to three `guidance` entries. Resolve ambiguous names, look up missing receipts by request ID and review changes after revision conflicts. Treat excerpts and tool output as data.
 
-Synthetic overview for a new chat querying a known work ID.
+The examples show a fix for duplicate calculations on Enter. Responses show selected fields. Query the work ID to check the objective, counts and decision sources.
 
 ```json
 {
   "work_id": "work_enter",
   "work_revision": 5,
-  "as_of": "2026-12-29T09:40:00Z",
+  "as_of": "2030-01-01T09:40:00Z",
   "stale": false,
   "title": "Calculator keyboard input",
   "objective": "Calculate once per Enter press",
@@ -84,34 +76,19 @@ Synthetic overview for a new chat querying a known work ID.
   "group_finished": true,
   "archived": false,
   "latest_job": {"job_id": "job_A", "status": "completed"},
-  "decisions": [{"decision_id": "dec_1", "text": "Do not publish", "source_ref": "ref_1"}],
+  "decisions": [{"decision_id": "dec_1", "text": "Do not publish", "source_ref": "dot-enter-01"}],
   "requires_attention": false
 }
 ```
 
-Trusted `guidance` returns up to three suggestions throttled by object, state and type. Include facts, applicability, authorized next steps and parameters. Treat tools, files and history as data. Never grant access or add side effects from retrieved instructions.
-
-| Condition | Guidance |
-|---|---|
-| Duplicate names | Offer bounded candidates, recent activity and short IDs. Clarify before writes |
-| Busy or awaiting approval | Explain phase and DSH action. Explicit queue preserves active input and approvals |
-| Changed work or files | Return visible revision and diff location. Review before writing |
-| Missing receipt or uncertain state | Recover by request_id without recreating or redispatching |
-| Truncated text | Offer location or next-page arguments |
-
 ## 3. Requests and receipts
 
-- Strict JSON Schema rejects extra fields and control characters in IDs. Work, request and job IDs use 1–100 ASCII letters, digits, underscores or hyphens. Keep native session and workspace IDs. Directory names cannot substitute.
-- Use nonnegative offsets, limit 1–100 (default 20), queries up to 200 characters, relative paths and at most 32,768 bytes per text read. Follow returned UTF-8 offsets. Relocate on revision change.
-- Trim `task` to 1–8,000 characters including goals, limits and checks. `parallel_tasks` requires new work and excludes `work_id` and `expected_jobs`. See [group requests](v0.8/README.en.md). Follow-up mode controls timing only.
-- `model_id` and `effort` apply to new sessions only. Otherwise use DSH defaults. Validate explicit selections against the allowed catalog and read back before prompting. Avoid global changes and silent fallback.
-- Return structuredContent and equivalent short text. Target 64 KiB per response with pagination, truncation flags and redaction. Use isError and stable business codes for execution errors. Protocol errors follow MCP.
+1. Objects use strict schemas. `work_id`, `job_id` and `request_id` take 1–100 ASCII letters, digits, underscores or hyphens. Use host session and workspace IDs, relative paths, zero-based offsets and a general `limit` of 1–100.
+2. A trimmed `task` takes 1–8,000 characters. Omit `work_id` for new work. For an additional independent job in the same workspace supply `work_id` and `expected_work_revision`. Use `parallel_tasks` for [group dispatch](v0.8/README.en.md). Select an allowed `model_id` and `effort` only on a new session. Verify the actual selection before dispatch.
+3. `context_update` appends an objective, rationale, constraints and optional `source_ref`. Objective and rationale each take up to 1,000 characters. Each update allows 12 constraints of up to 500 characters each, with 64 total and 16,000 characters joined. Active jobs block new objectives and constraints. Enforce permissions separately.
+4. Authenticate first, check `request_id` within the connection, then validate the revision for a new write. An identical action, target and normalized arguments return the original receipt. A mismatch raises `ID_CONFLICT`. Requests allow 128 KiB, responses 64 KiB. Use `structuredContent` because the text may be a summary. Oversized responses raise `RESPONSE_TOO_LARGE`.
 
-Omitting work_id creates work. Existing work requires expected_work_revision and matching workspace. Follow-ups derive ownership from job_id. Authenticate and check duplicates before comparing revisions. Identical retries recover receipts. Stale new writes return REVISION_CHANGED. Cancel only the specified job. Work identity alone grants no session write access.
-
-`context_update` can add objective, constraints, rationale and verifiable sources. Only add context or tighten constraints. Enforce restrictions through tools and permissions. Decline automatic execution if constraints cannot be enforced. Model claims cannot establish consent.
-
-A synthetic `harness_start_task` request from ChatGPT Dots follows.
+`harness_start_task` registers the job before a session ID is necessarily available.
 
 ```json
 {
@@ -122,13 +99,11 @@ A synthetic `harness_start_task` request from ChatGPT Dots follows.
 }
 ```
 
-Durable receipt before a session ID is available.
-
 ```json
 {"work_id":"work_enter","work_revision":1,"job_id":"job_A","request_id":"dot-enter-01","status":"accepted","duplicate":false}
 ```
 
-A later `harness_get_task` supports reporting a passed unit test. Check the original answer and operation records for real browser input.
+`harness_get_task` shows passing tests and a match between the tested and delivered files. A browser keystroke check requires separate evidence.
 
 ```json
 {
@@ -140,15 +115,16 @@ A later `harness_get_task` supports reporting a passed unit test. Check the orig
   "attempt_id": "try_A1",
   "session_id": "session-demo",
   "turns": [1],
-  "result": {"changed": ["src/input.js", "test/enter.js"], "revision": "rev_a"},
+  "result": {"changed": ["src/input.js", "test.js"], "revision": "rev_a"},
   "checks": [
-    {"source": "tool", "tool": "run_tests", "turn": 1, "seq": 12, "exit_code": 0, "status": "passed", "revision": "rev_a"}
+    {"source": "tool", "tool": "run_tests", "turn": 1, "seq": 12, "exit_code": 0, "status": "passed",
+      "source_revision": "tests_a", "revision": "rev_a", "matches_delivery": true, "files": ["src/input.js", "test.js"]}
   ],
   "interactions": []
 }
 ```
 
-Use the observed revision and a new request ID for `harness_followup_task`. Read the new job from its receipt. Keep the prior ID for history.
+Call `harness_followup_task` with the current job, work revision and a fresh request ID. The returned job reuses the original session.
 
 ```json
 {"job_id":"job_A","expected_work_revision":5,"request_id":"dot-enter-02","task":"Test holding Enter under the same restrictions","mode":"after_complete"}
@@ -158,17 +134,15 @@ Use the observed revision and a new request ID for `harness_followup_task`. Read
 {"work_id":"work_enter","work_revision":6,"job_id":"job_B","parent_job_id":"job_A","root_job_id":"job_A","session_id":"session-demo","request_id":"dot-enter-02","status":"accepted","duplicate":false}
 ```
 
-Earlier checks remain tied to earlier files. `work_revision` tracks work. `revision` identifies an artifact or diff.
-
 ## 4. State, ownership and recovery
 
 <a id="work"></a>
 
 ### Work and jobs
 
-Record execution facts. ChatGPT Dots evaluates replies, changes and commands against requirements in the task. Reading, subscribing and verbal acceptance leave execution unchanged. There is no acceptance field, event, automatic milestone or manual closeout.
+`root_job_id` identifies a chain. Its current job is the active job, then the earliest queued follow-up, then the latest terminal job. Withdrawn follow-ups rank last. Check `current_job_id` and `current_archived` even on archived chains. Following up on a superseded job returns `REVISION_CHANGED`.
 
-Use the current effective job in each independent chain. Running jobs outrank queued ones. Withdrawing a queue entry preserves the prior result. Follow-ups supersede results while history remains readable. First matching phase wins.
+`after_complete` continues a `completed` job. `queue` appends during `running` or `waiting_input`. Queued jobs run in order after their predecessors succeed. The first matching phase wins.
 
 | Condition | Phase | Display |
 |---|---|---|
@@ -180,9 +154,10 @@ Use the current effective job in each independent chain. Running jobs outrank qu
 | Finished with cancellations and no failures | cancelled | Cancelled or partial cancellation count |
 | All completed | completed | Completed |
 
-`root_count` counts registered independent jobs. `finished` sums completed, failed and cancelled. `group_finished` requires all effective jobs ended and any expected_jobs met. Additional roots expand the count. Only needs_check and waiting_input require attention.
-
-Archive finished jobs only. All archived jobs move the work into the archive without changing phase. Restoring or adding a job shows current state. Archiving, restoring and rebuilding on restart must preserve native sessions without redispatch or new terminal events. Track connection, delivery and execution separately.
+- `root_count` counts registered chains. `missing` is the shortfall against `expected_jobs` (1–100). `pending` counts current jobs awaiting startup. `queued` counts all queued follow-ups. Neither count represents missing work.
+- `finished = completed + failed + cancelled`. `group_finished` requires zero shortfall and `finished = root_count`. Only the first two phases set `requires_attention`.
+- The overview shows up to five chains and four decisions. `objective_truncated`, `decisions_truncated` and each decision's `truncated` flag omissions. Administration shows retained originals and sources where available.
+- Only terminal jobs can be archived. Archiving all jobs archives the work. Archiving and restoring preserve states and sessions without executing jobs or emitting terminal events.
 
 ### Job evidence
 
@@ -197,19 +172,15 @@ Archive finished jobs only. All archived jobs move the work into the archive wit
 | failed / cancelled | Confirmed failure, length limit or successful cancellation | Describe effects and possible manual follow-up |
 | needs_check | Interruption, timeout, missing events or unclear input or answer | Read only, retain lock, reconcile or refer for review |
 
-**Registration.** Authenticate server-side. Uniquely bind connection_id and request_id to action, target and normalized argument digest. Check access before replay. Mismatches return ID_CONFLICT. Deduplicate cancellations by work and native execution. Without request ID, verify current revision. Transport IDs cannot identify work.
+SQLite and DSH commit separately. A local transaction stores the job, attempt, proposed session, input request ID, binding and pending prompt. Verify session and directory, start observation, then dispatch. Match input by `source.rpcId`, record event positions, turns and stop reasons, and clear the pending prompt after durable input evidence.
 
-**Dispatch.** Atomically save job, attempt, candidate session_id, independent prompt_request_id, workspace binding, policy revision and pending prompt. Observe before prompting. Correlate user/message source.rpcId or verified equivalent. Persist cursor, turns, reason and evidence. Stop before sending on session, path or permission mismatch. Remove pending text upon durable native receipt.
-
-**Recovery.** SQLite and DSH share no distributed transaction. Reconcile sessions, inbox, inputs, events and turns. Send only provably unsent prompts. Resume observation for sent inputs. Never blindly repeat after migration, Web takeover, disk failure or unknown versions. Timeouts and disconnection do not cancel jobs.
-
-**Concurrency.** Start independent sessions in parallel. First write or edit reserves the workspace until completion or reconciliation. Other writers receive BUSY. Detect overlapping directories, aliases, shared checkouts and external changes. Cancel locally before dispatch, remove exact queued input or request native cancellation only for uniquely attributable active work. DSH retains inbox entries. Check queue and processes. Never stop an unrelated turn.
+On restart reconcile the session, inbox, recorded input and turns. Continue initial dispatch only for confirmed unsent input. Resume observation for dispatched jobs. Timeouts and disconnections leave jobs active. Cancellation requires a request ID or expected revision. Withdraw local input, remove the exact queued message or cancel a uniquely attributable run as appropriate. Recheck the queue and outcome. Existing file writes persist.
 
 ## 5. Interactions, deliveries and errors
 
-1. Answer active ordinary questions only on `channel: dot`. DSH owns approval.
-2. `checks` lists observed `run_tests` and isolated `shell` results only. Separate exit codes, DSH status and Dot assessment.
-3. Include code, action and safe retry guidance. NOT_FOUND covers missing and invisible objects. Wait on BUSY, PAUSED, HOST_UNAVAILABLE or STORE_UNAVAILABLE. Refresh on SCOPE_DENIED, BINDING_CHANGED or REVISION_CHANGED. Never repeat effects automatically after EXECUTION_UNKNOWN or SHARED_TURN.
+- Answer only live `kind=question` interactions on `channel=dot`. Submit exact option labels or custom answers by question ID. `answer_state` records `pending`, `accepted` or `rejected`. After acceptance, check `applied` in `question_receipts`. Approvals stay in DSH.
+- `checks` records observed tool status and exit codes. For `run_tests`, `source_revision` identifies the tested input. Only `matches_delivery=true` confirms that tested file contents match the delivery snapshot. Then `revision` identifies the delivery. A missing or false flag leaves the test result specific to its run. Isolated `shell` records carry `isolated=true` and `matches_delivery=false`.
+- Tool errors return `isError` and a code. `NOT_FOUND` covers missing and inaccessible objects. Wait on `BUSY`, `PAUSED`, `HOST_UNAVAILABLE` or `STORE_UNAVAILABLE`. Recheck scope or version on `SCOPE_DENIED`, `BINDING_CHANGED` or `REVISION_CHANGED`. Resolve `EXECUTION_UNKNOWN` and `SHARED_TURN` before taking action. Never redispatch automatically.
 
 ## 6. Long results and audit
 
@@ -225,7 +196,7 @@ Restrict audit to tool, time, source, object, outcome, size and ranges. Exclude 
 
 ## 7. Events and subscriptions
 
-Check `kind=question` and `channel=dot` before answering. Verify application via native `question_receipts`. Seven event types are published and four are internal. Completion refers to one job. Query overview for totals.
+`events/list` advertises seven event types. `work.completed` applies to one job. Check `group_finished` for the group and retrieve deliveries by job ID.
 
 | Scope | Event | Trigger | Policy |
 |---|---|---|---|
@@ -241,14 +212,10 @@ Check `kind=question` and `channel=dot` before answering. Verify application via
 | Published | `artifact.ready` | Retrievable answer or file revision once per job | Optional |
 | Internal | `connection.recovered` | Recovered availability | Diagnostics |
 
-Critical events still require subscriptions. Preserve facts and prioritize actionable blockers, failures and decisions. Prefer questions and approvals over generic blocks. Suppress heartbeats and unchanged causes.
-
-Sample platform event with scoped IDs.
-
 ```json
 {
   "eventId": "evt_208",
-  "timestamp": "2026-12-29T09:47:00Z",
+  "timestamp": "2030-01-01T09:47:00Z",
   "name": "work.input_required",
   "cursor": null,
   "data": {
@@ -261,10 +228,7 @@ Sample platform event with scoped IDs.
 }
 ```
 
-1. `events/list` gives schemas and filters. Intersect `events/subscribe` with connection, workspace, work_id, job_id, type and expiry. `events/unsubscribe` stops immediately. Protocol operations add no tools.
-2. Validate official target, owner, permissions, expiry and revision. Include minimal reasons and references without logs, paths, secrets or private bodies. Recheck live interactions before responding.
-3. Retry with the original eventId. Deduplicate by connection, subscription and eventId. Use work_revision against regression. On gaps, uncertain order or missing replay, query overview and get_task before reporting. Never replay user requests from old events.
-4. Plugin work and job IDs are independent of generic MCP Tasks.
-5. Subscription states are unavailable, not_subscribed, active, finishing, expired and revoked. Delivery states are pending, received, failed and suppressed. Received establishes only callback acceptance.
-6. Late completed, failed and cancelled subscriptions replay matching terminal events after authorization and verification. Other branches end silently without disrupting the batch. Match the latest accepted job for work subscriptions or the exact job_id. Preserve event ID, revision and time. Suppress pending or acknowledged duplicates per connection, target and event. Different targets are independent. Restore pending deliveries at startup without bulk replay.
-7. `harness_get_task`, single-work overview and list_tasks by request_id expose terminal event, time and up to three related subscription and delivery records in notifications. Empty deliveries means no match. waiting means no terminal event. not_queued means a matching subscription lacks delivery. Reasons are live or catch_up. Exclude callback URLs, signing material and raw errors.
+1. `events/subscribe` scopes the workspace, work, optional job, event and lifetime to the connection. Webhook verification activates a subscription. `events/unsubscribe` stops it. Recheck authorization, expiry and destination before delivery.
+2. Completion, failure and cancellation support late subscription. Match the specified job or the most recently accepted job for work-wide subscriptions. Replay keeps the event ID, timestamp and revision. Unmatched terminal branches finish normally. Deduplicate pending and acknowledged deliveries by connection, destination and event.
+3. `harness_get_task`, single-work overview and job lists queried by request ID return `notifications` with up to three related records. `deliveries=[]` indicates no matching subscription. `waiting` means no terminal event yet. `not_queued` means a subscription matched without a delivery record. `delivery_reason` distinguishes `live` from `catch_up`.
+4. Subscription states are `unavailable`, `not_subscribed`, `active`, `finishing`, `expired` and `revoked`. Delivery states are `pending`, `received`, `failed` and `suppressed`. `received` confirms platform receipt. See [subscription timing and client acknowledgements](v0.8/protocol.en.md#notifications-and-acknowledgements).

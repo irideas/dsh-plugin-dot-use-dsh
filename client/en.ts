@@ -126,7 +126,7 @@ export const en: Record<keyof typeof zh, string> = {
   'error.TUNNEL_IMMUTABLE': 'Add a new connection to change the Tunnel ID.',
   'error.INVALID_TUNNEL': 'Enter a valid Tunnel ID starting with tunnel_.',
   'error.EMPTY_NAME': 'Enter a connection name.',
-  'error.INVALID_PROXY': 'Enter a local HTTP proxy URL such as http://127.0.0.1:18000.',
+  'error.INVALID_PROXY': 'Use http://127.0.0.1:PORT with a port from 1 to 65535.',
   'error.INVALID_PATH': 'Enter an absolute path on the DSH host.',
   'error.UNAVAILABLE': 'Cannot load settings. Refresh and retry.',
   'error.failureCode': 'Operation failed. Check the settings. Error code {code}',

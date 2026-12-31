@@ -119,7 +119,7 @@ export const zh = {
   'error.TUNNEL_IMMUTABLE': '更换 Tunnel ID 请添加新连接。',
   'error.INVALID_TUNNEL': '请填写以 tunnel_ 开头的有效 Tunnel ID。',
   'error.EMPTY_NAME': '请填写连接名称。',
-  'error.INVALID_PROXY': '请输入本机 HTTP 代理地址，例如 http://127.0.0.1:18000。',
+  'error.INVALID_PROXY': '请按 http://127.0.0.1:端口 填写，端口范围为 1 至 65535。',
   'error.INVALID_PATH': '请填写 DSH 所在主机上的绝对路径。',
   'error.UNAVAILABLE': '暂时无法读取配置，请刷新后重试。',
   'error.failureCode': '操作失败，请检查配置。错误码 {code}',

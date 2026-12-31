@@ -1,57 +1,73 @@
-# dot-use-dsh
+<div align="center">
 
-中文 · [English](README.en.md)　|　[项目主页](https://dot-use-dsh.irideas.pro/) · [npm](https://www.npmjs.com/package/dot-use-dsh) · [下载插件](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/latest) · [更新日志](CHANGELOG.md) · [MIT](LICENSE)
+中文 · [English](README.en.md)
 
-**在 ChatGPT Dots 里交办工作，在自己的 DeepSeek Harness 工作区里执行。** 你可以离开对话，稍后查看每项工作的原始答复、文件变化和工具调用，也可以让 Dot 接着上次的成果继续做。
+<h1><a href="https://dot-use-dsh.irideas.pro/"><img src="site/icon.svg" width="38" alt=""></a> dot-use-dsh</h1>
 
-**0.8.0** 可从通知回到对应工作，复制完整答复，展开诊断查看调用失败的原因和处理方法。
+<p><strong>把任务交给 Dot，让它在你的 DSH 工作区里执行。</strong></p>
 
-> 帮我在培训工作区同时准备 Git、SQL 和接口测试三套题，每科 30 题。不改文件，做好一科就告诉我，附上最后一道题的原文。
+<p>
+  <a href="https://learn.chatgpt.com/docs/dots"><img src="docs/images/conversation.svg" width="22" alt=""> ChatGPT Dots</a>
+  &nbsp; ↔ &nbsp;
+  <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="docs/images/deepseek-harness.svg" width="26" alt=""> DeepSeek Harness</a>
+</p>
 
-这次交办可以分到三个独立的 DSH 会话。第二天说「SQL 改用 PostgreSQL，另外两科不动」，Dot 就能按委派号找回对应的会话。如果要请另一个会话复核第一版，也可以直接引用那个版本的原文。
+[官网](https://dot-use-dsh.irideas.pro/) · [接入教程](docs/getting-started.md) · [npm](https://www.npmjs.com/package/dot-use-dsh) · [下载](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/latest) · [更新日志](CHANGELOG.md) · [MIT](LICENSE)
 
-![工作页展示同一工作中的三个会话，其中两项完成，一项失败](docs/screenshots/work.png)
+</div>
 
-*0.8.0 界面实拍，使用虚构的培训任务。所有连接均在隔离测试环境中，未接入真实通道。*
+**dot-use-dsh** 是 DeepSeek Harness（DSH）Web 插件。你可以让 Dot 并行派发任务、取回完整成果，或让另一个会话接手。
 
-## 它怎样运行？
+## 🚀 快速接入
 
-![ChatGPT Dots 通过 OpenAI Tunnel 访问 DSH Web 内的插件，插件把任务交给 DSH Agent 在授权工作区执行](docs/images/architecture.svg)
-
-插件安装在 **DSH Web**。插件管理的 Tunnel Client 主动向外连接，DSH 使用自己的模型与工作区，无需把 Web 登录页或 MCP 端口开放到公网。通过连接获得的会话、文件和结果可能发送到外部服务。请先选一个测试工作区。
-
-## 安装和首次连接
-
-适用环境为 DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0、pnpm，以及 Linux 或 macOS（x64 / arm64）。隔离工程命令仅支持 Linux x64。插件界面跟随 DSH 的语言设置。
-
-可直连的主机无需填写代理。内网部署先看[代理配置与核对](docs/tunnel.md#proxy)，隧道、通知和模型各有自己的出口设置。
-
-1. 在 DSH Web 的「插件」中添加 `dot-use-dsh@0.8.0`，或用同一实例的账号和环境执行下方命令。也可下载 [GitHub 安装包和校验文件](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.0)，按[安装与升级说明](docs/operation.md)操作。安装依赖和首次获取 Tunnel Client 可能需要联网。
-2. 在 OpenAI Platform [创建隧道](docs/openai/create-tunnel.md)，关联 Dot 所在的 ChatGPT 工作区，准备有 [Tunnels Read 和 Use 权限的运行密钥](docs/openai/create-runtime-key.md)。
-3. 在 DSH 侧栏打开「Dot 连接」，填写 Tunnel ID、选择凭据和工作区，点击「创建连接」。看到「已连接」后，在 ChatGPT [配置同一隧道的 MCP 插件](docs/openai/configure-chatgpt.md)。
-4. 先问 Dot「只列出这条连接能访问的工作区」。核对范围后再派任务。模型调用可能计费。详见[图文教程](docs/getting-started.md)。
+在 DSH Web 的「插件」中添加 `dot-use-dsh`，或在运行 DSH 的环境中执行以下命令。
 
 ```sh
-dsh plugin --profile web add dot-use-dsh@0.8.0
+dsh plugin --profile web add dot-use-dsh
 ```
 
-**授权范围**　连接能读取所选工作区的文件和会话，也可委派修改文件。两条连接选中同一工作区时，原生会话和文件可能共享。工作记录、订阅和控制权按连接区分。[安全说明](SECURITY.md)
+适用环境为 DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0 和 pnpm，支持 Linux 与 macOS（x64、arm64）。
 
-## 工作完成了，消息在哪里？
+1. **OpenAI Platform**  [创建 Tunnel](docs/openai/create-tunnel.md)，关联 Dot 所在的 ChatGPT 工作区，准备具备 Tunnels Read 和 Use 权限的[运行密钥](docs/openai/create-runtime-key.md)。
+2. **DSH Web**  在 [Dot 连接](docs/getting-started.md#dsh) 填入 Tunnel ID 和凭据，选择允许访问的工作区，点击「创建连接」。
+3. **ChatGPT 网页**  在 [插件 → ＋ → 添加自定义 MCP 服务器](docs/openai/configure-chatgpt.md) 选择同一条 Tunnel，创建并安装插件。
 
-「工作」看执行进展，「成果」读原文，「通知」查 OpenAI 是否接收以及客户端有无处理回执。只有原对话能确认汇报是否出现。普通 ChatGPT 或 Codex 客户端可以在具备工具权限时主动查询，后台通知取决于客户端。[实测与限制](docs/openai/clients.md#delivery)
+第一次使用时，在对话中输入 `@` 选中刚安装的插件，问一句「你能访问哪些工作区？先别派任务。」
 
-![通知从执行完成到 OpenAI 接收和客户端处理](docs/screenshots/delivery.png)
+授权范围包括读取文件和会话、委派文件修改。任务内容可能发送给外部服务，模型调用可能计费。[管理访问权限](SECURITY.md)
 
-<details><summary>查看成果和诊断截图</summary>
+## 💬 试着交办一项工作
 
-![按委派打开原始成果](docs/screenshots/artifact.png)
-![诊断中查看一次失败调用及处理方法](docs/screenshots/calls.png)
+> 帮我同时准备 Git、SQL 和接口测试三套练习，每科 30 题。每完成一套就告诉我，附上最后一题的原文。
+
+Dot 可以并行派给三个 DSH 会话。打开「工作」就能看到每一项的进度。某一项失败时，可以单独处理。
+
+![在同一项工作中查看三个会话的进度](docs/screenshots/work.png)
+
+- **接着做**　「把 SQL 那套改成 PostgreSQL，其他两套保留。」
+- **交给另一个会话**　「让新会话拿刚才的完整题库，检查有没有重复题。」
+- **核对原文**　按委派号打开「成果」。长答复可以分段读取，也可以[直接交给新会话](specs/v0.8/protocol.md#resources)。
+
+主动汇报需要客户端订阅完成事件。可以在「通知」中核对平台回执，实际汇报以原对话为准。[ChatGPT Dots 与 Codex 的使用区别](docs/openai/clients.md)
+
+<details>
+<summary>查看成果、通知和调用记录</summary>
+
+![按委派查看完整答复](docs/screenshots/artifact.png)
+![核对完成事件与回执](docs/screenshots/delivery.png)
+![定位一次工具调用的错误](docs/screenshots/calls.png)
 
 </details>
 
-## 继续了解
+## 🔗 工作原理
 
-- [排查连接](docs/tunnel.md) · [运行维护](docs/operation.md) · [贡献指南](CONTRIBUTING.md)
-- [架构](specs/02-architecture.md) · [工具清单](specs/03-contracts.md) · [并行交办](specs/v0.8/README.md) · [验证方法](docs/acceptance.md)
-- `dot-use-dsh://` 是 MCP 资源地址。客户端可用 `resources/read` 读取，或用 `inputs` 把指定版本交给新会话。人在「成果」中查看。[示例](specs/v0.8/protocol.md#resources)
+![ChatGPT Dots 通过 OpenAI Tunnel 访问 DSH Web 插件，DSH Agent 在选定工作区执行](docs/images/architecture.svg)
+
+插件复用 DSH 中的模型和工作区。Tunnel Client 从 DSH 主机主动连接 OpenAI，DSH 登录页和 MCP 端口可以保持私有。
+
+## 📚 相关文档
+
+| 需求 | 入口 |
+| --- | --- |
+| 部署与维护 | [安装与升级](docs/operation.md#install) · [代理配置](docs/tunnel.md#proxy) · [连接排障](docs/tunnel.md) |
+| 开发与贡献 | [架构](specs/02-architecture.md) · [MCP 工具](specs/03-contracts.md) · [并行委派](specs/v0.8/README.md) · [贡献指南](CONTRIBUTING.md) |

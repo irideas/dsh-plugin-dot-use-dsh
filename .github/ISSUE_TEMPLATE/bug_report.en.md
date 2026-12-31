@@ -1,20 +1,21 @@
 ---
 name: Bug report
-about: Reproduce an installation, execution, notification or interface issue
+about: Installation, tasks, notifications or the interface
 ---
 
 [中文](bug_report.md) · English
 
-<!-- Report security issues privately as described in SECURITY.en.md. Omit keys, real IDs, login links, session text and full logs. -->
+<!-- Report vulnerabilities privately via SECURITY.en.md. Remove credentials, real IDs, messages and sign-in links. -->
 
 ### Environment
 
-Plugin version or commit, DSH and Node.js versions, operating system and client.
+Plugin, DSH and Node.js versions, operating system and client.
 
-### Reproduction
+### Steps to reproduce
 
-Use a sample workspace. Include minimal steps, expected behavior and actual behavior.
+1.
+2.
 
-### Observations
+### Expected and actual results
 
-For notifications, distinguish job completion, subscription, OpenAI acceptance, any client acknowledgement and an unsolicited reply in the original chat. Supply only redacted timestamps, time zones and error codes.
+Include redacted error codes and timestamps with the time zone. For notifications, identify the last confirmed step, such as task completion, platform acceptance or client acknowledgement.

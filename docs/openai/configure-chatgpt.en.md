@@ -1,47 +1,53 @@
-# Install the ChatGPT MCP plugin and test with ChatGPT Dots or Codex
+# Add a custom MCP server in ChatGPT
 
-[中文](configure-chatgpt.md) · English
+[中文](configure-chatgpt.md) · English · [Setup guide](../getting-started.en.md)
 
-[Setup](../getting-started.en.md) · [Tunnel](create-tunnel.en.md) → [Runtime key](create-runtime-key.en.md) → [DSH connection](../getting-started.en.md#dsh) → **ChatGPT plugin**
+Open [Plugins in ChatGPT on the web](https://chatgpt.com/plugins). Switch to the ChatGPT workspace linked to your tunnel. Already installed the plugin? [Check workspace access](#scope).
 
-Check **Dot connections → Training demo** in DSH Web for a connected state. The DSH plugin provides tools. The ChatGPT plugin selects the route. Give each tunnel its own clearly named plugin.
+## 1. Find the Tunnel ID in DSH
 
-![Select the tunnel, install the plugin and check execution, notification delivery and the original chat independently](../images/configure-chatgpt.en.svg)
+Open **Dot connections → DSH Demo → Settings** and copy the full **Tunnel ID**. Use your own ID in place of the example below. For a new setup, [create a connection](../getting-started.en.md#dsh) and wait for **Connected**.
 
-## 1. Add a custom MCP plugin
+![The Tunnel ID below the connection name in DSH Web settings](../screenshots/tunnel-id.en.png)
 
-1. Switch to the target workspace in ChatGPT Web. Open [Plugins](https://chatgpt.com/plugins) and choose **＋ → Add custom MCP server**. For central management, ask an admin to select the workspace in [Admin Console](https://admin.openai.com/) and open **Plugins → Add → Create MCP plugin**. Availability depends on the account and workspace.
-2. Name it `DSH Training` and describe it as “Query Training or start practice jobs.”
-3. Under **Connection**, choose **Tunnel**, select `dsh-training` and match the ID to DSH. Use channel `main` if prompted. Omit DSH login links, host addresses and keys. See the [tunnel selector](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/images/chatgpt-connector-tunnel-select.png).
-4. For the default managed private tunnel, choose **Authentication → No authentication**. Platform controls tunnel access. The client supplies authentication to local MCP. Everyone with access shares this connection's DSH scope. Check with your admin if individual OAuth is required.
-5. Review sharing and warnings, then choose **I understand and want to continue → Create as a plugin**. Install and enable the plugin. Start with testers only and keep action confirmations. See [custom MCP servers](https://developers.openai.com/api/docs/guides/custom-mcp-server).
+## 2. Add and install the plugin in ChatGPT
 
-## 2. Check scope without starting work
+From **Plugins**, select **＋ → Add custom MCP server**. The current Plugins flow works without enabling Developer Mode.
 
-- In [ChatGPT Dots](https://learn.chatgpt.com/docs/dots), open your Dot and select DSH Training with `@`.
-- In Codex, verify the account, workspace and installed plugins in the active session. Try `/plugins` in the CLI. A Web installation may leave the CLI or IDE without these tools. See [Codex plugins](https://developers.openai.com/codex/plugins).
+![Field guide. Choose Tunnel, select dsh-demo or paste the ID from DSH, then choose No authentication.](../images/configure-chatgpt.en.svg)
 
-> Use DSH Training to call harness_list_workspaces. List only accessible DSH workspaces and whether they accept jobs. Start nothing.
+1. **Name** the plugin `DSH Practice`. The description is optional. Use this name to select the plugin in chat.
+2. Under **Connection**, choose **Tunnel**. Select `dsh-demo` or paste the ID from DSH. Select `main` if a channel is requested. Leave the DSH Web and local MCP URLs out of the form.
+3. For **Authentication**, choose **No authentication**. In the default managed setup, the Tunnel Client uses the runtime key to reach OpenAI and authenticates local MCP requests. Enter the key only in DSH.
+4. Check who will have access. **Everyone who can use the plugin shares the workspaces granted to this connection.** Review the warning, acknowledge it and choose **Create as a plugin**. Inspect the tools, then install and enable the plugin from your personal or workspace list.
 
-Expect Training only. In **Diagnostics** for Training demo, check tool name, time and outcome. Ask the operator to check audit settings if disabled. Disconnect if scope differs. For missing tools, check workspace, plugin enablement and tunnel association. Refresh tool discovery after upgrades and verify the current session loaded the tools.
+<details>
+<summary>Missing menu, tunnel or tools?</summary>
+
+- **No add option** — Ask an admin to check [MCP creation permissions](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt). For central distribution, use [Admin Console](https://admin.openai.com/) → Plugins → Add → Create MCP plugin.
+- **Missing tunnel** — Check [workspace association and permissions](create-tunnel.en.md). The plugin creator also needs Read and Use on that tunnel.
+- **Missing tools** — Check the DSH connection, review enabled tools and refresh the plugin details. Workspace admins can review [tool discovery settings](https://learn.chatgpt.com/docs/enterprise/apps-and-connectors#manage-dynamic-tools).
+
+</details>
+
+[OpenAI setup guide](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [Tunnel setup](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels#connect-from-chatgpt)
+
+<a id="scope"></a>
+
+## 3. Check workspace access
+
+In [ChatGPT Dots](https://learn.chatgpt.com/docs/dots), select **DSH Practice** with `@`. In [Codex](https://developers.openai.com/codex/plugins), check that the current session has loaded the plugin. Use `/plugins` in the CLI.
+
+> Use DSH Practice to call harness_list_workspaces. List the available workspaces and whether they accept tasks. Do not start a task yet.
+
+This query requires no DSH model call. Only Practice should appear in this example. Check the call time and tool outcome in DSH **Diagnostics**. If the scope differs, disconnect and review workspace selection and plugin sharing.
 
 <a id="verify"></a>
 
-## 3. Delegate and check the answer
+## 4. Delegate one task and check the original
 
-This creates a DSH session and consumes model quota. Test a native chat first. For proactive reporting use a Dot with subscriptions. Keep DSH and the connection online. See [client differences](clients.en.md).
+Configure a provider in DSH **Settings → Models** first. The next request creates a session and consumes model quota.
 
-> Use DSH Training to start a new session in Training. Write three Git branching exercises with answers using fictional examples only. Do not read or write files. Send me the work and job IDs first. When done, post the third question and answer here verbatim without waiting for me to ask.
+> Use DSH Practice to open a new session in Practice. Write one mental math problem about percentages and give the answer. Do not read or write files or run commands. Send me the work and task IDs first. When finished, post the exact problem and answer here.
 
-| Where | Expected evidence |
-|---|---|
-| Work | Matching work and job IDs, plus a native session ID once started |
-| DSH Web → Training or Artifacts | Full questions and answers, including the original third question |
-| Notifications | Matching `work.completed` subscription and delivery accepted by OpenAI |
-| Original ChatGPT Dots chat | Complete matching third question and answer without another prompt |
-
-For manual retrieval, ask on the same connection “Read the result for that job ID. Quote the final question and answer without rerunning it.” Use `harness_read_result` with `mode=tail` for the ending. For full text start at `mode=head`, pass `next_cursor` as `cursor` and verify complete byte coverage at one revision. Previews can be short.
-
-If reading works but delegation fails, check Work for an existing record before reviewing action approval, workspace bindings and model access. For a missing report, [trace notifications](../tunnel.en.md#notifications) without repeating the job.
-
-After testing, handle running jobs and subscriptions. Disconnect in Settings and remove unused ChatGPT permissions. For permanent removal ask the Platform admin to retire dedicated keys and tunnels separately.
+Use the task ID to check the original in [Work and Artifacts](../getting-started.en.md#records). To test proactive updates, keep the connection online and [watch the original chat for a reply](clients.en.md#delivery). For manual retrieval, use the original task ID.
