@@ -242,14 +242,14 @@ export async function exerciseRecords(
   assert.equal(await rows.nth(1).getAttribute('aria-selected'), 'true')
   assert.equal(await control('tab-events').getAttribute('aria-pressed'), 'true')
   await rows.first().click()
-  const rpc = '**/api/dotUseDshAdmin/call'
+  const rpc = new URL('/api/dotUseDshAdmin/call', page.url()).href
   const late = Promise.withResolvers<void>()
   const sent = Promise.withResolvers<void>()
   const done = Promise.withResolvers<void>()
   let held = false
   const delay = async (route: any) => {
     const request = route.request().postDataJSON().payload.args.request
-    if (held || request.action !== 'work.detail' || request.payload.id !== ids[0]) return route.continue()
+    if (held || request.action !== 'work.detail' || request.payload.id !== ids[0]) return route.fallback()
     held = true
     const response = await route.fetch()
     const json = await response.json()
@@ -294,7 +294,7 @@ export async function exerciseRecords(
       fixture.result.value.data = { accepted, applied: accepted, requestId: req.payload.requestId }
       return route.fulfill({ response, json: fixture })
     }
-    if (req.action !== 'work.detail' || requests.length >= 2) return route.continue()
+    if (req.action !== 'work.detail' || requests.length >= 2) return route.fallback()
     const response = await route.fetch()
     const fixture = await response.json()
     Object.assign(fixture.result.value.data.items[0], {
@@ -363,7 +363,7 @@ export async function exerciseRecords(
   await capture('08-delivery')
   const live = async (route: any) => {
     const req = route.request().postDataJSON().payload.args.request
-    if (req.action !== 'events.page') return route.continue()
+    if (req.action !== 'events.page') return route.fallback()
     const response = await route.fetch()
     const json = await response.json()
     for (const item of json.result.value.data.items)
@@ -401,9 +401,13 @@ export async function exerciseRecords(
   })
   await capture('10-calls')
   async function switchLanguage(en: boolean) {
-    const mac = await page.evaluate(() => navigator.platform.includes('Mac'))
-    await page.keyboard.press((mac ? 'Meta' : 'Control') + '+Alt+Comma')
-    await page.getByRole('button', { name: en ? '中文' : 'English', exact: true }).click({ timeout: 4000 })
+    await page.getByRole('button', { name: en ? '账号菜单' : 'Account menu', exact: true }).click()
+    await page
+      .getByText(en ? '设置' : 'Settings', { exact: true })
+      .filter({ visible: true })
+      .last()
+      .click()
+    await page.getByRole('button', { name: en ? '中文' : 'English', exact: true }).click()
     await page
       .getByText(en ? 'English' : '中文', { exact: true })
       .last()

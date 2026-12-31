@@ -24,6 +24,28 @@ export type Draft = {
 function countLabel(n: number) {
   return Number.isSafeInteger(n) && n >= 0 ? n : t('unknown')
 }
+export function networkText(
+  snap: ConnectionDetail,
+  path: 'tunnel' | 'callback',
+  override?: string,
+  includeAddress = false,
+) {
+  const routes = snap.network
+  if (!routes) return t('unknown')
+  const custom = path === 'tunnel' && !!override
+  const route = custom
+    ? Number(override.split(':').at(-1))
+    : path === 'tunnel'
+      ? routes.tunnelDefault
+      : routes.callback
+  if (route === 'internal') return t('net.internal')
+  const site = path === 'callback' && routes.site
+  const source = custom ? t('net.connection') : site ? 'events.proxy' : 'DOT_USE_DSH_TUNNEL_PROXY'
+  if (route === 'direct') return site ? t('net.siteDirect') : t('net.direct')
+  if (typeof route !== 'number' || !Number.isInteger(route) || route < 1 || route > 65535)
+    return t('net.invalid') + ' · ' + source
+  return (includeAddress ? 'http://127.0.0.1:' + route : t('net.proxy')) + ' · ' + source
+}
 export function scopeLabel(c: Summary) {
   const count = countLabel(c.workspaceCount)
   if (c.scopeError) return t('diag8.scopeFailed', { count })
@@ -184,6 +206,8 @@ export function diagnosticSummary(snap: ConnectionDetail, c: Connection) {
         .join(' · '),
     ],
     [t('editor.credentials'), credentialLabel(c, snap)],
+    [t('net.tunnel'), networkText(snap, 'tunnel', c.proxy)],
+    [t('net.events'), networkText(snap, 'callback')],
     [t('diag8.clientVerified'), verified ? instant(verified) : t('noRecord')],
     [
       t('diag8.manual'),

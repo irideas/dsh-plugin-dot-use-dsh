@@ -4,6 +4,7 @@
 
 ## [0.8.0] · 2026-12-31
 
+- Settings show how the tunnel and callback routes are configured. Copied diagnostics omit proxy addresses.
 - Expand diagnostics to inspect recent calls and copy a redacted summary. Refresh workspaces while editing without losing the draft.
 - Distinguish pending, queued and incomplete work. Retry unconfirmed answers with the same request ID. Copy paginated text up to 1 MiB.
 - Inspect execution history, deliveries and client receipts separately. Each new delivery preserves subscription details at enqueue time.

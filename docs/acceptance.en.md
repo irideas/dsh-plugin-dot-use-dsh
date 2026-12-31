@@ -38,6 +38,10 @@ Switch DSH between Chinese and English. Test all four combinations of immediate 
 | Diagnostics | Expand technical details and tool list. Compare preview and copy. Check redaction, cause and recovery guidance |
 | Distribution | Install, exercise and remove the same archive in a separate Web profile. Verify both languages, mobile, light and dark themes, package, site and document links |
 
+### Proxy verification
+
+Follow [routing](tunnel.en.md#proxy) in isolation. Check direct, default, overridden and cleared settings, native callbacks, proxied and direct site callbacks and internal-only events. Export the summary and check that it omits proxy addresses. Use a denying CONNECT proxy to observe lookup and polling without credential headers. On a real deployment, check client sockets, a workspace request and a separate callback acknowledgement. Verify model access separately.
+
 ## Additional environments
 
 - Set `DOT_USE_DSH_TEST_TUNNEL_CLIENT` as in the [tunnel guide](tunnel.en.md) for offline official-client tests.

@@ -21,11 +21,30 @@ Temporary keys and internal tokens live under private per-process directories in
 - **One client per connection.** DSH uses `ctx.subprocess` with separate temporary configuration, credential references and authentication. Each connects outward to OpenAI and forwards requests to one loopback MCP endpoint. Internal tokens are separate from DSH sign-in and model keys.
 - **One manager per tunnel.** Stop any standalone client for the same tunnel before switching. Different tunnels run concurrently. Disconnecting one reclaims its client only. Never stop clients in bulk by name.
 
-| Outbound traffic | Configuration |
+<a id="proxy"></a>
+## Choosing direct access or a proxy
+
+Open **Dot connections → your connection → Settings** to inspect **Tunnel route** and **Notification route**. These are configured routes. Test real access with the next section.
+
+- **Direct access**. Leave the connection override blank and unset `DOT_USE_DSH_TUNNEL_PROXY`. Omit `events.proxy` in a site file. Use `unset` instead of an empty string.
+- **Deployment default**. Set the variable in the environment that starts DSH Web. The port is an example. Use an HTTP CONNECT proxy on the DSH host.
+
+```bash
+export DOT_USE_DSH_TUNNEL_PROXY=http://127.0.0.1:8080
+dsh web
+```
+
+- **systemd**. Add `Environment=DOT_USE_DSH_TUNNEL_PROXY=http://127.0.0.1:8080` under the service's `[Service]` section. Reload the unit and restart DSH after active work finishes. Shell exports cannot change a running service.
+- **One connection**. Save a value under **Edit connection → Advanced → Tunnel HTTP proxy**. Clear it to inherit the deployment default. Use `http://127.0.0.1:PORT` on a port distinct from MCP. Proxy failure does not trigger direct fallback.
+
+| Request | Routing rule |
 |---|---|
-| Download, tunnel read and connection | Settings → Edit connection → Advanced → Tunnel HTTP proxy. Use host IPv4 loopback such as `http://127.0.0.1:8080` on a different port from MCP. `DOT_USE_DSH_TUNNEL_PROXY` supplies the default |
-| Event callbacks | Separate HTTPS path. Configure `DOT_USE_DSH_TUNNEL_PROXY` on DSH as needed. Per-connection proxies apply only to the client |
-| Model calls | DSH provider and runtime. Verify permission during authorized inference |
+| Tunnel client and tunnel lookup | Connection override, then `DOT_USE_DSH_TUNNEL_PROXY`, then direct. Ordinary `HTTP_PROXY` and `HTTPS_PROXY` do not replace the dedicated variable |
+| First client download | Uses the same proxy if configured. Without it, the downloader can also use standard proxy variables and `NO_PROXY`. A verified local client avoids the download |
+| Event callbacks | Without `DOT_USE_DSH_CONFIG`, callbacks inherit the deployment default. With a site file and `events.mode` set to `probe`, only `events.proxy` applies. Omit it for direct access. Internal or disabled events have no external callbacks |
+| Model traffic | Managed by the DSH provider and runtime, independently from the tunnel |
+
+For site-managed external callbacks, add `"proxy": "http://127.0.0.1:8080"` to the existing `events` object. Preserve the key reference and allowed hosts. Reload the service after changes.
 
 ## Locate failures
 

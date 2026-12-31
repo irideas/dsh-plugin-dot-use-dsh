@@ -118,3 +118,9 @@ Keep DSH 0.2.2-rc.5 until an identified blocker, essential security fix or concr
 - Validate separate search and directory APIs. Use only one session recovery owner.
 
 Use isolated Node and synthetic legacy data. Verify migration, Web presets, workspaces, session titles and text, models and defaults, apply_patch, plugins, permissions, scheduling, restart and rollback. Freeze writes and protect consistent backups. Restore compatible native and plugin data together. Switching a current link alone cannot undo data migration.
+
+## Outbound routing contract
+
+`src/admin/proxy.ts` resolves deployment defaults at host startup. The managed client uses the connection override or `DOT_USE_DSH_TUNNEL_PROXY` for `control_plane.http_proxy` in its private profile. Lookup uses a dedicated `HTTPS_PROXY`. With no proxy these settings are omitted and inherited proxy variables are cleared. MCP stays on loopback. See [routing](../docs/tunnel.en.md#proxy) for downloads, site callbacks and model traffic.
+
+The deployment projection exposes loopback ports and routing state. Settings shows configuration. Diagnostic exports omit addresses. Site callbacks never inherit an individual connection proxy. Preserve routing on failures and report the error.

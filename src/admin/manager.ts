@@ -1,3 +1,4 @@
+import { routes } from './proxy.ts'
 import { isDeepStrictEqual } from 'node:util'
 import { readArtifact } from '../artifacts/index.ts'
 import { pluginVersion } from '../version.ts'
@@ -49,9 +50,13 @@ function code(error: unknown) {
   const name = (error as Data)?.code
   return typeof name === 'string' && /^[A-Z][A-Z0-9_]{1,63}$/.test(name) ? name : 'HOST_UNAVAILABLE'
 }
-async function eventOptions(settings: Settings, site?: Config) {
+async function eventOptions(
+  settings: Settings,
+  site: Config | undefined,
+  network: ReturnType<typeof routes>,
+) {
   if (site) {
-    const e = site.events
+    const e = network.events
     return e?.mode === 'probe' ? { ...e, key: Buffer.from(secret(e.keyRef!, site), 'hex') } : undefined
   }
   const ref = 'events-internal'
@@ -60,7 +65,7 @@ async function eventOptions(settings: Settings, site?: Config) {
     mode: 'probe' as const,
     key: Buffer.from(await settings.resolve(ref), 'hex'),
     callbackHosts: ['connectors.api.openai.com'],
-    proxy: process.env.DOT_USE_DSH_TUNNEL_PROXY,
+    proxy: network.events?.proxy,
   }
 }
 
@@ -90,11 +95,13 @@ export class Manager {
 
   private readonly ctx: Data
   private readonly settings: Settings
+  private readonly network: ReturnType<typeof routes>
   private readonly site?: Config
   private constructor(ctx: Data, settings: Settings, site?: Config) {
     this.ctx = ctx
     this.settings = settings
     this.site = site
+    this.network = routes(site, process.env.DOT_USE_DSH_TUNNEL_PROXY)
     this.stateDir = site?.stateDir ?? join(this.root, 'state')
   }
   static async open(ctx: Data, site?: Config) {
@@ -122,7 +129,7 @@ export class Manager {
     this.pool = new RuntimePool(
       this.stateDir,
       createNativeHost(this.ctx),
-      await eventOptions(this.settings, this.site),
+      await eventOptions(this.settings, this.site, this.network),
     )
     this.guard = await installGuard(this.ctx, {
       timeoutMs: this.site?.timeoutMs,
@@ -224,7 +231,7 @@ export class Manager {
   }
   private async client(c: Connection, entry: Instance) {
     if (entry.client) return entry.client
-    const proxy = c.proxy ?? process.env.DOT_USE_DSH_TUNNEL_PROXY
+    const proxy = this.network.tunnel(c.proxy)
     const existing =
       c.existing ??
       (process.env.DOT_USE_DSH_TUNNEL_CLIENT
@@ -479,6 +486,7 @@ export class Manager {
     if (entry && entry.revision !== p.revision) throw new Fault('REVISION_CHANGED')
     const key = await this.settings.describe().catch(() => ({ configured: false, unavailable: true }))
     const base: ConnectionDetail = {
+      network: this.network.view,
       workspaces: this.list(),
       version: pluginVersion,
       clientVersion,

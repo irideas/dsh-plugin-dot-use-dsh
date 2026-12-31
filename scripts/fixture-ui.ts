@@ -115,6 +115,7 @@ const key = 'sk-fixture-' + randomBytes(32).toString('hex')
 async function exercise() {
   const runtimeEnv = {
     ...env,
+    DOT_USE_DSH_TUNNEL_PROXY: 'http://127.0.0.1:8181',
     NODE_USE_ENV_PROXY: '1',
     HTTP_PROXY: 'http://127.0.0.1:1',
     HTTPS_PROXY: 'http://127.0.0.1:1',
@@ -171,8 +172,9 @@ async function exercise() {
         viewport: { width: 1440, height: 1000 },
         serviceWorkers: 'block',
       })
-      await context.route('**/*', (route: any) =>
-        new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
+      await context.route(
+        (url: URL) => url.origin !== origin,
+        (route: any) => route.abort(),
       )
       const page = await context.newPage()
       page.setDefaultTimeout(15000)

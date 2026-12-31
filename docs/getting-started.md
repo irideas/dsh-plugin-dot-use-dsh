@@ -74,6 +74,8 @@
 
 ## 2. 准备通道并创建连接
 
+先看 DSH 主机能否直连。需要代理时，在「高级选项」填写本机回环 HTTP 代理，或使用部署默认值。保存后到「设置」分别核对隧道和通知回调的来源。[配置优先级与验证](tunnel.md#proxy)
+
 在 OpenAI Platform [创建 Tunnel 并关联 ChatGPT 工作区](openai/create-tunnel.md)，为客户端[准备运行密钥](openai/create-runtime-key.md)。回到 DSH Web，在 **Dot 连接** 点 **添加连接** 或 **＋**。
 
 | 表单字段 | 第一次怎么填 |

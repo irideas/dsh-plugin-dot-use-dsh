@@ -24,6 +24,8 @@
 
 适用环境为 DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0、pnpm，以及 Linux 或 macOS（x64 / arm64）。隔离工程命令仅支持 Linux x64。插件界面跟随 DSH 的语言设置。
 
+可直连的主机无需填写代理。内网部署先看[代理配置与核对](docs/tunnel.md#proxy)，隧道、通知和模型各有自己的出口设置。
+
 1. 在 DSH Web 的「插件」中添加 `dot-use-dsh@0.8.0`，或用同一实例的账号和环境执行下方命令。也可下载 [GitHub 安装包和校验文件](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.0)，按[安装与升级说明](docs/operation.md)操作。安装依赖和首次获取 Tunnel Client 可能需要联网。
 2. 在 OpenAI Platform [创建隧道](docs/openai/create-tunnel.md)，关联 Dot 所在的 ChatGPT 工作区，准备有 [Tunnels Read 和 Use 权限的运行密钥](docs/openai/create-runtime-key.md)。
 3. 在 DSH 侧栏打开「Dot 连接」，填写 Tunnel ID、选择凭据和工作区，点击「创建连接」。看到「已连接」后，在 ChatGPT [配置同一隧道的 MCP 插件](docs/openai/configure-chatgpt.md)。

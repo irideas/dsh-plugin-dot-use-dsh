@@ -9,11 +9,13 @@ import {
   diagnosticSummary,
   errorMessage,
   prepare,
+  networkText,
   recoveryHint,
   retryDownload,
   scopeWarning,
   toolTitle,
 } from '../../client/model.ts'
+import { routes } from '../../src/admin/proxy.ts'
 import { en } from '../../client/en.ts'
 import type { Audit, Connection, ConnectionDetail } from '../../src/admin/panel-types.ts'
 import { toolNames } from '../../src/mcp/catalog.ts'
@@ -203,4 +205,34 @@ test('callback failures retain only known reasons with actionable recovery hints
     diagnosticSummary({ ...snap, diagnostics: { lastFailure: row } }, connection),
     /injected/,
   )
+})
+
+test('connection overrides are independent from site and native callback routing', () => {
+  const base = 'http://127.0.0.1:8181'
+  const custom = 'http://127.0.0.1:8282'
+  const none = routes(undefined)
+  assert.equal(none.tunnel(), undefined)
+  assert.equal(none.events?.proxy, undefined)
+  assert.deepEqual(none.view, { tunnelDefault: 'direct', callback: 'direct', site: false })
+  const native = routes(undefined, base)
+  assert.equal(native.tunnel(), base)
+  assert.equal(native.tunnel(custom), custom)
+  assert.equal(native.events?.proxy, base)
+  const site = routes({ events: { mode: 'probe', proxy: 'http://127.0.0.1:8383' } }, base)
+  const sample = { ...snap, network: site.view }
+  assert.equal(site.tunnel(), base)
+  assert.equal(site.tunnel(custom), custom)
+  assert.equal(site.events?.proxy, 'http://127.0.0.1:8383')
+  assert.equal(networkText(sample, 'tunnel', undefined, true), base + ' · DOT_USE_DSH_TUNNEL_PROXY')
+  assert.equal(networkText(sample, 'tunnel', custom, true), custom + ' · 本连接设置')
+  assert.equal(networkText(sample, 'callback', custom, true), 'http://127.0.0.1:8383 · events.proxy')
+  const redacted = diagnosticSummary(sample, connection)
+  assert.match(redacted, /events\.proxy/)
+  assert.doesNotMatch(redacted, /127\.0\.0\.1|6789|8181|8383/)
+  assert.equal(routes({ events: { mode: 'probe' } }, base).view.callback, 'direct')
+  assert.equal(routes({}, base).view.callback, 'internal')
+  assert.equal(routes({ events: { mode: 'internal' } }, base).view.callback, 'internal')
+  const invalid = routes(undefined, 'http://user:private@example.test')
+  assert.equal(invalid.view.tunnelDefault, 'invalid')
+  assert.doesNotMatch(JSON.stringify(invalid.view), /private|example/)
 })

@@ -42,7 +42,10 @@ export type Diagnostics = {
   lastFailure?: Audit
   auditUnavailable?: boolean
 }
+type Route = number | 'direct' | 'invalid'
+export type Network = { tunnelDefault: Route; callback: Route | 'internal'; site: boolean }
 export type ConnectionDetail = {
+  network?: Network
   connection?: Connection
   workspaces: Workspace[]
   key: { configured: boolean; source?: string; unavailable?: boolean }

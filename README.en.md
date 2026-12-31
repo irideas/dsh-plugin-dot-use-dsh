@@ -24,6 +24,8 @@ Install the plugin on **DSH Web**. Its managed Tunnel Client connects outbound. 
 
 Use DSH Web `0.2.2-rc.5`, Node.js ≥ 24.22.0 and pnpm on Linux or macOS (x64 or arm64). Isolated engineering commands require Linux x64.
 
+If the host can connect directly, leave proxy settings blank. For a restricted network, check [tunnel, callback and model routes](docs/tunnel.en.md#proxy).
+
 1. Add `dot-use-dsh@0.8.0` in DSH Web under Plugins or run the command below with the same account and environment as your instance. You can also download the [GitHub package and checksum](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.0). See [installation and upgrades](docs/operation.en.md). Dependencies and the initial Tunnel Client download may need network access.
 2. [Create an OpenAI tunnel](docs/openai/create-tunnel.en.md), associate your ChatGPT workspace and prepare a [runtime key with Tunnels Read and Use](docs/openai/create-runtime-key.en.md).
 3. Open **Dot connections** in the DSH sidebar. Enter the Tunnel ID, select credentials and workspaces, then choose **Create connection**. Once connected, [configure an MCP plugin for the same tunnel](docs/openai/configure-chatgpt.en.md) in ChatGPT.

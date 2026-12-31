@@ -72,6 +72,8 @@ Listing workspaces needs no DSH model call. Before delegating, configure an appr
 
 ## 2. Create a connection
 
+Check network access from the DSH host. If needed, set a loopback HTTP proxy under Advanced or use the deployment default. After saving, open Settings to check the tunnel and notification routes separately. [Precedence and checks](tunnel.en.md#proxy)
+
 [Create a tunnel and link your ChatGPT workspace](openai/create-tunnel.en.md), then [prepare the runtime key](openai/create-runtime-key.en.md). In DSH Web, open **Dot connections** and choose **Add connection** or **＋**.
 
 | Field | First run |

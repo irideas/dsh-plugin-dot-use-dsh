@@ -103,7 +103,7 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 | `DOT_USE_DSH_CONFIG` | 指向私有 JSON 的绝对路径。按需固定本机入口、状态目录、凭据引用、排除规则和模型约束。[示例](../config/example.json)默认关闭，路径、模型和 ID 仅为占位符 |
 | `DOT_USE_DSH_TUNNEL_ID` | 配合站点配置引导首次导入。导入后连接清单和工作区范围由 DSH 页面管理，不通过反复修改该变量更新 |
 | `DOT_USE_DSH_TUNNEL_CLIENT` | 可选站点默认的可信官方可执行文件绝对路径。未指定时可自动准备 |
-| `DOT_USE_DSH_TUNNEL_PROXY` | 可选站点默认的回环 HTTP 代理。也用于原生模式的事件出站。单条连接上的代理只管该隧道客户端 |
+| `DOT_USE_DSH_TUNNEL_PROXY` | 隧道默认回环 HTTP 代理，连接可覆盖。未使用站点文件时也用于通知。使用站点文件时，外部通知只读取 `events.proxy`。[配置和验证](tunnel.md#proxy) |
 
 - 私有目录放在仓库和工作区之外，权限 `0700`。配置与凭据文件由运行用户持有，单链接、权限 `0600`。`credentialRef` 指向本机 MCP 的令牌引用名，不能填 Web 登录令牌、模型或通道 Key。固定端口选空闲回环端口。`stateDir` 只允许一个宿主写入。
 - 导入时 `workspaceBindings` 只接受 `workspace`，按 DSH 登记 ID 和真实路径双重核对。同一导入连接的工程命令设置须一致。导入连接使用 DSH 的 `OPENAI_API_KEY`，须预先验证运行权限。`allowedModels` 建议写完整 `provider/model`。用 `harness_list_models` 确认可见目录，实际可调用性要用单独的获准任务验证。

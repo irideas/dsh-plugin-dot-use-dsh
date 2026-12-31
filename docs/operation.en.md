@@ -105,7 +105,7 @@ Set these before starting Web. Use Dot connections for routine changes. Reload t
 | `DOT_USE_DSH_CONFIG` | Absolute private JSON path for endpoint, state, credential references, exclusions and model constraints. The [example](../config/example.json) is disabled and uses placeholders |
 | `DOT_USE_DSH_TUNNEL_ID` | First import with site configuration. Manage connections and scope in DSH afterwards |
 | `DOT_USE_DSH_TUNNEL_CLIENT` | Optional trusted official executable absolute path. Automatic setup otherwise |
-| `DOT_USE_DSH_TUNNEL_PROXY` | Default loopback HTTP proxy, also for native event egress. Connection overrides apply to clients only |
+| `DOT_USE_DSH_TUNNEL_PROXY` | Default loopback HTTP proxy for tunnels. Connection overrides take priority. Built-in callbacks use this default. Site-managed external callbacks only use `events.proxy`. [Configuration and checks](tunnel.en.md#proxy) |
 
 - Place private directories outside repositories and workspaces with mode `0700`. Configuration and credential files require runtime ownership, a single link and `0600`. `credentialRef` names a local MCP token reference. Never use a Web login, model or tunnel key there. Use a free loopback port and a single `stateDir` writer.
 - Import only `workspace` entries in `workspaceBindings`. Check DSH ID and real path. Engineering settings must agree across that connection. Verify tunnel permission for imported DSH `OPENAI_API_KEY`. Use full `provider/model` names in `allowedModels`. Check `harness_list_models` then run an authorized job to verify access.

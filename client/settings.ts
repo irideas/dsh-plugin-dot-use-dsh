@@ -2,6 +2,7 @@ import { t } from './locale.ts'
 import type { ConnectionDetail } from '../src/admin/panel-types.ts'
 import {
   chosen,
+  networkText,
   connectionLabel,
   credentialLabel,
   retryDownload,
@@ -271,7 +272,8 @@ export function Editor({
           ),
           group(input('existing', t('editor.path'), t('editor.install'), 1024), fine(t('editor.pathHint'))),
           group(
-            input('proxy', t('editor.proxy'), 'http://127.0.0.1:18000', 128),
+            input('proxy', t('editor.proxy'), 'http://127.0.0.1:8080', 128),
+            fine(t('net.blank'), ' ', networkText(snap, 'tunnel', undefined, true)),
             fine(t('editor.proxyHint')),
           ),
         ),
@@ -383,6 +385,8 @@ export function Settings(n: Nav & { edit: (snap: ConnectionDetail) => void }) {
     fields(
       ['Tunnel ID', c.tunnelId],
       [t('editor.credentials'), credentialLabel(c, snap)],
+      [t('net.tunnel'), networkText(snap, 'tunnel', c.proxy, true)],
+      [t('net.events'), networkText(snap, 'callback', undefined, true)],
       [
         t('editor.scope'),
         group(
