@@ -21,7 +21,7 @@ Use Linux or macOS on x64 or arm64 with Git, Node.js ≥ 24.22.0, npm and a pack
 
 ### Existing DSH Web
 
-Follow [operations](operation.en.md) to check versions, stop the host and back up its profile. Using the instance account and environment, run `dsh plugin --profile web add dot-use-dsh@0.7.0`. Alternatively, download `dot-use-dsh-0.7.0.tgz` and `SHA256SUMS` from [GitHub Release v0.7.0](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.7.0), check the digest and register the archive. Start Web and verify the plugin under **Plugins → Installed**. The interface follows DSH's Chinese or English language setting.
+Follow [operations](operation.en.md) to check versions, stop the host and back up its profile. Using the instance account and environment, run `dsh plugin --profile web add dot-use-dsh@0.8.0`. Alternatively, download `dot-use-dsh-0.8.0.tgz` and `SHA256SUMS` from [GitHub Release v0.8.0](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.0), check the digest and register the archive. Start Web and verify the plugin under **Plugins → Installed**. The interface follows DSH's Chinese or English language setting.
 
 ### Build a local demo from source
 
@@ -34,9 +34,9 @@ Run this in Bash as a regular user. The demo keeps source, archive, data and exe
   DEMO="$HOME/dot-dsh-demo"
   mkdir "$DEMO"
   cd "$DEMO"
-  git clone --branch v0.7.0 https://github.com/irideas/dsh-plugin-dot-use-dsh.git source
+  git clone --branch v0.8.0 https://github.com/irideas/dsh-plugin-dot-use-dsh.git source
   cd source
-  node -e "if (require('./package.json').version !== '0.7.0') throw Error('Use the guide for this source version')"
+  node -e "if (require('./package.json').version !== '0.8.0') throw Error('Use the guide for this source version')"
   npm ci --include=dev --ignore-scripts
   npm run check
   npm pack --pack-destination "$DEMO"
@@ -46,7 +46,7 @@ Run this in Bash as a regular user. The demo keeps source, archive, data and exe
   cd "$DEMO/Training"
   test "$(dsh --version)" = "0.2.2-rc.5"
   pnpm --version
-  dsh plugin --profile web add "$DEMO/dot-use-dsh-0.7.0.tgz"
+  dsh plugin --profile web add "$DEMO/dot-use-dsh-0.8.0.tgz"
 )
 ```
 
@@ -88,7 +88,7 @@ Listing workspaces needs no DSH model call. Before delegating, configure an appr
 
 If a workspace is missing, register its real directory in DSH. Avoid the filesystem root, home and overlap with DSH data, site state or configuration directories. See [scope limits](operation.en.md).
 
-Choose **Create connection**. If immediate connection is off, connect manually from Settings. **Save changes** preserves the running or stopped state. Renaming or changing the startup setting alone leaves the client in place. Editing credentials, workspace access or advanced options while online reconnects the tunnel. Diagnostics show connection state, the latest actual call and errors. A manual check reads tunnel information. [Verify access with a real call](tunnel.en.md).
+Choose **Create connection**. If immediate connection is off, connect manually from Settings. **Save changes** preserves the running or stopped state. Renaming or changing the startup setting alone leaves the client in place. Editing credentials, workspace access or advanced options while online reconnects the tunnel. Diagnostics show connection state, the latest actual call and errors. A manual check verifies the client, downloads it if needed, runs local diagnostics and looks up the tunnel. [Verify access with a real call](tunnel.en.md).
 
 <a id="records"></a>
 

@@ -25,6 +25,11 @@ function readJob(row?: Data): Job {
   return job
 }
 
+const currentOrder = `CASE WHEN data->>'stage'='withdrawn' AND data->>'parent_job_id' IS NOT NULL THEN 3
+             WHEN status='accepted' AND data->>'stage'='queued' THEN 1
+             WHEN status IN ('completed','failed','cancelled') THEN 2 ELSE 0 END,
+        CASE WHEN data->>'stage'='queued' THEN rowid ELSE -rowid END`
+
 const phases = [
   'needs_check',
   'waiting_input',
@@ -65,7 +70,7 @@ export class WorkViews {
           .prepare(
             `SELECT 1 FROM works w LEFT JOIN work_heads h USING(work_id)
         LEFT JOIN revisions r USING(stamp)
-        WHERE r.stamp IS NULL OR h.payload->>'cancelled' IS NULL OR w.work_revision!=r.work_revision OR w.work_id!=r.work_id
+        WHERE r.stamp IS NULL OR h.payload->>'cancelled' IS NULL OR h.payload->>'missing' IS NULL OR w.work_revision!=r.work_revision OR w.work_id!=r.work_id
         OR h.payload->>'work_id' IS NOT w.work_id OR h.payload->>'workspace_id' IS NOT w.workspace_id
         OR h.payload->>'work_revision' IS NOT w.work_revision LIMIT 1`,
           )
@@ -119,8 +124,26 @@ export class WorkViews {
     return readJob(row)
   }
 
+  private withCurrent(job: Job): Job {
+    const current = this.db
+      .prepare(
+        `SELECT job_id, data->>'archived' AS archived FROM jobs
+       WHERE work_id=? AND data->>'root_job_id'=? ORDER BY ${currentOrder} LIMIT 1`,
+      )
+      .get(job.work_id, job.root_job_id)
+    if (current) {
+      job.current_job_id = current.job_id
+      job.current_archived = !!current.archived
+    }
+    return job
+  }
+
+  describe(access: Access, jobId: string): Job {
+    return this.withCurrent(this.load(jobId, access))
+  }
+
   get(access: Access, jobId: string): Job {
-    const job = this.load(jobId, access)
+    const job = this.describe(access, jobId)
     job.changes = this.db
       .prepare('SELECT payload FROM artifacts WHERE job_id=? ORDER BY rowid')
       .all(jobId)
@@ -173,7 +196,7 @@ export class WorkViews {
       )
       .all(...params, limit + 1, offset)
     return {
-      items: rows.slice(0, limit).map((row) => taskSummary(readJob(row))),
+      items: rows.slice(0, limit).map((row) => taskSummary(this.withCurrent(readJob(row)))),
       truncated: rows.length > limit,
       next_offset: rows.length > limit ? offset + limit : null,
     }
@@ -222,45 +245,63 @@ export class WorkViews {
           LEFT JOIN work_reports p USING(work_id) WHERE w.work_id=?`,
       )
       .get(workId)!
-    const latest = this.db
+    const roots = this.db
       .prepare(
-        `SELECT data FROM (
-      SELECT data,seq,row_number() OVER (
-        PARTITION BY data->>'root_job_id' ORDER BY
-        CASE WHEN data->>'stage'='withdrawn' AND data->>'parent_job_id' IS NOT NULL THEN 3
-             WHEN status='accepted' AND data->>'stage'='queued' THEN 1
-             WHEN status IN ('completed','failed','cancelled') THEN 2 ELSE 0 END,
-        CASE WHEN data->>'stage'='queued' THEN rowid ELSE -rowid END
-      ) AS rank FROM jobs WHERE work_id=?
+        `SELECT data, queued FROM (
+      SELECT data,seq,
+        count(*) FILTER (WHERE status='accepted' AND data->>'stage'='queued')
+          OVER (PARTITION BY data->>'root_job_id') AS queued,
+        row_number() OVER (PARTITION BY data->>'root_job_id' ORDER BY ${currentOrder}) AS rank
+      FROM jobs WHERE work_id=?
     ) WHERE rank=1 ORDER BY seq DESC`,
       )
       .all(workId)
-      .map((r) => JSON.parse(String(r.data)) as Job)
+    const latest = roots.map((r) => JSON.parse(String(r.data)) as Job)
+    const queued = roots.reduce((total, row) => total + Number(row.queued), 0)
+    const pending = latest.filter((j) => j.status === 'accepted' && j.stage !== 'queued').length
     const current = JSON.parse(
       String(
         this.db.prepare('SELECT data FROM jobs WHERE work_id=? ORDER BY rowid DESC LIMIT 1').get(workId)!
           .data,
       ),
     )
+    const currentRoot = latest.find((j) => j.root_job_id === current.root_job_id)
     const archived = !this.db
       .prepare("SELECT 1 FROM jobs WHERE work_id=? AND coalesce(data->>'archived',0)=0 LIMIT 1")
       .get(workId)
     const finished = latest.filter((j) => terminal(j.status)).length
     const expected = work.expected_jobs == null ? undefined : Number(work.expected_jobs)
-    const missing = expected !== undefined && latest.length < expected
+    const missing = Math.max(0, (expected ?? 0) - latest.length)
     const complete = !missing && finished === latest.length
     const currentPhase = phases.find(
-      (phase) => (phase === 'pending' && missing) || latest.some((j) => phaseOf(j.status) === phase),
+      (phase) => (phase === 'pending' && missing > 0) || latest.some((j) => phaseOf(j.status) === phase),
     )!
     const attention = latest.find((j) => phaseOf(j.status) === currentPhase) ?? latest[0]
     const requiresAttention = currentPhase === 'needs_check' || currentPhase === 'waiting_input'
     const priority = archived ? 4 : requiresAttention ? 0 : currentPhase === 'failed' ? 1 : complete ? 3 : 2
     const decisions = this.db
       .prepare(
-        `SELECT decision_id,kind,text,source_ref,work_revision FROM decisions
+        `SELECT decision_id,kind,text,source_ref,supplied_ref,work_revision FROM decisions
       WHERE work_id=? ORDER BY kind='constraint' DESC, work_revision DESC, rowid LIMIT 5`,
       )
       .all(workId)
+    const original = this.db
+      .prepare(
+        `SELECT d.text, j.data->>'request_id' AS source, j.data->>'objective_truncated' AS clipped
+       FROM jobs j LEFT JOIN decisions d ON d.work_id=j.work_id AND d.kind='objective' AND d.work_revision=1
+       WHERE j.work_id=? ORDER BY j.rowid LIMIT 1`,
+      )
+      .get(workId)!
+    const objective = String(original.text ?? work.objective)
+    const objectiveTruncated =
+      objective.length > 200 ||
+      (original.text == null && (original.clipped == null ? objective.length >= 120 : !!original.clipped))
+    const summaries = decisions.slice(0, 4).map((row) => ({
+      ...row,
+      supplied_ref: row.supplied_ref == null ? undefined : redact(String(row.supplied_ref)),
+      text: excerpt(String(row.text)),
+      truncated: String(row.text).length > 120,
+    }))
     const gaps: string[] = []
     if (missing) gaps.push(`已登记 ${latest.length} 项，计划 ${expected} 项`)
     for (const j of latest) {
@@ -274,10 +315,22 @@ export class WorkViews {
       work_revision: work.work_revision,
       as_of: work.updated_at,
       title: work.title,
-      objective: excerpt(String(work.objective), 200),
+      objective: excerpt(objective, 200),
+      objective_source: original.source,
+      objective_truncated: objectiveTruncated,
+      missing,
+      pending,
+      queued,
       phase: currentPhase,
       stale: currentPhase === 'needs_check',
-      latest_job: { job_id: current.job_id, status: current.status },
+      latest_job: {
+        job_id: current.job_id,
+        status: current.status,
+        stage: current.stage,
+        archived: !!current.archived,
+        current_job_id: currentRoot?.job_id,
+        current_archived: !!currentRoot?.archived,
+      },
       attention_job: attention.job_id,
       archived,
       report_policy: work.report_policy ?? undefined,
@@ -286,13 +339,20 @@ export class WorkViews {
       finished,
       group_finished: complete,
       root_count: latest.length,
-      roots: latest.slice(0, 5).map(({ job_id, root_job_id, status }) => ({ job_id, root_job_id, status })),
+      roots: latest.slice(0, 5).map(({ job_id, root_job_id, status, stage, archived }) => ({
+        job_id,
+        root_job_id,
+        status,
+        stage,
+        archived: !!archived,
+      })),
       running: latest.filter((j) => phaseOf(j.status) === 'running').length,
       blocked: latest.filter((j) => j.status === 'needs_check' || j.status === 'waiting_input').length,
       failed: latest.filter((j) => j.status === 'failed').length,
       cancelled: latest.filter((j) => j.status === 'cancelled').length,
       requires_attention: requiresAttention,
-      decisions: decisions.slice(0, 4).map((row) => ({ ...row, text: excerpt(String(row.text)) })),
+      decisions: summaries,
+      decisions_truncated: decisions.length > 4 || summaries.some((d) => d.truncated),
       interactions: (attention.interactions ?? [])
         .slice(0, 2)
         .map((v: Data) =>
@@ -306,6 +366,8 @@ export class WorkViews {
       },
       gaps: gaps.slice(0, 3),
       truncated:
+        objectiveTruncated ||
+        summaries.some((d) => d.truncated) ||
         latest.length > 5 ||
         decisions.length > 4 ||
         gaps.length > 3 ||

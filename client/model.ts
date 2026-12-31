@@ -4,6 +4,7 @@ import type {
   Connection,
   ConnectionDetail,
   Workspace,
+  Audit,
   Delivery as DeliveryRow,
 } from '../src/admin/panel-types.ts'
 export type Delivery = Pick<DeliveryRow, 'subscription' | 'status' | 'attempts'> & { event: string }
@@ -20,8 +21,22 @@ export type Draft = {
   proxy: string
   existing: string
 }
+function countLabel(n: number) {
+  return Number.isSafeInteger(n) && n >= 0 ? n : t('unknown')
+}
 export function scopeLabel(c: Summary) {
-  return t(c.includeFuture ? 'scope.future' : 'scope.count', { count: c.workspaceCount })
+  const count = countLabel(c.workspaceCount)
+  if (c.scopeError) return t('diag8.scopeFailed', { count })
+  return t(c.includeFuture ? 'scope.future' : 'scope.count', { count })
+}
+export function connectionLabel(c: Summary) {
+  return (c.disambiguator ? text(c.disambiguator) + ' · ' : '') + text(c.name)
+}
+export function scopeWarning(c: Summary) {
+  if (!c.scopeError) return ''
+  return c.scopeError === 'LIMIT_EXCEEDED'
+    ? t('diag8.scopeLimit')
+    : t('diag8.scopeProblem') + ' ' + errorMessage(c.scopeError)
 }
 export function errorCode(error: unknown) {
   const e = error as { code?: unknown; message?: unknown }
@@ -32,6 +47,8 @@ export function errorMessage(error: unknown) {
   const code = errorCode(error)
   const key = 'error.' + code
   if (isKey(key)) return t(key)
+  const clientKey = 'diag8.error.' + code
+  if (isKey(clientKey)) return t(clientKey)
   return code !== 'UNKNOWN' ? t('error.failureCode', { code }) : t('error.failure')
 }
 export function text(value: unknown, limit = 160) {
@@ -63,8 +80,142 @@ export function sourceName(source?: string) {
     case 'home-dotenv':
       return t('source.home')
     default:
-      return t('source.config')
+      return t('unknown')
   }
+}
+export function credentialLabel(c: Connection, snap: ConnectionDetail) {
+  const source =
+    c.source === 'dedicated'
+      ? t('settings.key')
+      : t('settings.reference') + (snap.key.configured ? ' · ' + sourceName(snap.key.source) : '')
+  const unavailable = c.keyUnavailable || (c.source === 'dsh' && snap.key.unavailable)
+  return (
+    source +
+    ' · ' +
+    t(unavailable ? 'settings.unknownKey' : c.hasKey ? 'settings.configured' : 'settings.missing')
+  )
+}
+
+export function toolTitle(tool: string) {
+  const key = 'diag8.tool.' + tool
+  return isKey(key) ? t(key) : undefined
+}
+export function callOutcome(a: Audit) {
+  if (!a.failed) return t('state.success')
+  if (a.status < 200 || a.status >= 300) return t('diag8.httpFailure')
+  if (a.rpcCode != null) return t('diag8.rpcFailure')
+  return t(toolTitle(a.tool) ? 'diag8.toolFailure' : 'diag8.callFailure')
+}
+export function retryDownload(c: Connection) {
+  return !c.attached && c.status.code === 'TUNNEL_CLIENT_DOWNLOAD_FAILED'
+}
+function knownCode(code?: string) {
+  return code &&
+    (isKey('error.' + code) ||
+      isKey('diag8.error.' + code) ||
+      isKey('issue.' + code) ||
+      isKey('diag8.hint.' + code))
+    ? code
+    : ''
+}
+export function recoveryHint(row: Audit) {
+  const hint = 'diag8.hint.' + row.code
+  if (isKey(hint)) return t(hint)
+  const error = 'error.' + row.code
+  if (isKey(error)) return t(error)
+  return t(row.rpcCode != null ? 'diag8.rpcHint' : 'calls.check')
+}
+function instant(at?: string) {
+  return at && Number.isFinite(Date.parse(at)) ? new Date(at).toISOString() : t('noRecord')
+}
+function auditSample(row: Audit) {
+  return [
+    toolTitle(row.tool) || ['events/subscribe', 'events/unsubscribe'].includes(row.tool) ? row.tool : 'MCP',
+    Number.isInteger(row.status) && 'HTTP ' + row.status,
+    Number.isSafeInteger(row.rpcCode) && 'RPC ' + row.rpcCode,
+    callOutcome(row),
+    knownCode(row.code),
+    instant(row.at),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+function checkResult(passed: boolean, failed: boolean) {
+  return t(passed ? 'diagnostics.passed' : failed ? 'diagnostics.failed' : 'diag8.unconfirmed')
+}
+export function diagnosticSummary(snap: ConnectionDetail, c: Connection) {
+  const d = snap.diagnostics
+  const check = c.check
+  const verified = d?.clientVerifiedAt
+  const lookupFailed = /^TUNNEL_(KEY_INVALID|ACCESS_DENIED|NOT_FOUND|RATE_LIMITED|LOOKUP_FAILED)$/.test(
+    check?.code ?? '',
+  )
+  const audit = snap.auditDisabled
+    ? t('settings.off')
+    : !d || d.auditUnavailable
+      ? t('diag8.unavailable')
+      : t('diag8.enabled')
+  const version = (v: string) => (/^\d+\.\d+\.\d+(?:-(?:rc|beta|alpha)\.\d+)?$/.test(v) ? v : t('unknown'))
+  const sample = (row?: Audit) =>
+    !d || snap.auditDisabled || d.auditUnavailable ? t('unknown') : row ? auditSample(row) : t('noRecord')
+  const stage = 'diag8.stage.' + c.status.stage
+  const readOnly = c.capabilities?.filter((tool) => tool.readOnly).length
+  const rows = [
+    [t('diag8.collected'), instant(snap.observedAt)],
+    [
+      t('diag8.platform'),
+      /^(?:linux|darwin|win32|aix|freebsd|openbsd|sunos|android)-(?:arm64|arm|ia32|x64|s390x|ppc64|riscv64)$/.test(
+        snap.platform,
+      )
+        ? snap.platform
+        : t('unknown'),
+    ],
+    [t('diag8.version'), version(snap.version)],
+    [t('diag8.dshTarget'), c.targetDshVersion ? version(c.targetDshVersion) : t('unknown')],
+    [t('diag8.target'), version(snap.clientVersion)],
+    [
+      t('diag8.state'),
+      [
+        isKey('state.' + c.status.state) ? stateName(c.status.state) : t('unknown'),
+        isKey(stage) ? t(stage) : '',
+        knownCode(c.status.code),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    ],
+    [t('editor.credentials'), credentialLabel(c, snap)],
+    [t('diag8.clientVerified'), verified ? instant(verified) : t('noRecord')],
+    [
+      t('diag8.manual'),
+      check
+        ? [checkResult(check.ok, !check.ok), knownCode(check.code), instant(check.at)]
+            .filter(Boolean)
+            .join(' · ')
+        : t('noRecord'),
+    ],
+    [
+      t('diag8.doctor'),
+      check ? checkResult(check.doctor, check.code === 'TUNNEL_DOCTOR_FAILED') : t('noRecord'),
+    ],
+    [t('diag8.lookup'), check ? checkResult(check.readable, lookupFailed) : t('noRecord')],
+    [t('editor.scope'), [scopeLabel(c), knownCode(c.scopeError)].filter(Boolean).join(' · ')],
+    [
+      t('diag8.toolCount'),
+      readOnly != null && c.capabilities?.length === c.tools
+        ? t('diag8.toolTotals', { count: c.tools, readOnly, write: c.tools - readOnly })
+        : countLabel(c.tools),
+    ],
+    [
+      t('diag8.dispatch'),
+      c.dispatchPaused == null ? t('unknown') : t(c.dispatchPaused ? 'diag8.paused' : 'diag8.enabled'),
+    ],
+    [t('settings.shell'), t(c.engineering ? 'settings.on' : 'settings.off')],
+    [t('diag8.subscriptions'), d ? countLabel(c.subscriptions) : t('unknown')],
+    [t('diag8.audit'), audit],
+    [t('diagnostics.last'), sample(d?.lastSuccess)],
+    [t('diag8.lastFailure'), sample(d?.lastFailure)],
+  ]
+  return rows.map(([name, value]) => name + ' · ' + value).join('\n')
 }
 export function date(value: unknown) {
   const time = typeof value === 'number' && value < 1e11 ? value * 1000 : value

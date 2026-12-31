@@ -26,18 +26,17 @@ export async function delivery(rt: Runtime, action: string, p: Data, signal?: Ab
       return { jobId: result.job_id, archived: result.archived }
     }
     case 'question.answer': {
-      if (
-        !j.interactions?.some(
-          (i: Data) => i.kind === 'question' && i.channel === 'dot' && i.interaction_id === p.interactionId,
-        )
-      )
-        throw new Fault('INTERACTION_EXPIRED')
       const response = await invoke('harness_answer_question', {
         interaction_id: p.interactionId,
         request_id: p.requestId,
         answers: p.answers,
       })
-      return { accepted: response.accepted === true, applied: response.applied === true }
+      return {
+        accepted: response.accepted === true,
+        applied: response.applied === true,
+        requestId: response.request_id,
+        state: response.answer_state,
+      }
     }
     case 'artifacts.page': {
       const review = await invoke('harness_review_delivery', { offset: p.offset ?? 0, limit: 10 })

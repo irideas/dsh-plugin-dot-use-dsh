@@ -4,7 +4,7 @@
 
 [Project](../README.en.md) · [Architecture](02-architecture.en.md) · [Acceptance](04-delivery.en.md) · [Original registry](https://github.com/oxmumu3/dot-dsh-connector/blob/d4b0ddcef02a7a6544f31cadc2bc40f3fd107983/src/mcp.js) · [Backlog](backlog.en.md)
 
-0.7 uses familiar upstream tool names with its own extensions and states. Examples show partial responses. Binary or protocol interchangeability is unverified. The full catalog is an upper bound. Enforce authorization even before discovery refresh. Annotations guide clients only.
+0.8 uses familiar upstream tool names with its own extensions and states. Examples show partial responses. Binary or protocol interchangeability is unverified. The full catalog is an upper bound. Enforce authorization even before discovery refresh. Annotations guide clients only.
 
 ## DSH administration
 
@@ -32,32 +32,32 @@ Prioritize overview, search, workspace listing, start, get, follow-up and cancel
 
 | Baseline | MCP name | Origin | Access | Arguments | Outcome |
 |---|---|---|---|---|---|
-| 0.7 | `harness_overview` | Extended | Read | workspace_id?, work_id?, since?, changes_cursor?, limit? | Visible work and changes, or a specific phase, revision, run counts and archive status |
-| 0.7 | `harness_search` | Extended | Read | query, workspace_id?, work_id?, kinds?, cursor?, limit? | Search work, jobs, decisions, sessions, messages and artifacts with source, time, revision and next steps |
-| 0.7 | `harness_status` | Original | Read | — | Endpoint, host, capability version, tool count, pause and sync time. Remote availability requires verification |
-| 0.7 | `harness_list_workspaces` | Original | Read | page | Stable IDs, names, type and dispatch permission. Separately granted memory, skills and instruction roots are read-only |
-| 0.7 | `harness_list_sessions` | Original | Read | workspace_id?, query?, page | Scoped titles, update times, IDs and metadata versus body search coverage |
-| 0.7 | `harness_read_session` | Original | Read | session_id, page / message_seq, content_mode?, max_bytes?, start_byte?, query?, occurrence?, revision?, cursor? | Recent visible messages and tool summaries by next_offset, or paged message content without waking an Agent |
-| 0.7 | `harness_list_directory` | Original | Read | workspace_id, path?, revision?, page | Entries, types and readability. Defaults to registered root. Hide private items |
-| 0.7 | `harness_read_file` | Original | Read | workspace_id, path, offset?, max_bytes?, revision? | Bounded regular text range, actual offsets, next position and revision |
-| 0.7 | `harness_start_task` | Original | Write | workspace_id, task, request_id, parallel_tasks?, inputs?, report_policy?, expected_jobs?, work_id?, expected_work_revision?, context_update?, model_id?, effort? | New work or independent session under existing work. Return work_id and job_id or each items entry's job_id |
-| 0.7 | `harness_get_task` | Original | Read | job_id | Job receipt, turns, preview, tools and interactions. Use overview for the whole work |
-| 0.7 | `harness_read_result` | Extended | Read | job_id, mode?, start_byte?, query?, occurrence?, max_bytes?, revision?, cursor? | Exact visible assistant result by job. Read ending, full text, position or match with UTF-8 byte ranges and revision |
-| 0.7 | `harness_list_tasks` | Original | Read | workspace_id?, work_id?, status?, request_id?, query?, archived?, page | Recover receipts by request_id. Defaults to recent active records. archived=true selects archived jobs |
-| 0.7 | `harness_followup_task` | Original | Write | job_id, task, request_id, expected_work_revision, context_update?, mode?, inputs?, report_policy? | after_complete reuses the session. queue waits during running or waiting states until successful completion |
-| 0.7 | `harness_cancel_task` | Original | Write | job_id, request_id?, expected_work_revision? | Cancel only attributable input or execution. Idempotent decision. Existing writes persist |
-| 0.7 | `harness_search_messages` | Extended | Read | workspace_id, query, cursor? | Search visible user and assistant text with session, position, excerpt, coverage and truncation |
-| 0.7 | `harness_search_files` | Extended | Read | workspace_id, query, limit? | Search names and paths respecting ignore rules. Flag incomplete results. Authorized Agent handles file content search |
-| 0.7 | `harness_list_changes` | Extended | Read | job_id, turn?, page | Turn-level file changes, sources, line counts, truncation and diff availability |
-| 0.7 | `harness_read_diff` | Extended | Read | job_id, change_id, revision, page | Bounded diff for a specific change and revision. Flag changed files or missing snapshots |
-| 0.7 | `harness_list_models` | Extended | Read | workspace_id, page | Available models, effort options and defaults. No balance probes, charge tests, secrets or private endpoints |
-| 0.7 | `harness_review_delivery` | Extended | Read | work_id / job_id, page | Read-only answers and files with source, revision, availability and read arguments |
-| 0.7 | `harness_wait_tasks` | Extended | Read | items[{job_id, after_revision?}], timeout_ms? | 1–20 jobs, default 5 seconds, maximum 15. Return on significant change, terminal state, intervention or timeout |
-| 0.7 | `harness_answer_question` | Extended | Write | job_id, interaction_id, request_id, answers[{id, selected, custom?}] | Answer all open ordinary questions with exact option labels. Reject stale, approval or duplicate answers |
-| 0.7 | `harness_archive_task` | Extended | Write | job_id, archived, request_id | Archive or restore a finished job while preserving sessions and outputs |
-| 0.7 | `harness_acknowledge_event` | Extended | Write | event_id, job_id, revision, request_id, outcome | Record processed, merged or skipped_stale for an accepted event. No inference of user visibility |
+| 0.8 | `harness_overview` | Extended | Read | workspace_id?, work_id?, since?, changes_cursor?, limit? | Visible work and changes, or a specific phase, revision, run counts and archive status |
+| 0.8 | `harness_search` | Extended | Read | query, workspace_id?, work_id?, kinds?, cursor?, limit? | Search work, jobs, decisions, sessions, messages and artifacts with source, time, revision and next steps |
+| 0.8 | `harness_status` | Original | Read | — | Endpoint, host, capability version, tool count, pause and sync time. Remote availability requires verification |
+| 0.8 | `harness_list_workspaces` | Original | Read | page | Stable IDs, names, type and dispatch permission. Separately granted memory, skills and instruction roots are read-only |
+| 0.8 | `harness_list_sessions` | Original | Read | workspace_id?, query?, page | Scoped titles, update times, IDs and metadata versus body search coverage |
+| 0.8 | `harness_read_session` | Original | Read | session_id, page / message_seq, content_mode?, max_bytes?, start_byte?, query?, occurrence?, revision?, cursor? | Recent visible messages and tool summaries by next_offset, or paged message content without waking an Agent |
+| 0.8 | `harness_list_directory` | Original | Read | workspace_id, path?, revision?, page | Entries, types and readability. Defaults to registered root. Hide private items |
+| 0.8 | `harness_read_file` | Original | Read | workspace_id, path, offset?, max_bytes?, revision? | Bounded regular text range, actual offsets, next position and revision |
+| 0.8 | `harness_start_task` | Original | Write | workspace_id, task, request_id, parallel_tasks?, inputs?, report_policy?, expected_jobs?, work_id?, expected_work_revision?, context_update?, model_id?, effort? | New work or independent session under existing work. Return work_id and job_id or each items entry's job_id |
+| 0.8 | `harness_get_task` | Original | Read | job_id | Job receipt, turns, preview, tools and interactions. Use overview for the whole work |
+| 0.8 | `harness_read_result` | Extended | Read | job_id, mode?, start_byte?, query?, occurrence?, max_bytes?, revision?, cursor? | Exact visible assistant result by job. Read ending, full text, position or match with UTF-8 byte ranges and revision |
+| 0.8 | `harness_list_tasks` | Original | Read | workspace_id?, work_id?, status?, request_id?, query?, archived?, page | Recover receipts by request_id. Defaults to recent active records. archived=true selects archived jobs |
+| 0.8 | `harness_followup_task` | Original | Write | job_id, task, request_id, expected_work_revision, context_update?, mode?, inputs?, report_policy? | after_complete reuses the session. queue waits during running or waiting states until successful completion |
+| 0.8 | `harness_cancel_task` | Original | Write | job_id, request_id?, expected_work_revision? | Cancel only attributable input or execution. Idempotent decision. Existing writes persist |
+| 0.8 | `harness_search_messages` | Extended | Read | workspace_id, query, cursor? | Search visible user and assistant text with session, position, excerpt, coverage and truncation |
+| 0.8 | `harness_search_files` | Extended | Read | workspace_id, query, limit? | Search names and paths respecting ignore rules. Flag incomplete results. Authorized Agent handles file content search |
+| 0.8 | `harness_list_changes` | Extended | Read | job_id, turn?, page | Turn-level file changes, sources, line counts, truncation and diff availability |
+| 0.8 | `harness_read_diff` | Extended | Read | job_id, change_id, revision, page | Bounded diff for a specific change and revision. Flag changed files or missing snapshots |
+| 0.8 | `harness_list_models` | Extended | Read | workspace_id, page | Available models, effort options and defaults. No balance probes, charge tests, secrets or private endpoints |
+| 0.8 | `harness_review_delivery` | Extended | Read | work_id / job_id, page | Read-only answers and files with source, revision, availability and read arguments |
+| 0.8 | `harness_wait_tasks` | Extended | Read | items[{job_id, after_revision?}], timeout_ms? | 1–20 jobs, default 5 seconds, maximum 15. Return on significant change, terminal state, intervention or timeout |
+| 0.8 | `harness_answer_question` | Extended | Write | job_id, interaction_id, request_id, answers[{id, selected, custom?}] | Answer all open ordinary questions with exact option labels. Reject stale, approval or duplicate answers |
+| 0.8 | `harness_archive_task` | Extended | Write | job_id, archived, request_id | Archive or restore a finished job while preserving sessions and outputs |
+| 0.8 | `harness_acknowledge_event` | Extended | Write | event_id, job_id, revision, request_id, outcome | Record processed, merged or skipped_stale for an accepted event. No inference of user visibility |
 
-**0.7.0** retains 24 tools. [Parallel work](v0.7/README.en.md) uses start_task. Negotiate [resources, prompts, events and cards](v0.7/protocol.en.md) separately. See `src/mcp/catalog.ts` for precise schemas.
+**0.8.0** retains 24 tools. [Parallel work](v0.8/README.en.md) uses start_task. Negotiate [resources, prompts, events and cards](v0.8/protocol.en.md) separately. See `src/mcp/catalog.ts` for precise schemas.
 
 ## 2. From overview to evidence
 
@@ -103,7 +103,7 @@ Trusted `guidance` returns up to three suggestions throttled by object, state an
 
 - Strict JSON Schema rejects extra fields and control characters in IDs. Work, request and job IDs use 1–100 ASCII letters, digits, underscores or hyphens. Keep native session and workspace IDs. Directory names cannot substitute.
 - Use nonnegative offsets, limit 1–100 (default 20), queries up to 200 characters, relative paths and at most 32,768 bytes per text read. Follow returned UTF-8 offsets. Relocate on revision change.
-- Trim `task` to 1–8,000 characters including goals, limits and checks. `parallel_tasks` requires new work and excludes `work_id` and `expected_jobs`. See [group requests](v0.7/README.en.md). Follow-up mode controls timing only.
+- Trim `task` to 1–8,000 characters including goals, limits and checks. `parallel_tasks` requires new work and excludes `work_id` and `expected_jobs`. See [group requests](v0.8/README.en.md). Follow-up mode controls timing only.
 - `model_id` and `effort` apply to new sessions only. Otherwise use DSH defaults. Validate explicit selections against the allowed catalog and read back before prompting. Avoid global changes and silent fallback.
 - Return structuredContent and equivalent short text. Target 64 KiB per response with pagination, truncation flags and redaction. Use isError and stable business codes for execution errors. Protocol errors follow MCP.
 
@@ -175,7 +175,7 @@ Use the current effective job in each independent chain. Running jobs outrank qu
 | Uncertain outcome | needs_check | Unknown execution status |
 | Awaiting answer or approval | waiting_input | Needs attention |
 | Starting, executing or cancelling | running | In progress |
-| Accepted or below planned count | pending | In progress with missing items |
+| Accepted or below planned count | pending | Queued follow-up, awaiting start or plan incomplete |
 | Finished with failures | failed | Failed or partial failure count |
 | Finished with cancellations and no failures | cancelled | Cancelled or partial cancellation count |
 | All completed | completed | Completed |

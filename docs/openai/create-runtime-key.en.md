@@ -46,6 +46,6 @@ Keep values out of chats, tunnel descriptions, plugin names and repositories. Re
 
 ## 3. Verify and rotate
 
-In the [DSH form](../getting-started.en.md#dsh), select the test workspace, enable immediate connection and choose **Create connection**. A manual check reads tunnel metadata and proves only Read. [Check Use and networking](../tunnel.en.md) if needed. Once connected, [configure ChatGPT](configure-chatgpt.en.md).
+In the [DSH form](../getting-started.en.md#dsh), select the test workspace, enable immediate connection and choose **Create connection**. A manual check verifies the client, downloads it if needed, runs local diagnostics and looks up the tunnel and proves only Read. [Check Use and networking](../tunnel.en.md) if needed. Once connected, [configure ChatGPT](configure-chatgpt.en.md).
 
 For planned rotation, let active work finish. Create an equally restricted replacement, enter it under **Settings → Edit connection** and save changes. Connect manually if stopped. Verify a real query before revoking the old key. Revoke a leaked key immediately on Platform.

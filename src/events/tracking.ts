@@ -3,6 +3,7 @@ import type { Runtime } from '../host/runtime.ts'
 import { atomic } from '../storage/database.ts'
 import { Fault, type Data } from '../types.ts'
 import { digest } from '../work/helpers.ts'
+import { platformReceipt } from './history.ts'
 import { id, published, publishedKindsJson, urgent } from './protocol.ts'
 
 const lifetime = 7 * 86400_000
@@ -10,7 +11,7 @@ const received = `EXISTS (
   SELECT 1 FROM dw_outbox o JOIN dw_subscriptions s ON s.id=o.subscription
   WHERE o.event=e.id AND s.owner=e.owner AND s.workspace=e.workspace AND s.work=e.work
     AND (s.job='' OR s.job=e.job) AND s.kind=e.kind
-    AND o.status='received' AND o.lastCode BETWEEN 200 AND 299 AND o.acknowledged_at IS NOT NULL
+    AND ${platformReceipt}
 )`
 
 export function acknowledge(rt: Runtime, args: Data): Data {

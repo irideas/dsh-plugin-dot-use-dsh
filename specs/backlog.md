@@ -2,7 +2,7 @@
 
 中文 · [English](backlog.en.md)
 
-以[当前基线](v0.7/README.md)的 minor 为参照。候选按实际需求和宿主支持选择，未计入现有交付。
+以[当前基线](v0.8/README.md)的 minor 为参照。候选按实际需求和宿主支持选择，未计入现有交付。
 
 ## Base minor + 1
 

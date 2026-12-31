@@ -93,7 +93,7 @@ async function examples(home: string, root: string, workspace: string, ids: stri
           "INSERT INTO dw_subscriptions(id,owner,workspace,work,job,kind,destination,expires,state,verified_at,activated_at) VALUES('example',?,?,?,?,'work.completed','example',?,'ended',?,?)",
         ).run(connectionId, workspace, j.work_id, j.job_id, t + 1000, t - 60000, t - 50000)
         db.prepare(
-          "INSERT INTO dw_outbox(subscription,event,status,attempts,nextAttempt,queued_at,sent_at,acknowledged_at,delivery_reason) VALUES('example',?,'received',1,0,?,?,?,'live')",
+          "INSERT INTO dw_outbox(subscription,event,status,attempts,nextAttempt,queued_at,sent_at,acknowledged_at,delivery_reason,lastCode) VALUES('example',?,'received',1,0,?,?,?,'live',204)",
         ).run(event.id, t, t + 1, t + 2)
         db.prepare(
           "INSERT INTO dw_receipts(owner,event_id,job_id,revision,request_id,outcome,handled_at) VALUES(?,?,?,?,'example','processed',?)",
@@ -281,6 +281,59 @@ export async function exerciseRecords(
     late.resolve()
     await page.unroute(rpc, delay)
   }
+  const requests: any[] = []
+  const pendingQuestion = async (route: any) => {
+    const req = route.request().postDataJSON().payload.args.request
+    if (req.action === 'question.answer') {
+      requests.push(req.payload)
+      const postData = route.request().postDataJSON()
+      postData.payload.args.request = { action: 'connections.summary', payload: {} }
+      const response = await route.fetch({ postData })
+      const fixture = await response.json()
+      const accepted = requests.length === 2
+      fixture.result.value.data = { accepted, applied: accepted, requestId: req.payload.requestId }
+      return route.fulfill({ response, json: fixture })
+    }
+    if (req.action !== 'work.detail' || requests.length >= 2) return route.continue()
+    const response = await route.fetch()
+    const fixture = await response.json()
+    Object.assign(fixture.result.value.data.items[0], {
+      status: 'waiting_input',
+      interactions: [
+        {
+          kind: 'question',
+          interactionId: 'ordinary',
+          questions: [
+            {
+              id: 'level',
+              question: '选择培训级别',
+              options: [{ label: '基础' }, { label: '进阶' }],
+              multiple: false,
+              allowCustom: false,
+            },
+          ],
+        },
+      ],
+    })
+    return route.fulfill({ response, json: fixture })
+  }
+  await page.route(rpc, pendingQuestion)
+  try {
+    await control('refresh').click()
+    await control('ask').first().click()
+    const option = panel.getByRole('radio', { name: '进阶' })
+    await option.check()
+    await control('answer').click()
+    await control('answer-retry').waitFor()
+    assert.equal(await option.isChecked(), true)
+    await control('answer-retry').click()
+    await panel.locator('dialog[open]').waitFor({ state: 'detached' })
+    assert.equal(requests.length, 2)
+    assert.ok(requests[0].requestId)
+    assert.deepEqual(requests[0], requests[1])
+  } finally {
+    await page.unroute(rpc, pendingQuestion)
+  }
   await control('tab-artifacts').click()
   await find('成果与变更')
   await control('versions').last().click()
@@ -296,6 +349,10 @@ export async function exerciseRecords(
     .waitFor()
   const whole = pageOne + (await panel.locator('pre').textContent())
   assert.equal(whole, content)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await control('copy-complete').click()
+  await page.waitForFunction(async (s: string) => (await navigator.clipboard.readText()) === s, content)
+  await page.context().clearPermissions()
   await page.keyboard.press('Escape')
   await control('tab-events').click()
   await panel.getByLabel('搜索通知').fill('work.completed')
@@ -304,6 +361,30 @@ export async function exerciseRecords(
   assert.equal(await panel.getByText(/对话是否显示/).count(), 0)
   await find('投递详情')
   await capture('08-delivery')
+  const live = async (route: any) => {
+    const req = route.request().postDataJSON().payload.args.request
+    if (req.action !== 'events.page') return route.continue()
+    const response = await route.fetch()
+    const json = await response.json()
+    for (const item of json.result.value.data.items)
+      if (item.title.includes('接口测试')) item.title += ' · 本轮更新'
+    await route.fulfill({ json })
+  }
+  await page.route(rpc, live)
+  try {
+    await panel
+      .locator('.dw-record-head[aria-expanded=true]')
+      .filter({ hasText: '本轮更新' })
+      .waitFor({ timeout: 16000 })
+    assert.equal(await panel.getByLabel('搜索通知').inputValue(), 'work.completed')
+  } finally {
+    await page.unroute(rpc, live)
+  }
+  await control('view-work').first().click()
+  await panel.locator('.dw-work-detail').waitFor()
+  await control('back').click()
+  await find('投递详情')
+  assert.equal(await panel.getByLabel('搜索通知').inputValue(), 'work.completed')
   await page.setViewportSize({ width: 390, height: 820 })
   await page.emulateMedia({ colorScheme: 'dark' })
   await capture('09-delivery-mobile')
@@ -340,6 +421,8 @@ export async function exerciseRecords(
   })
   await capture('07-work.en')
   await control('tab-events').click()
+  const enHeader = panel.locator('.dw-record-head').filter({ hasText: '接口测试' }).first()
+  if ((await enHeader.getAttribute('aria-expanded')) !== 'true') await enHeader.click()
   await find('Processed by client')
   await capture('08-delivery.en')
   await page.setViewportSize({ width: 390, height: 820 })
@@ -360,6 +443,17 @@ export async function exerciseRecords(
   await control('tab-diagnostics').click()
   await panel.locator('.dw-record-head').filter({ hasText: 'harness_read_result' }).waitFor()
   await capture('10-calls.en')
+  const technical = panel.locator('details[data-diagnostics]')
+  await technical.locator('summary').first().click()
+  await technical.locator('details[data-capabilities] summary').click()
+  await technical
+    .getByText(/harness_read_result/)
+    .first()
+    .waitFor()
+  await panel.locator('.dw-scroll').evaluate((el: HTMLElement) => {
+    el.scrollTop = 0
+  })
+  await capture('04-diagnostics.en')
   await control('tab-guide').click()
   assert.equal(await rows.count(), 0)
   await capture('05-guide.en')
@@ -374,10 +468,7 @@ export async function exerciseRecords(
   await control('result').click()
   await control('read-artifact').first().waitFor()
   assert.match(
-    await panel
-      .locator('.dw-line:has([data-action=read-artifact])')
-      .first()
-      .innerText(),
+    await panel.locator('.dw-line:has([data-action=read-artifact])').first().innerText(),
     /接口测试/,
   )
   for (let i = 3; i < 12; i++)

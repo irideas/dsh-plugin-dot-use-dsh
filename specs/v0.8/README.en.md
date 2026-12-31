@@ -1,12 +1,18 @@
-# 0.7.0 development baseline
+# 0.8.0 development baseline
 
 [中文](README.md) · English
 
 The [product](../01-product.en.md) organizes work by connection. The [tool catalog](../03-contracts.en.md) and [protocol guide](protocol.en.md) describe the current contract. The package, DSH plugin ID and URI scheme all use `dot-use-dsh`.
 
+## Verification priorities
+
+- Expand diagnostics to inspect recent calls and copy a redacted summary. Refresh workspaces while editing without losing the draft.
+- Distinguish pending, queued and incomplete work. Retry unconfirmed answers with the same request ID. Copy paginated text up to 1 MiB.
+- Inspect execution history, deliveries and client receipts separately. Each new delivery preserves subscription details at enqueue time.
+
 ## Connect
 
-The management page follows the DSH language setting for Chinese and English. **Connect immediately after creation** applies once. **Connect automatically when DSH starts** applies at startup. Saving edits preserves the current running or stopped state. Changing only the name or startup preference leaves the connection intact. Diagnostics show connection status, the last actual call and actionable errors. A manual check reads tunnel information. Verify access with a real call from ChatGPT Dots.
+The management page follows the DSH language setting for Chinese and English. **Connect immediately after creation** applies once. **Connect automatically when DSH starts** applies at startup. Saving edits preserves the current running or stopped state. Changing only the name or startup preference leaves the connection intact. Diagnostics show connection status, the last actual call and actionable errors. A manual check verifies the client, downloads it if needed, runs local diagnostics and looks up the tunnel. Verify access with a real call from ChatGPT Dots.
 
 ## Delegate work
 

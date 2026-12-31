@@ -1,14 +1,12 @@
-# 0.7 installation and operations
+# 0.8 installation and operations
 
 [中文](operation.md) · English
 
 [Setup](getting-started.en.md) · [Troubleshooting](tunnel.en.md) · [Verification](acceptance.en.md)
 
-Use `dot-use-dsh 0.7.0`, DSH Web `0.2.2-rc.5` and Node.js ≥ 24.22.0 on Linux or macOS, x64 or arm64. With a verified archive, start at section 2.
+Use `dot-use-dsh 0.8.0`, DSH Web `0.2.2-rc.5` and Node.js ≥ 24.22.0 on Linux or macOS, x64 or arm64. To install a published release, start at section 2.
 
-## 1. Obtain and check the package
-
-For npm, follow the shutdown and backup steps below, run `dsh plugin --profile web add dot-use-dsh@0.7.0` and verify registration. For [GitHub Release v0.7.0](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.7.0), download `dot-use-dsh-0.7.0.tgz` and `SHA256SUMS` and compare digests.
+## 1. Build from source (optional)
 
 For source builds use a clean checkout at the intended commit. Packaging stops on extra or missing files.
 
@@ -18,7 +16,7 @@ npm run check
 npm test
 OUT="$(mktemp -d)"
 npm pack --pack-destination "$OUT"
-PKG="$OUT/dot-use-dsh-0.7.0.tgz"
+PKG="$OUT/dot-use-dsh-0.8.0.tgz"
 node scripts/fixture-package.ts "$PKG"
 ```
 
@@ -26,21 +24,41 @@ node scripts/fixture-package.ts "$PKG"
 
 ## 2. Install into the Web profile
 
-Use the instance account, `HOME`, exported `DSH_HOME`, matching CLI, pnpm and a registry or cache. Initialize with `dsh web` if necessary and add a test workspace. Finish active jobs, stop Web and back up the profile. For archives set `PKG` to a persistent absolute path.
+Use the instance account, `HOME`, exported `DSH_HOME`, matching CLI, pnpm and a registry or cache. Initialize with `dsh web` if necessary and add a test workspace. Finish active jobs, stop Web and back up the profile. An empty HOME may require a pnpm download. Prepare it in advance when offline. Export the absolute DSH_HOME of the target instance.
 
 ```bash
-: "${DSH_HOME:?Set the absolute instance path}"
-: "${PKG:?Set the persistent tgz absolute path}"
+: "${DSH_HOME:?Set DSH_HOME}"
 DSH="$(command -v dsh)"
 "$DSH" --version
 pnpm --version
+```
+
+**Choose one installation method.**
+
+**A · npm**
+
+```bash
+"$DSH" plugin --profile web add dot-use-dsh@0.8.0
+```
+
+**B · tgz**
+
+Download `dot-use-dsh-0.8.0.tgz` and `SHA256SUMS` from [GitHub Release](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.0) or use your build and digest. Store the archive in a persistent directory and set `PKG` to its absolute path.
+
+```bash
+: "${PKG:?Set PKG}"
 node --input-type=module -e "import {readFileSync} from 'node:fs'; import {createHash} from 'node:crypto'; console.log(createHash('sha256').update(readFileSync(process.argv[1])).digest('hex'))" "$PKG"
 ```
 
-Check version and digest. An empty HOME may require Corepack to fetch pnpm. Prepare it before going offline. Run the first line only for archive installation. Verify registration for either method.
+Proceed only when the SHA-256 matches.
 
 ```bash
 "$DSH" plugin --profile web add "$PKG"
+```
+
+**Verify registration after either method.**
+
+```bash
 node --input-type=module <<'JS'
 import { readFileSync } from 'node:fs'
 const file = process.env.DSH_HOME + '/profiles/web/package.json'
@@ -95,7 +113,7 @@ Set these before starting Web. Use Dot connections for routine changes. Reload t
 
 ## 4. Verify and delegate
 
-Check connection, latest actual call and errors in Diagnostics. A manual check reads tunnel information only. Use an isolated calculator copy. Replace placeholders with receipt values. Verify workspace ID and `can_dispatch` with `harness_list_workspaces` first.
+Check connection, latest actual call and errors in Diagnostics. A manual check verifies the client, downloads it if needed, runs local diagnostics and looks up the tunnel. Use an isolated calculator copy. Replace placeholders with receipt values. Verify workspace ID and `can_dispatch` with `harness_list_workspaces` first.
 
 | Tool | Arguments and checks |
 |---|---|
@@ -116,7 +134,7 @@ Native mode supports official callbacks by default. Ask ChatGPT Dots to notify y
 
 ## 6. Maintenance, removal and recovery
 
-Refresh tools and events when upgrading to 0.7.0. Legacy disabled connections (`enabled=false`) stay stopped during upgrade. With automatic startup enabled in 0.7, manually disconnecting lasts until the next startup. The same 24 tools remain available. Review startup preferences, scope and [subscriptions](../specs/03-contracts.en.md#events). Check original work IDs before delegating again.
+Refresh tools and events when upgrading to 0.8.0. Legacy disabled connections (`enabled=false`) stay stopped during upgrade. With automatic startup enabled in 0.8, manually disconnecting lasts until the next startup. The same 24 tools remain available. Review startup preferences, scope and [subscriptions](../specs/03-contracts.en.md#events). Check original work IDs before delegating again.
 
 1. Pause new jobs and check active work, interactions and subscriptions. Disconnect only the affected connection. Sent actions remain effective. Deleting local configuration leaves the OpenAI tunnel in place. Revoke platform access separately.
 2. After shutdown, back up Web registration, lockfiles, package, StorageDomain configuration, entire plugin state, sessions and workspaces. Secure credentials separately. Avoid copying only a live SQLite main file. Include site settings and references. Web sign-in links may change on restart.

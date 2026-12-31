@@ -23,7 +23,7 @@
 
 ### 已有 DSH Web
 
-停稳宿主并备份后，使用目标实例的运行账号和环境执行 `dsh plugin --profile web add dot-use-dsh@0.7.0`。也可从 [GitHub Release v0.7.0](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.7.0) 获取 `dot-use-dsh-0.7.0.tgz` 和 `SHA256SUMS`，核对摘要后按[离线包安装步骤](operation.md)登记。启动 Web 后，插件随 DSH 的语言设置显示中文或英文。
+停稳宿主并备份后，使用目标实例的运行账号和环境执行 `dsh plugin --profile web add dot-use-dsh@0.8.0`。也可从 [GitHub Release v0.8.0](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.0) 获取 `dot-use-dsh-0.8.0.tgz` 和 `SHA256SUMS`，核对摘要后按[离线包安装步骤](operation.md)登记。启动 Web 后，插件随 DSH 的语言设置显示中文或英文。
 
 ### 从空目录构建源码
 
@@ -36,9 +36,9 @@
   DEMO="$HOME/dot-dsh-demo"
   mkdir "$DEMO"
   cd "$DEMO"
-  git clone --branch v0.7.0 https://github.com/irideas/dsh-plugin-dot-use-dsh.git source
+  git clone --branch v0.8.0 https://github.com/irideas/dsh-plugin-dot-use-dsh.git source
   cd source
-  node -e "if (require('./package.json').version !== '0.7.0') throw Error('请使用与源码版本匹配的文档')"
+  node -e "if (require('./package.json').version !== '0.8.0') throw Error('请使用与源码版本匹配的文档')"
   npm ci --include=dev --ignore-scripts
   npm run check
   npm pack --pack-destination "$DEMO"
@@ -48,7 +48,7 @@
   cd "$DEMO/培训样例"
   test "$(dsh --version)" = "0.2.2-rc.5"
   pnpm --version
-  dsh plugin --profile web add "$DEMO/dot-use-dsh-0.7.0.tgz"
+  dsh plugin --profile web add "$DEMO/dot-use-dsh-0.8.0.tgz"
 )
 ```
 
@@ -90,7 +90,7 @@
 
 若找不到工作区，请确认已在 DSH 登记真实目录，避开文件系统根目录、用户主目录，以及与 DSH 数据、站点状态或配置目录重叠的路径。[范围限制](operation.md)
 
-点击 **创建连接**。未选立即连接时，可从设置手动连接。编辑后点 **保存更改**，保留当前启停状态。只改名称或自动连接选项不会重连。在线时修改凭据、工作区范围或高级选项会重连。遇到异常时，在「诊断」核对连接、最近实际调用和错误。手动检查只读取隧道信息，仍需[验证实际调用](tunnel.md)。
+点击 **创建连接**。未选立即连接时，可从设置手动连接。编辑后点 **保存更改**，保留当前启停状态。只改名称或自动连接选项不会重连。在线时修改凭据、工作区范围或高级选项会重连。遇到异常时，在「诊断」核对连接、最近实际调用和错误。手动检查按需下载并校验客户端，运行本机自检，再读取隧道信息，仍需[验证实际调用](tunnel.md)。
 
 <a id="records"></a>
 

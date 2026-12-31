@@ -23,7 +23,7 @@ A follow-up uses the completed job's session with a new job ID. Use the old ID f
 
 ![Switch connections and work](../docs/screenshots/tabs.en.png)
 
-Dot connections follows DSH language. Immediate connection and automatic startup are independent. Saving preserves current state. Renaming or changing startup alone does not restart clients. Diagnostics show status, latest actual call and actionable errors. Manual checks read tunnel information. Notifications show recorded times and OpenAI acceptance, plus a client acknowledgement only when present. It cannot prove display or reading.
+Dot connections follows DSH language. Immediate connection and automatic startup are independent. Saving preserves current state. Renaming or changing startup alone does not restart clients. Diagnostics show status, latest actual call and actionable errors. Manual check verifies the client, downloads it if needed, runs local diagnostics and looks up the tunnel. Notifications show recorded times and OpenAI acceptance, plus a client acknowledgement only when present. It cannot prove display or reading.
 
 Only management shows connection tabs. The separate guide hides count, refresh, creation and switching controls. Return restores connection, section and scroll position. Work, Artifacts, Notifications, Diagnostics and Settings share the selected scope. Editing preserves tabs with Settings selected. Creation hides other connections' sections. Confirm before discarding edits. Isolate late queries and forms. Use a tab list on narrow screens. Creation and deletion are explicit.
 

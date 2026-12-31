@@ -2,6 +2,12 @@
 
 中文 · [English](CHANGELOG.en.md)
 
+## [0.8.0] · 2026-12-31
+
+- 诊断页可展开技术详情、核对最近调用并复制脱敏摘要。编辑连接时可以刷新工作区列表，保留未保存的输入。
+- 工作页区分等待、排队和记录不全，答复未确认时可用原请求号重试。分页正文不超过 1 MiB 时支持复制全文。
+- 通知分开展示执行过程、各次投递和客户端回执，保留入队时的订阅信息。
+
 ## [0.7.0] · 2026-12-31
 
 - 在 DSH Web 跟随宿主语言切换简体中文和英文。说明文档、界面截图和[项目主页](https://dot-use-dsh.irideas.pro/)同步提供两种语言。
@@ -53,3 +59,4 @@
 [0.3.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/tree/739d22d25713dd7dbc74e3126180cd224171362e
 [0.2.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/tree/ff684b247529d1de6926ef64a3c7769ce69e37fd
 [0.7.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.7.0
+[0.8.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.0

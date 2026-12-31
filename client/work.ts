@@ -1,7 +1,7 @@
 import { t } from './locale.ts'
 import type { Page, Work as Row, WorkDetail, Job, Interaction, Answer } from '../src/admin/panel-types.ts'
 import { date, errorCode, errorMessage, stateName, text } from './model.ts'
-import { workGap, workCounts, workLabel } from './records.ts'
+import { workGap, workCounts, workLabel, workEvidence } from './records.ts'
 import { filter, pager, pages, report, request, scope, type Nav } from './navigation.ts'
 import {
   h,
@@ -64,9 +64,13 @@ function AnswerForm({ n, j, item, close }: { n: Nav; j: Job; item: Interaction; 
     item.questions!.map((q) => ({ id: q.id, selected: [] })),
   )
   const requestId = useRef(crypto.randomUUID())
+  const [uncertain, mark] = useState(false)
+  const sending = useRef(false)
   const valid = answers.every((a) => a.selected.length || a.custom?.trim())
   function update(index: number, value: Answer) {
+    if (sending.current) return
     requestId.current = crypto.randomUUID()
+    mark(false)
     setAnswers(answers.map((a, i) => (i === index ? value : a)))
   }
   return h(
@@ -123,21 +127,32 @@ function AnswerForm({ n, j, item, close }: { n: Nav; j: Job; item: Interaction; 
       )
     }),
     fine(t('work.approval')),
+    fields([t('w8.request'), requestId.current]),
+    uncertain && message(t('w8.uncertain'), true),
     box(
       'flow dw-tail',
       button('cancel-answer', t('cancel'), close, 'flat', undefined, !!n.busy),
       button(
-        'answer',
-        t('work.submit'),
+        uncertain ? 'answer-retry' : 'answer',
+        uncertain ? t('w8.retry') : t('work.submit'),
         async () => {
-          await n.run('question.answer', {
-            ...scope(n.current),
-            jobId: j.jobId,
-            interactionId: item.interactionId,
-            requestId: requestId.current,
-            answers,
-          })
-          close()
+          if (sending.current) return
+          sending.current = true
+          try {
+            const result = await n.run('question.answer', {
+              ...scope(n.current),
+              jobId: j.jobId,
+              interactionId: item.interactionId,
+              requestId: requestId.current,
+              answers,
+            })
+            if (result?.accepted === true && result.requestId === requestId.current) close()
+            else mark(true)
+          } catch {
+            mark(true)
+          } finally {
+            sending.current = false
+          }
         },
         'primary',
         undefined,
@@ -149,7 +164,9 @@ function AnswerForm({ n, j, item, close }: { n: Nav; j: Job; item: Interaction; 
 
 function Attention({ n, j }: { n: Nav; j: Job }) {
   const [answer, set] = useState<Interaction | undefined>(undefined)
-  const item = j.interactions.find((i) => i.interactionId && i.questions?.length) ?? j.interactions[0]
+  const item =
+    j.interactions.find((i) => i.kind === 'question' && i.interactionId && i.questions?.length) ??
+    j.interactions[0]
   return box(
     'impact warn',
     icon('info', 18),
@@ -158,7 +175,7 @@ function Attention({ n, j }: { n: Nav; j: Job }) {
       h('span', null, text(item?.questions?.[0]?.question || j.reason, 500) || t('work.checkSession')),
       box(
         'flow',
-        item?.interactionId && item.questions?.length
+        item?.kind === 'question' && item.interactionId && item.questions?.length
           ? button('ask', t('work.answer'), () => set(item), 'primary')
           : h(Session, { n, j, label: t('work.handle') }),
       ),
@@ -171,15 +188,74 @@ export function toolRuns(j: Job) {
   if (!j.checks.length) return null
   return group(
     h('strong', null, t('work.tools')),
+    fine(t('w8.evidence')),
+    j.checksTruncated && fine(t('w8.checksOmitted')),
     ...j.checks.map((c, i) =>
       h(
         'div',
-        { className: 'dw-flow', key: i },
-        text(c.tool),
-        fine(c.isolated ? t('work.isolated') : '', t('work.exit', { code: c.exitCode })),
-        c.revision && fine(t('revision', { revision: text(c.revision) })),
+        { className: 'dw-column tight', key: i },
+        box(
+          'flow',
+          text(c.tool),
+          c.status === 'passed' && c.exitCode === 0
+            ? badge('completed', t(c.isolated ? 'w8.runPassed' : 'w8.passed'))
+            : c.status === 'failed'
+              ? badge('failed', t(c.isolated ? 'w8.runFailed' : 'w8.failed'))
+              : fine(t('w8.unknown')),
+          fine(c.isolated ? t('work.isolated') : '', t('work.exit', { code: c.exitCode })),
+        ),
+        fine(workEvidence(c, j.revision)),
+        !c.isolated &&
+          fields(
+            [
+              t('w8.execution'),
+              c.sourceRevision ?? (c.matchesDelivery === true ? t('unknown') : (c.revision ?? t('unknown'))),
+            ],
+            [t('w8.delivery'), j.revision ?? t('unknown')],
+          ),
       ),
     ),
+  )
+}
+
+export function chainLabel(j: Job) {
+  if (j.stage === 'withdrawn') return t('w8.withdrawn')
+  if (j.stage === 'queued') return t('w8.queue')
+  if (j.currentJobId !== j.jobId) return t('w8.previous')
+  return j.parentJobId ? t('w8.followup') : ''
+}
+
+export function chainDetails(n: Nav, j: Job) {
+  if (!j.parentJobId && j.currentJobId === j.jobId) return null
+  return group(
+    fields(
+      [t('w8.root'), j.rootJobId],
+      [t('w8.parent'), j.parentJobId],
+      [t('w8.after'), j.queuedAfter],
+      [j.currentArchived ? t('w8.currentArchived') : t('w8.current'), j.currentJobId],
+    ),
+    j.currentJobId !== j.jobId &&
+      box(
+        'flow',
+        button(
+          'locate-current',
+          t('w8.locate'),
+          () =>
+            n.change(
+              {
+                query: j.currentJobId,
+                selected: j.workId,
+                expanded: j.currentJobId,
+                filter: 'all',
+                cursors: [],
+                jobPages: [],
+              },
+              true,
+            ),
+          'link',
+        ),
+        copy(t('w8.copyCurrent'), j.currentJobId),
+      ),
   )
 }
 
@@ -190,6 +266,7 @@ function JobRow({ n, j }: { n: Nav; j: Job }) {
     spread(
       group(
         h('strong', null, text(j.title)),
+        chainLabel(j) && fine(chainLabel(j)),
         fine(text(j.reason || j.preview, 78) || date(j.updatedAt), j.archived ? t('archivedSuffix') : ''),
       ),
       box(
@@ -219,6 +296,7 @@ function JobRow({ n, j }: { n: Nav; j: Job }) {
             [t('updated'), date(j.updatedAt)],
             [t('work.resultRevision'), j.contentRevision],
           ),
+          chainDetails(n, j),
           toolRuns(j),
           j.preview &&
             group(fine(j.truncated ? t('work.excerpt') : t('work.preview')), box('preview', j.preview)),
@@ -258,7 +336,15 @@ function Detail({ n, row }: { n: Nav; row: Row }) {
     n.refresh,
   )
   if (!result.value) return pending(result)
-  const { work: w, items, decisions, nextCursor } = result.value
+  const {
+    work: w,
+    items,
+    decisions,
+    decisionsTruncated,
+    originalObjective,
+    originalSource,
+    nextCursor,
+  } = result.value
   const total = Math.max(w.expected ?? 0, w.rootCount)
   const progress = {
     done: w.completed,
@@ -325,10 +411,33 @@ function Detail({ n, row }: { n: Nav; row: Row }) {
       h('summary', null, t('work.decisions')),
       fields(
         [t('workId'), w.workId],
-        [t('objective'), text(w.objective, 400)],
+        [t('w8.objective'), originalObjective || w.objective],
+        [t('w8.source'), w.objectiveSource],
+        [t('w8.reference'), originalSource],
         [t('lastUpdated'), date(w.updatedAt)],
       ),
-      ...decisions.map((d, i) => h('p', { key: i }, text(d.kind), ' · ', text(d.text, 350))),
+      w.objectiveTruncated && !originalObjective && fine(t('w8.summary')),
+      decisionsTruncated && fine(t('w8.moreDecisions')),
+      ...decisions
+        .filter((d) => d.kind !== 'objective' || d.revision !== 1)
+        .map((d, i) =>
+          h(
+            'div',
+            { className: 'dw-line', key: i },
+            h(
+              'strong',
+              null,
+              d.kind === 'constraint'
+                ? t('w8.constraint')
+                : d.kind === 'rationale'
+                  ? t('w8.rationale')
+                  : t('objective'),
+            ),
+            box('preview', d.text),
+            fields([t('w8.source'), d.source], [t('w8.reference'), d.suppliedRef]),
+            fine(t('revision', { revision: d.revision })),
+          ),
+        ),
     ),
   )
 }
@@ -340,7 +449,10 @@ export function Work(n: Nav) {
   const stamp = useRef(n.current.workRevision)
   useEffect(() => {
     stamp.current = n.current.workRevision
-  }, [n.refresh])
+  }, [n.refresh, list])
+  useEffect(() => {
+    if (row && row.workId !== p.selected) n.change({ selected: row.workId })
+  }, [row?.workId, p.selected])
   return box(
     'split',
     box(
@@ -357,6 +469,8 @@ export function Work(n: Nav) {
         filter(n, {
           all: t('all'),
           attention: t('state.pending'),
+          missing: t('w8.missing'),
+          pending: t('w8.waiting'),
           running: t('work.running'),
           completed: t('work.completed'),
           failed: t('work.failed'),
@@ -392,6 +506,10 @@ export function Work(n: Nav) {
                 spread(h('strong', null, text(w.title)), icon('chevron', 14)),
                 fine(
                   workLabel(w),
+                  w.missing && w.group !== 'missing'
+                    ? ' · ' + t('work.outstanding', { count: w.missing })
+                    : '',
+                  w.queued ? ' · ' + t('w8.queuedCount', { count: w.queued }) : '',
                   w.archived ? t('archivedSuffix') : '',
                   ' · ',
                   t('tasks', { count: w.jobCount }),

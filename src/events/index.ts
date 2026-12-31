@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { permitsDns } from './google-doh.ts'
 import { Ledger, type Delivery } from './store.ts'
+import { platformReceipt } from './history.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { ProtocolError } from '@modelcontextprotocol/server'
 import {
@@ -16,6 +17,7 @@ import {
   type Target,
 } from './webhook.ts'
 import {
+  callbackError,
   definitions,
   invalid,
   parse,
@@ -208,12 +210,12 @@ export class Events {
           probes.last_error = undefined
           return result
         } catch (error) {
-          const reason =
-            error instanceof ProtocolError
-              ? (error.data as { reason?: string } | undefined)?.reason
-              : undefined
           probes.last_error =
-            reason ?? (error instanceof ProtocolError ? 'invalid_parameters' : 'unavailable')
+            error instanceof ProtocolError
+              ? error.code === -32015
+                ? callbackError((error.data as { reason?: string } | undefined)?.reason)
+                : 'invalid_parameters'
+              : 'unavailable'
           throw error
         }
       },
@@ -323,8 +325,13 @@ export class Events {
               : row.state
     const counts = db
       .prepare(
-        `SELECT status,count(*) AS n FROM dw_outbox o JOIN dw_subscriptions s ON s.id=o.subscription
-      WHERE s.owner=? AND s.kind IN (SELECT value FROM json_each(?)) GROUP BY status`,
+        `SELECT CASE WHEN o.status IN ('failed','pending','suppressed') THEN o.status
+              WHEN ${platformReceipt} THEN 'received'
+              ELSE 'unknown' END AS outcome,count(*) AS n
+       FROM dw_outbox o JOIN dw_subscriptions s ON s.id=o.subscription JOIN dw_events e ON e.id=o.event
+       WHERE s.owner=? AND s.owner=e.owner AND s.workspace=e.workspace AND s.work=e.work
+         AND (s.job='' OR s.job=e.job) AND s.kind=e.kind AND s.kind IN (SELECT value FROM json_each(?))
+       GROUP BY outcome`,
       )
       .all(owner, publishedKindsJson)
     const pending = db
@@ -340,7 +347,7 @@ export class Events {
       ).length,
       probe: { ...this.#probes.get(owner) },
       oldest_pending: pending?.oldest ? new Date(Number(pending.oldest)).toISOString() : null,
-      delivery: Object.fromEntries(counts.map((c) => [c.status, c.n])),
+      delivery: Object.fromEntries(counts.map((c) => [c.outcome, c.n])),
     }
   }
 

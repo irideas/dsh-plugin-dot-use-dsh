@@ -29,7 +29,7 @@ Under Dot connections select the original connection. Find the title or ID in Wo
 
 Ask “Give the full original table to another DSH session for review. Select two entries and quote each exactly.” No manual copying is needed.
 
-In a 0.5 test, ChatGPT Dots obtained a URI from `harness_read_result` and supplied its revision and purpose via `harness_start_task.inputs`. The verified text matched byte for byte without a separate `resources/read` call. Other chats may summarize. Check the first message's references for source, revision and exact text. See [input limits](../../specs/v0.7/protocol.en.md#references).
+In a 0.5 test, ChatGPT Dots obtained a URI from `harness_read_result` and supplied its revision and purpose via `harness_start_task.inputs`. The verified text matched byte for byte without a separate `resources/read` call. Other chats may summarize. Check the first message's references for source, revision and exact text. See [input limits](../../specs/v0.8/protocol.en.md#references).
 
 <a id="delivery"></a>
 

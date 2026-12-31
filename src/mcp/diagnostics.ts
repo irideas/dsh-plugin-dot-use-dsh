@@ -1,7 +1,7 @@
 import { channel } from 'node:diagnostics_channel'
 import type { AuditRecorder } from '../audit/store.ts'
 import type { AuthChannel } from '../audit/metadata.ts'
-import { published } from '../events/protocol.ts'
+import { callbackError, published } from '../events/protocol.ts'
 import { toolNames } from './catalog.ts'
 import type { Data } from '../types.ts'
 
@@ -93,6 +93,9 @@ export function observe(
       .filter((k) => typeof data[k] === 'string' && /^[0-9A-Za-z_.:-]{1,256}$/.test(data[k]))
       .map((k) => [k, data[k]]),
   )
+  const endpointFailure =
+    (request.method === 'events/subscribe' || request.method === 'events/unsubscribe') &&
+    message.error?.code === -32015
   const info = {
     started,
     method: request.method,
@@ -100,7 +103,11 @@ export function observe(
     event,
     status,
     bytes: Buffer.byteLength(content),
-    code: codes.has(data.code) ? data.code : undefined,
+    code: endpointFailure
+      ? callbackError(message.error.data?.reason)
+      : codes.has(data.code)
+        ? data.code
+        : undefined,
     isError: !!(message.error || result?.isError || status >= 400),
     rpcCode: Number.isSafeInteger(message.error?.code) ? message.error.code : undefined,
     ids,

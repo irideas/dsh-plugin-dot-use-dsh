@@ -4,6 +4,12 @@
 
 [Setup](getting-started.en.md) · [Tunnel](openai/create-tunnel.en.md) · [Runtime key](openai/create-runtime-key.en.md) · [ChatGPT](openai/configure-chatgpt.en.md)
 
+Select a connection and open **Diagnostics → Technical details and diagnostic summary**. Check versions, scope, client verification time, manual checks and subscriptions. Expand the tool list for exact names. If a call failed, inspect its error and suggested action in the call history. Check connection names and environment details before sharing the summary.
+
+![Technical details and available tools](screenshots/diagnostics.en.png)
+
+Use **Settings → Edit connection → Refresh workspace list** to keep your draft. Newly discovered workspaces stay outside manual selections until you add them. If the limit is exceeded, review the original scope and narrow the selection before saving.
+
 ## Managed connections
 
 Connecting immediately, manually or at startup prepares the official [tunnel-client v0.0.23](https://github.com/openai/tunnel-client/releases/tag/v0.0.23) on the DSH host. Initial download requires GitHub Releases, `/usr/bin/curl` and `/usr/bin/unzip`. The plugin selects the OS and CPU archive and verifies pinned ZIP and executable SHA-256 digests before reuse.
@@ -23,7 +29,7 @@ Temporary keys and internal tokens live under private per-process directories in
 
 ## Locate failures
 
-Select the connection under **Dot connections**. Check Diagnostics for connection state, latest actual call and actionable errors. A manual check reads tunnel information. Call `harness_list_workspaces` from ChatGPT Dots and match time and scope.
+Select the connection under **Dot connections**. Check Diagnostics for connection state, latest actual call and actionable errors. A manual check verifies the client, downloads it if needed, runs local diagnostics and looks up the tunnel. Call `harness_list_workspaces` from ChatGPT Dots and match time and scope.
 
 | Observation | Establishes | Check next |
 |---|---|---|
@@ -41,6 +47,8 @@ See [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp
 <a id="notifications"></a>
 
 ## Completion notifications
+
+Notifications initially lists subscribable events. **Execution history** shows internal progress. Inspect each event, delivery and receipt. **Back to previous view** restores the filter. A subscription may start after completion. For catch-up, inspect the subscription at enqueue time. Current state cannot supply missing historical evidence.
 
 Tool requests arrive through the tunnel. Notifications require client subscriptions and a separate [HTTPS callback](https://developers.openai.com/plugins/build/mcp-events) from DSH. Default managed mode allows only `connectors.api.openai.com`. Policy, client support and network access affect delivery.
 
@@ -69,7 +77,7 @@ Leave the fixture running and open Bash in the same checkout. Provide only the p
 ```bash
 read -r -p 'MCP port: ' PORT
 read -r -p 'Absolute tokenFile path: ' MCP_TOKEN_FILE
-CLIENT_DIR="$(mktemp -d)/client"
+CLIENT_DIR="$(cd "$(mktemp -d)" && pwd -P)/client"
 node scripts/tunnel-download.mjs "$CLIENT_DIR"
 CLIENT="$CLIENT_DIR/tunnel-client"
 DOT_USE_DSH_TEST_TUNNEL_CLIENT="$CLIENT" node --test test/integration/{tunnel,installer,managed-tunnel}.test.ts

@@ -1,6 +1,16 @@
 import { t } from './locale.ts'
 import type { Audit, ConnectionDetail, Page } from '../src/admin/panel-types.ts'
-import { errorMessage, stateName, text } from './model.ts'
+import {
+  callOutcome,
+  connectionLabel,
+  diagnosticSummary,
+  errorMessage,
+  recoveryHint,
+  retryDownload,
+  scopeWarning,
+  text,
+  toolTitle,
+} from './model.ts'
 import { toolIssue } from './records.ts'
 import { filter, pages, request, scope, type Nav } from './navigation.ts'
 import {
@@ -22,6 +32,11 @@ import {
   badge,
   timestamp,
 } from './ui.ts'
+function toolName(tool: string) {
+  const label = toolTitle(tool)
+  return label ? label + ' · ' + tool : text(tool)
+}
+
 function Calls({ n }: { n: Nav }) {
   const result = useLoad<Page<Audit>>(n.call, 'audit.page', request(n), n.refresh)
   const data = result.value
@@ -50,6 +65,7 @@ function Calls({ n }: { n: Nav }) {
             const id = String(a.id)
             const open = n.page.selected === id
             const issue = toolIssue(a.code)
+            const reference = a.workId ?? a.jobId ?? a.sessionId
             return h(
               'div',
               { className: 'dw-bundle', key: id },
@@ -62,13 +78,18 @@ function Calls({ n }: { n: Nav }) {
                   onClick: () => n.change({ selected: open ? undefined : id }),
                 },
                 group(
-                  h('strong', null, text(a.tool), a.event ? ' · ' + text(a.event) : ''),
-                  fine(timestamp(a.at), ' · HTTP ', a.status, ' · ', a.duration, ' ms'),
+                  h('strong', null, toolName(a.tool), a.event ? ' · ' + text(a.event) : ''),
+                  fine(
+                    timestamp(a.at),
+                    ' · HTTP ',
+                    a.status,
+                    ' · ',
+                    a.duration,
+                    ' ms',
+                    a.failed && issue ? ' · ' + issue[0] : '',
+                  ),
                 ),
-                badge(
-                  a.failed ? 'failed' : 'success',
-                  a.failed ? (issue?.[0] ?? t('calls.error')) : t('state.success'),
-                ),
+                badge(a.failed ? 'failed' : 'success', callOutcome(a)),
                 icon('chevron', 15),
               ),
               open
@@ -76,7 +97,15 @@ function Calls({ n }: { n: Nav }) {
                     fields(
                       [t('calls.id'), id],
                       ['HTTP', a.status],
-                      [t('calls.toolError'), a.failed ? (a.code ?? t('calls.noCode')) : undefined],
+                      [
+                        t('diag8.channel'),
+                        a.channel === 'internal'
+                          ? 'X-Internal-Auth'
+                          : a.channel === 'bearer'
+                            ? 'Bearer'
+                            : t('unknown'),
+                      ],
+                      [t('diag8.code'), a.failed ? text(a.code) || t('calls.noCode') : undefined],
                       [t('calls.rpcError'), a.rpcCode],
                       [t('taskId'), a.jobId],
                       [t('workId'), a.workId],
@@ -89,7 +118,13 @@ function Calls({ n }: { n: Nav }) {
                       [t('calls.more'), a.more || a.truncated ? t('calls.unread') : undefined],
                       [t('calls.prior'), a.priorWriteErrors],
                     ),
-                    a.failed ? message(issue?.[1] ?? t('calls.check'), true) : null,
+                    a.failed ? message(issue?.[1] ?? recoveryHint(a), true) : null,
+                    reference
+                      ? box(
+                          'flow',
+                          button('audit-work', t('diag8.related'), () => n.go('work', reference), 'link'),
+                        )
+                      : null,
                   )
                 : null,
             )
@@ -107,32 +142,34 @@ export function Diagnostics(n: Nav) {
   const c = snap.connection
   const d = snap.diagnostics
   const check = c.check
-  const problem = n.current.status.code ?? check?.code
+  const status = n.current.status
   const last = d?.lastSuccess
-  const summary = [
-    t('panel') + ' · ' + text(c.name),
-    t('diagnostics.plugin', { version: snap.version }) +
-      ' · ' +
-      snap.platform +
-      ' · tunnel-client ' +
-      snap.clientVersion,
-    stateName(n.current.status.state),
-    check ? (check.ok ? t('diagnostics.passed') : t('diagnostics.failed')) + ' · ' + timestamp(check.at) : '',
-    last ? text(last.tool) + ' · ' + timestamp(last.at) : '',
-    problem ? errorMessage(problem) : '',
-    d?.lastFailure?.code ?? '',
-  ]
-    .filter(Boolean)
-    .join('\n')
+  const failure = d?.lastFailure
+  const summary = diagnosticSummary(snap, c)
+  const manualError = check?.code && check.code !== status.code ? errorMessage(check.code) : ''
+  const retry = retryDownload(c)
   return section(
     spread(
       title(t('diagnostics.heading')),
       box(
         'flow',
-        copy(t('diagnostics.copy'), summary),
+        retry && c.enabled
+          ? button(
+              'retry-download',
+              t('diag8.downloadConnect'),
+              () => n.run('connection.connect', scope(c)),
+              '',
+              'reload',
+              !!n.busy,
+            )
+          : null,
         button(
-          'check',
-          n.busy === 'connection.check' ? t('diagnostics.checking') : t('diagnostics.check'),
+          retry && !c.enabled ? 'retry-download' : 'check',
+          n.busy === 'connection.check'
+            ? t('diagnostics.checking')
+            : retry && !c.enabled
+              ? t('diag8.downloadCheck')
+              : t('diagnostics.check'),
           () => n.run('connection.check', scope(n.current)),
           'primary',
           undefined,
@@ -141,19 +178,72 @@ export function Diagnostics(n: Nav) {
       ),
     ),
     spread(
-      group(h('strong', null, text(c.name)), fine(t('diagnostics.notice'))),
-      badge(n.current.status.state),
+      group(h('strong', null, connectionLabel(n.current)), fine(t('diagnostics.notice'))),
+      badge(status.state),
     ),
-    problem ? message(errorMessage(problem), true) : null,
-    check
-      ? fine(timestamp(check.at), ' · ', check.ok ? t('diagnostics.ok') : t('diagnostics.failure'))
-      : null,
-    !c.hasKey ? message(t('diagnostics.key'), true) : null,
-    last
-      ? fine(t('diagnostics.last'), ' · ', text(last.tool), ' · ', timestamp(last.at))
-      : !snap.auditDisabled && !d?.auditUnavailable
-        ? fine(t('diagnostics.test'))
+    group(
+      status.code ? message(errorMessage(status.code), true) : null,
+      message(scopeWarning(n.current), true),
+      !c.hasKey
+        ? message(c.keyUnavailable ? t('error.CREDENTIAL_UNAVAILABLE') : t('diagnostics.key'), true)
         : null,
+      fine(
+        t('diag8.manual'),
+        ' · ',
+        check
+          ? [timestamp(check.at), check.ok ? t('diagnostics.ok') : t('diagnostics.failure'), manualError]
+              .filter(Boolean)
+              .join(' · ')
+          : t('noRecord'),
+      ),
+      last ? fine(t('diagnostics.last'), ' · ', toolName(last.tool), ' · ', timestamp(last.at)) : null,
+      failure
+        ? fine(
+            t('diag8.lastFailure'),
+            ' · ',
+            toolName(failure.tool),
+            ' · HTTP ',
+            failure.status,
+            ' · ',
+            callOutcome(failure),
+            ' · ',
+            timestamp(failure.at),
+            ' · ',
+            toolIssue(failure.code)?.[1] ?? recoveryHint(failure),
+          )
+        : null,
+      fine(t('diag8.evidence')),
+      !last && !snap.auditDisabled && d && !d.auditUnavailable
+        ? fine(t(status.state === 'ready' ? 'diagnostics.test' : 'diag8.connectFirst'))
+        : null,
+    ),
+    h(
+      'details',
+      { className: 'dw-rule', 'data-diagnostics': '' },
+      h('summary', null, t('diag8.technical')),
+      section(
+        spread(fine(t('diag8.safe')), copy(t('diagnostics.copy'), summary)),
+        h('pre', { 'data-diagnostic-summary': '' }, summary),
+        c.capabilities?.length
+          ? h(
+              'details',
+              { 'data-capabilities': '' },
+              h('summary', null, t('diag8.capabilities', { count: c.capabilities.length })),
+              group(
+                fine(t('diag8.catalog')),
+                ...c.capabilities.map(({ name, readOnly }) =>
+                  h(
+                    'div',
+                    { key: name, className: 'dw-row' },
+                    box('fill', toolName(name)),
+                    fine(t(readOnly ? 'diag8.readOnly' : 'diag8.write')),
+                  ),
+                ),
+              ),
+            )
+          : null,
+      ),
+    ),
     box(
       'flow',
       button('events', t('diagnostics.events'), () => n.go('events'), 'link'),
@@ -161,7 +251,7 @@ export function Diagnostics(n: Nav) {
     ),
     snap.auditDisabled
       ? fine(t('error.AUDIT_DISABLED'))
-      : d?.auditUnavailable
+      : !d || d.auditUnavailable
         ? message(t('diagnostics.audit'), true)
         : h(Calls, { n }),
   )

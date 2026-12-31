@@ -173,7 +173,8 @@ test('filters follow the work phase and keep archived execution facts', (t) => {
     seq: 3,
     checks: [{ source: 'tool', tool: 'shell', exit_code: 2, isolated: true, seq: 2 }],
   })
-  assert.equal(by('running')[0].phase, 'pending')
+  assert.equal(by('pending')[0].phase, 'pending')
+  assert.equal(by('running').length, 0)
   j.claim(second.job_id)
   assert.equal(by('running')[0].phase, 'running')
   j.observe(second.job_id, { status: 'cancelled', seq: 2 })
@@ -197,8 +198,9 @@ test('filters follow the work phase and keep archived execution facts', (t) => {
   const missing = submit('planned', { expected_jobs: 2 })
   j.claim(missing.job_id)
   j.observe(missing.job_id, { status: 'completed', seq: 2 })
-  assert.equal(by('running')[0].phase, 'pending')
-  assert.equal(by('running')[0].groupFinished, false)
+  assert.equal(by('missing')[0].phase, 'pending')
+  assert.equal(by('missing')[0].groupFinished, false)
+  assert.equal(by('running').length, 0)
   for (const status of ['completed', 'failed', 'waiting_input', 'needs_check'] as const) {
     const job = submit(status)
     j.claim(job.job_id)
@@ -232,7 +234,11 @@ test('filters follow the work phase and keep archived execution facts', (t) => {
     )
     .run(first.job_id)
   const events = history('events.page', { jobId: first.job_id }).events().items
-  assert.ok(events.some((e) => e.event === 'work.accepted'))
+  assert.ok(!events.some((e) => e.event === 'work.accepted'))
+  const progress = history('events.page', { jobId: first.job_id, filter: 'history' }).events().items
+  assert.ok(progress.some((e) => e.event === 'work.accepted'))
+  assert.ok(progress.every((e) => e.internal && !e.deliveries.length && !e.receipts.length))
+  assert.ok(!progress.some((e) => e.event === 'work.completed' || e.event === 'obsolete.event'))
   assert.ok(events.some((e) => e.event === 'work.completed'))
   assert.ok(!events.some((e) => e.event === 'obsolete.event'))
 })

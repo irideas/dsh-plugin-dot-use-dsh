@@ -1,10 +1,10 @@
-# 04 · 0.7 delivery and acceptance
+# 04 · 0.8 delivery and acceptance
 
 [中文](04-delivery.md) · English
 
 [Project](../README.en.md) · [Tools](03-contracts.en.md) · [Deployment](05-operations.en.md) · [Backlog](backlog.en.md)
 
-Ship one `dot-use-dsh` 0.7.0 DSH Web package with license, verification, configuration, illustrated setup and test guides. Keep lockfile and tests in source. Users create, install and authorize one ChatGPT plugin per tunnel ID. Roll back with matching package and snapshot.
+Ship one `dot-use-dsh` 0.8.0 DSH Web package with license, verification, configuration, illustrated setup and test guides. Keep lockfile and tests in source. Users create, install and authorize one ChatGPT plugin per tunnel ID. Roll back with matching package and snapshot.
 
 These criteria require separate evidence. The baseline covers 24 tools, seven published event types and 20 scenarios. Multiple tunnels, long answers and audit extend those scenarios.
 
@@ -81,9 +81,9 @@ Record date, zone, commit, package digest, versions, fixture, client, model type
 
 For A05, A14, A17, A19 and A20 reconstruct three independent results over 100 KiB each at one revision. Test endings, both directions, follow-up, restart, RPC and turn mismatches, invisible messages, missing or changed revisions, repeated matches, scope and revocation. Match actual client ranges against audit. Failed and duplicate responses cannot fill gaps. Preserve source, tool, ranges, ending and gaps separately from discovery and visible replies.
 
-## 0.7 regression
+## 0.8 regression
 
-- Follow [management checks](../docs/acceptance.en.md#07-management-regression). Verify language, four startup combinations, save behavior, process continuity, migration and restart after manual disconnection. Separate tunnel metadata from real calls. Omit unknown display and absent acknowledgements.
+- Follow [management checks](../docs/acceptance.en.md#08-management-regression). Verify language, four startup combinations, save behavior, process continuity, migration and restart after manual disconnection. Separate tunnel metadata from real calls. Omit unknown display and absent acknowledgements.
 - Normal completion survives missing or failed tests. Only observed checks appear. Delivery reads preserve revision and phase.
 - Verify group completion with unspecified, unmet, met and exceeded totals. Count failures and cancellations. Follow-ups replace current results. Queue withdrawal preserves prior work.
 - Rebuild isolated old records. Archive, restore and restart without dispatch or terminal notifications. Check tools and seven event payloads.

@@ -41,7 +41,10 @@ test('work labels distinguish execution outcomes and incomplete plans', () => {
   assert.equal(workLabel({ ...single, phase: 'cancelled', cancelled: 1 }), '已取消')
   assert.equal(workLabel({ ...single, phase: 'waiting_input' }), '等待处理')
   assert.equal(workLabel({ ...single, phase: 'needs_check' }), '执行状态未知')
-  assert.equal(workLabel({ ...single, phase: 'pending' }), '进行中')
+  assert.equal(workLabel({ ...single, phase: 'pending' }), '待启动')
+  assert.equal(workLabel({ ...single, phase: 'pending', missing: 1 }), '计划未派齐')
+  assert.equal(workLabel({ ...single, phase: 'pending', missing: 1, pending: 1 }), '待启动')
+  assert.equal(workLabel({ ...single, phase: 'pending', queued: 1 }), '排队续做')
   assert.equal(workLabel({ ...single, phase: 'running' }), '进行中')
   const mixed = { rootCount: 3, completed: 1, failed: 1, cancelled: 1, finished: 3 }
   assert.equal(workLabel({ ...mixed, phase: 'failed' }), '部分失败（1 项）')
@@ -49,6 +52,7 @@ test('work labels distinguish execution outcomes and incomplete plans', () => {
   assert.equal(workCounts(mixed), '已登记 3 项 · 已结束 3 / 3 · 完成 1 项 · 失败 1 项 · 取消 1 项')
   assert.match(workCounts({ ...mixed, expected: 5 }), /待登记 2 项 · 已结束 3 \/ 5/)
   assert.equal(workCounts({ ...mixed, expected: 2 }), workCounts(mixed))
+  assert.match(workCounts({ ...mixed, queued: 2, pending: 1 }), /待启动 1 项 · 排队续做 2 项/)
 })
 
 test('delivery distinguishes waiting, expiry, retries and platform acknowledgment', () => {

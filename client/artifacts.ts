@@ -2,8 +2,8 @@ import { t } from './locale.ts'
 import type { Artifact, ArtifactRead, Job, Page, Work, WorkDetail } from '../src/admin/panel-types.ts'
 import { date, text } from './model.ts'
 import { pager, pages, request, scope, type Nav } from './navigation.ts'
-import { workLabel } from './records.ts'
-import { toolRuns } from './work.ts'
+import { workLabel, workFullText, workCopyLimit } from './records.ts'
+import { chainDetails, chainLabel, toolRuns } from './work.ts'
 import {
   h,
   box,
@@ -20,6 +20,8 @@ import {
   spread,
   title,
   useLoad,
+  useRef,
+  useEffect,
   useState,
   badge,
 } from './ui.ts'
@@ -38,6 +40,52 @@ function offsetPager(stack: number[], next: number | undefined, change: (stack: 
     stack.map(String),
     next != null && next > (stack.at(-1) ?? 0) ? String(next) : undefined,
     (values) => change(values.map(Number)),
+  )
+}
+function CopyFull({ n, item, total }: { n: Nav; item: Artifact; total: number }) {
+  const controller = useRef<AbortController | null>(null)
+  const [state, change] = useState<'' | 'copied' | 'copyFailed' | 'w8.copying' | 'w8.incomplete'>('')
+  useEffect(() => () => controller.current?.abort(), [])
+  if (total > workCopyLimit) return fine(t('w8.limit'))
+  async function copyFull() {
+    if (controller.current) return
+    const current = new AbortController()
+    controller.current = current
+    change('w8.copying')
+    try {
+      const value = await workFullText(
+        item,
+        total,
+        (offset) =>
+          n.call(
+            'artifact.read',
+            {
+              ...scope(n.current),
+              jobId: item.jobId,
+              artifactId: item.artifactId,
+              artifactRevision: item.revision,
+              offset,
+            },
+            current.signal,
+          ),
+        current.signal,
+      )
+      if (current.signal.aborted) return
+      try {
+        await navigator.clipboard.writeText(value)
+        change('copied')
+      } catch {
+        change('copyFailed')
+      }
+    } catch {
+      if (!current.signal.aborted) change('w8.incomplete')
+    } finally {
+      controller.current = null
+    }
+  }
+  return group(
+    button('copy-complete', t('w8.all'), copyFull, '', 'copy', state === 'w8.copying'),
+    state && message(t(state), state === 'copyFailed' || state === 'w8.incomplete'),
   )
 }
 function Reader({ n, j, item, close }: { n: Nav; j: Job; item: Artifact | Change; close: () => void }) {
@@ -76,7 +124,20 @@ function Reader({ n, j, item, close }: { n: Nav; j: Job; item: Artifact | Change
         ? message(t('artifact.summaryOnly'))
         : group(
             page.stale ? message(t('artifact.stale')) : null,
-            spread(fine(range), copy(t(diff ? 'artifact.copyDiff' : 'artifact.copyText'), page.text)),
+            spread(
+              fine(range),
+              box(
+                'flow',
+                h(
+                  'span',
+                  { key: offset },
+                  copy(t(diff ? 'artifact.copyDiff' : 'artifact.copyText'), page.text),
+                ),
+                !diff && page.total !== undefined && (page.start || page.nextOffset)
+                  ? h(CopyFull, { n, item, total: page.total })
+                  : null,
+              ),
+            ),
             h('pre', { key: offset, tabIndex: 0 }, page.text),
             page.truncated && page.nextOffset === undefined ? fine(t('artifact.truncated')) : null,
             offsetPager(stack, page.nextOffset, turn),
@@ -102,6 +163,7 @@ function Evidence({ n, j }: { n: Nav; j: Job }) {
     n.refresh,
   )
   return section(
+    chainDetails(n, j),
     toolRuns(j),
     review.value
       ? group(
@@ -177,7 +239,11 @@ function Bundle({ n, row }: { n: Nav; row: Work }) {
         'div',
         { className: 'dw-line', key: j.jobId },
         spread(
-          group(h('strong', null, text(j.title)), fine(j.jobId, j.archived ? t('archivedSuffix') : '')),
+          group(
+            h('strong', null, text(j.title)),
+            chainLabel(j) && fine(chainLabel(j)),
+            fine(j.jobId, j.archived ? t('archivedSuffix') : ''),
+          ),
           box(
             'flow',
             badge(j.status),
@@ -237,7 +303,7 @@ export function Artifacts(n: Nav) {
                 badge(w.phase, workLabel(w)),
                 h('span', null, w.workId === selected ? '−' : '＋'),
               ),
-              w.workId === selected ? h(Bundle, { n, row: w }) : null,
+              w.workId === selected ? h(Bundle, { key: n.page.query, n, row: w }) : null,
             ),
           ),
           !data.items.length ? fine(t('artifact.empty')) : null,

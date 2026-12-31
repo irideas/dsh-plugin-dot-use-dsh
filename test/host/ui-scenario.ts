@@ -116,6 +116,15 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
   await input('tunnelId').fill('tunnel_isolatedfixture01')
   await input('workspace').first().check()
   await capture('02-form')
+  await keyField.fill(key)
+  await control('refresh-workspaces').click()
+  await page.waitForFunction(() => document.querySelector('[data-action=refresh-workspaces]:enabled'))
+  assert.ok((await keyField.inputValue()) === key, 'Draft credential was cleared')
+  assert.equal(await input('workspace').first().isChecked(), true)
+  assert.equal(await input('name').inputValue(), name)
+  assert.equal(await input('tunnelId').inputValue(), 'tunnel_isolatedfixture01')
+  assert.equal(await input('autoStart').isChecked(), false)
+  assert.equal(await input('immediate').isChecked(), false)
   await input('workspace').first().uncheck()
   await keyField.fill(key)
   await control('save').click()
@@ -169,6 +178,25 @@ export async function exerciseUI(page: any, output: string, key: string, dshHome
   await panel.getByText(/连接已断开/).waitFor()
   await control('tab-diagnostics').click()
   await panel.getByText('调用记录', { exact: true }).waitFor()
+  const diagnostic = panel.locator('details[data-diagnostics]')
+  await diagnostic.locator('summary').first().click()
+  const summary = diagnostic.locator('pre[data-diagnostic-summary]')
+  await summary.waitFor()
+  assert.ok(!(await summary.innerText()).includes(key))
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await diagnostic.locator('button').first().click()
+  await page.waitForFunction(
+    async () =>
+      (await navigator.clipboard.readText()) ===
+      document.querySelector('[data-diagnostic-summary]')?.textContent,
+  )
+  await page.context().clearPermissions()
+  const tools = diagnostic.locator('details[data-capabilities]')
+  await tools.locator('summary').click()
+  await tools
+    .getByText(/harness_read_result/)
+    .first()
+    .waitFor()
   await capture('04-diagnostics')
   await exerciseRecords(page, panel, capture, dshHome, key, async (seed) => {
     await plugins(page)

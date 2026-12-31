@@ -92,3 +92,7 @@ console.log(page.revision, page.start_byte, page.end_byte, page.has_more)
 ## 互操作边界
 
 当前走自有持久工作记录，不声明通用 MCP Tasks、资源变更推送或直接向模型暴露订阅密钥。普通答疑交给原生 DSH 问题处理链，不能用于代批操作。客户端不展示资源或模板时，工具仍可独立使用。参见 [MCP Resources](https://modelcontextprotocol.io/specification/2026-07-28/server/resources)、[Prompts](https://modelcontextprotocol.io/specification/2026-07-28/server/prompts)、[ChatGPT UI](https://developers.openai.com/plugins/build/chatgpt-ui) 与 [OpenAI MCP Events](https://developers.openai.com/plugins/build/mcp-events)。
+
+### 核对订阅时间
+
+`deliveries[].at_match` 给出入队时的订阅状态与时间，无入队时按事件时刻查询。顶层的订阅信息描述当前状态。新增投递在入队事务中保存快照。缺失的旧证据为 `unknown` 或 `null`。平台接收需要 HTTP 2xx 和确认时间。多条客户端回执各自保留处理结果。

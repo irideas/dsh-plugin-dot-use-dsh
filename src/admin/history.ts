@@ -1,9 +1,9 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { auditScope, readAuditDb } from '../audit/store.ts'
-import { internal, published } from '../events/protocol.ts'
+import { internal, publishedKindsJson } from '../events/protocol.ts'
+import { deliveryEvidence, receipts } from '../events/evidence.ts'
 import { Fault, type Data } from '../types.ts'
-import { excerpt } from '../work/helpers.ts'
 import { sanitize } from '../redact.ts'
 import type { Runtime } from '../host/runtime.ts'
 import type { Audit, Diagnostics, Event, Job, Work, WorkDetail, Page } from './panel-types.ts'
@@ -18,12 +18,15 @@ const parameters = z.strictObject({
       'all',
       'attention',
       'running',
+      'pending',
+      'missing',
       'completed',
       'cancelled',
       'archived',
       'failed',
       'success',
       'samples',
+      'history',
     ])
     .default('all'),
   workId: ref.optional(),
@@ -35,9 +38,10 @@ const scope = 'w.connection_id=? AND w.workspace_id IN (SELECT value FROM json_e
 const groupSQL = `CASE
   WHEN h.payload->>'archived' THEN 'archived'
   WHEN h.payload->>'phase' IN ('needs_check','waiting_input') THEN 'attention'
-  WHEN h.payload->>'phase'='pending' THEN 'running'
+  WHEN h.payload->>'phase'='pending' AND h.payload->>'missing'>0
+    AND h.payload->>'pending'=0 AND h.payload->>'queued'=0 THEN 'missing'
   ELSE h.payload->>'phase' END`
-const eventKinds = JSON.stringify([...internal, ...Object.keys(published)])
+const internalKinds = JSON.stringify(internal)
 const utc = (time: unknown) => (typeof time === 'number' ? new Date(time).toISOString() : undefined)
 const now = () => new Date().toISOString()
 const signingKey = randomBytes(32)
@@ -60,8 +64,20 @@ export function activity(rt: Runtime) {
 }
 
 function jobView(j: Data): Job {
+  const checks = (j.checks ?? []).filter(
+    (c: Data) =>
+      c.type === 'evidence' &&
+      c.source === 'tool' &&
+      typeof c.tool === 'string' &&
+      Number.isInteger(c.exit_code),
+  )
   return sanitize({
     jobId: j.job_id,
+    rootJobId: j.root_job_id,
+    parentJobId: j.parent_job_id,
+    queuedAfter: j.queued_after,
+    currentJobId: j.current_job_id,
+    currentArchived: j.current_archived,
     workId: j.work_id,
     workspaceId: j.workspace_id,
     sessionId: j.session_id,
@@ -74,7 +90,7 @@ function jobView(j: Data): Job {
     archived: !!j.archived,
     revision: j.result?.revision,
     contentRevision: j.result?.content_revision,
-    preview: j.result?.text?.slice(0, 1800),
+    preview: j.result?.text?.slice(0, 1800).replace(/[\uD800-\uDBFF]$/, ''),
     truncated: j.result?.preview_truncated || j.result?.text?.length > 1800,
     interactions: (j.interactions ?? []).map((item: Data) => ({
       kind: item.kind,
@@ -89,21 +105,16 @@ function jobView(j: Data): Job {
         allowCustom: true,
       })),
     })),
-    checks: (j.checks ?? [])
-      .filter(
-        (c: Data) =>
-          c.type === 'evidence' &&
-          c.source === 'tool' &&
-          typeof c.tool === 'string' &&
-          Number.isInteger(c.exit_code),
-      )
-      .slice(-20)
-      .map((c: Data) => ({
-        tool: c.tool,
-        exitCode: c.exit_code,
-        revision: c.revision,
-        isolated: !!c.isolated,
-      })),
+    checksTruncated: checks.length > 20,
+    checks: checks.slice(-20).map((c: Data) => ({
+      tool: c.tool,
+      exitCode: c.exit_code,
+      revision: c.revision,
+      sourceRevision: c.source_revision,
+      status: c.status,
+      matchesDelivery: typeof c.matches_delivery === 'boolean' ? c.matches_delivery : undefined,
+      isolated: !!c.isolated,
+    })),
   })
 }
 
@@ -177,6 +188,11 @@ export class History {
       jobCount: Number(row.jobs),
       rootCount: w.root_count,
       expected: w.expected_jobs,
+      missing: w.missing,
+      pending: w.pending,
+      queued: w.queued,
+      objectiveSource: w.objective_source,
+      objectiveTruncated: w.objective_truncated,
       groupFinished: w.group_finished,
       archived: w.archived,
       finished: w.finished,
@@ -236,23 +252,43 @@ export class History {
     const { high, before, rank } = this.cursor
     const rows = db
       .prepare(
-        `SELECT data,rowid AS pos,max(rowid) OVER () AS high,
-       CASE WHEN ?!='' AND instr(lower(job_id||' '||coalesce(session_id,'')||' '||(data->>'title')),lower(?)) THEN 0
-       WHEN status IN ('waiting_input','needs_check') AND NOT coalesce(data->>'archived',0) THEN 1 ELSE 2 END AS rank
+        `SELECT job_id,rowid AS pos,max(rowid) OVER () AS high,
+       CASE WHEN job_id=? THEN 0 WHEN ?!='' AND instr(lower(job_id||' '||coalesce(session_id,'')||' '||(data->>'title')),lower(?)) THEN 1
+       WHEN status IN ('waiting_input','needs_check') AND NOT coalesce(data->>'archived',0) THEN 2 ELSE 3 END AS rank
        FROM jobs WHERE work_id=? AND rowid<=? AND (rank>? OR (rank=? AND rowid<?))
        ORDER BY rank,rowid DESC LIMIT ?`,
       )
-      .all(query, query, workId, high, rank, rank, before, limit + 1)
+      .all(query, query, query, workId, high, rank, rank, before, limit + 1)
+    const original = db
+      .prepare(
+        "SELECT text,supplied_ref FROM decisions WHERE work_id=? AND kind='objective' AND work_revision=1",
+      )
+      .get(workId)
+    const decisions = db
+      .prepare(
+        `SELECT kind,text,source_ref AS source,supplied_ref AS suppliedRef,work_revision AS revision
+       FROM decisions WHERE work_id=? ORDER BY work_revision DESC,rowid LIMIT 21`,
+      )
+      .all(workId)
     return {
-      ...this.page(rows, (r) => jobView(JSON.parse(r.data))),
+      ...this.page(rows, (r) => jobView(this.rt.journal.describe(this.rt.access, r.job_id))),
       work: this.work(row),
-      decisions: JSON.parse(String(row.payload)).decisions.map((d: Data) => ({
-        kind: d.kind,
-        text: excerpt(d.text, 350),
-      })),
+      originalObjective: original ? sanitize(String(original.text)) : undefined,
+      originalSource: original?.supplied_ref == null ? undefined : sanitize(String(original.supplied_ref)),
+      decisionsTruncated: decisions.length > 20,
+      decisions: sanitize(
+        decisions.slice(0, 20).map((d) => ({
+          kind: String(d.kind),
+          text: String(d.text),
+          source: String(d.source),
+          suppliedRef: d.suppliedRef == null ? undefined : String(d.suppliedRef),
+          revision: Number(d.revision),
+        })),
+      ),
     }
   }
   events() {
+    const execution = this.p.filter === 'history'
     const { query, limit, workId, jobId } = this.p
     const db = this.rt.journal.db
     const rows = db
@@ -267,7 +303,7 @@ export class History {
       )
       .all(
         ...this.args,
-        eventKinds,
+        execution ? internalKinds : publishedKindsJson,
         this.cursor.before,
         workId ?? null,
         workId ?? null,
@@ -277,16 +313,11 @@ export class History {
         query,
         limit + 1,
       )
-    const delivery =
-      db.prepare(`SELECT s.state,s.verified_at,s.activated_at,o.status,o.queued_at,o.sent_at,o.acknowledged_at,o.attempts,o.delivery_reason,o.last_error
-      FROM dw_outbox o JOIN dw_subscriptions s ON s.id=o.subscription WHERE s.owner=? AND s.workspace=? AND s.work=? AND (s.job='' OR s.job=?) AND o.event=?
-      ORDER BY o.queued_at DESC LIMIT 17`)
-    const received = db.prepare(
-      `SELECT outcome,handled_at FROM dw_receipts WHERE owner=? AND event_id=? AND job_id=? AND revision=? ORDER BY handled_at DESC LIMIT 1`,
-    )
+    const observed = Date.now()
     return this.page<Event>(rows, (r) => {
-      const instances = delivery.all(this.p.id, r.workspace, r.work, r.job, r.id) as Data[]
-      const receipt = received.get(this.p.id, r.id, r.job, r.revision)
+      const subject = { owner: this.p.id, workspace: r.workspace, work: r.work, job: r.job }
+      const deliveries = execution ? undefined : deliveryEvidence(db, subject, r, observed, 16)
+      const handled = execution ? undefined : receipts(db, subject, 16, r.id)
       return sanitize({
         eventId: r.id,
         event: r.kind,
@@ -297,25 +328,35 @@ export class History {
         title: r.title,
         occurred: utc(r.occurred)!,
         reportPolicy: r.policy,
-        truncated: instances.length > 16,
-        receipt: receipt ? { outcome: String(receipt.outcome), at: utc(receipt.handled_at)! } : undefined,
-        deliveries: instances.slice(0, 16).map((d) => ({
-          subscription: d.state,
-          status: d.status,
-          verified: utc(d.verified_at),
-          activated: utc(d.activated_at),
-          queued: utc(d.queued_at),
-          sent: utc(d.sent_at),
-          received: utc(d.acknowledged_at),
-          attempts: d.attempts,
-          catchUp: d.delivery_reason === 'catch_up',
-          error:
-            /^(?:http_[1-5]\d\d|no_longer_current|transport_error|timeout|proxy_failed|dns_failed|endpoint_rejected|queue_full)$/.test(
-              d.last_error,
-            )
-              ? d.last_error
-              : undefined,
-        })),
+        internal: execution,
+        truncated: !!(deliveries?.truncated || handled?.truncated),
+        moreReceipts: handled?.truncated,
+        moreDeliveries: deliveries?.truncated,
+        receipts:
+          handled?.items.map((item) => ({
+            outcome: item.outcome,
+            at: item.handled_at ?? undefined,
+          })) ?? [],
+        deliveries:
+          deliveries?.items.map((d) => ({
+            scope: d.scope,
+            subscription: d.at_match?.subscription ?? 'unknown',
+            currentSubscription: d.subscription,
+            status: d.status,
+            requested: d.at_match?.requested_at ?? undefined,
+            verified: d.at_match?.verified_at ?? undefined,
+            activated: d.at_match?.activated_at ?? undefined,
+            renewed: d.at_match?.renewed_at ?? undefined,
+            expires: d.at_match?.expires_at ?? undefined,
+            queued: d.queued_at ?? undefined,
+            sent: d.sent_at ?? undefined,
+            received: d.acknowledged_at ?? undefined,
+            attempts: d.attempts,
+            nextAttempt: d.next_attempt_at ?? undefined,
+            httpStatus: d.http_status ?? undefined,
+            catchUp: d.delivery_reason === 'catch_up',
+            error: d.last_error ?? undefined,
+          })) ?? [],
       })
     })
   }

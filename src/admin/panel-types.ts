@@ -3,6 +3,8 @@ export type Summary = {
   id: string
   name: string
   order: number
+  disambiguator?: string
+  scopeError?: string
   status: Status
   revision: string
   workspaceCount: number
@@ -29,6 +31,9 @@ export type Connection = Summary & {
   active: number
   subscriptions: number
   tools: number
+  capabilities?: { name: string; readOnly: boolean }[]
+  dispatchPaused?: boolean
+  targetDshVersion?: string
   check?: { at: string; ok: boolean; doctor: boolean; readable: boolean; code?: string }
 }
 export type Diagnostics = {
@@ -57,12 +62,17 @@ export type Work = {
   objective: string
   revision: number
   updatedAt: string
-  group: 'attention' | 'running' | 'completed' | 'failed' | 'cancelled' | 'archived'
+  group: 'attention' | 'missing' | 'pending' | 'running' | 'completed' | 'failed' | 'cancelled' | 'archived'
   phase: 'needs_check' | 'waiting_input' | 'running' | 'pending' | 'completed' | 'failed' | 'cancelled'
   archived: boolean
   jobCount: number
   rootCount: number
   expected?: number
+  missing: number
+  queued: number
+  pending: number
+  objectiveSource?: string
+  objectiveTruncated: boolean
   groupFinished: boolean
   finished: number
   completed: number
@@ -90,6 +100,11 @@ export type Interaction = {
 export type Answer = { id: string; selected: string[]; custom?: string }
 export type Job = {
   jobId: string
+  rootJobId: string
+  parentJobId?: string
+  queuedAfter?: string
+  currentJobId: string
+  currentArchived: boolean
   workId: string
   workspaceId: string
   sessionId?: string
@@ -105,9 +120,30 @@ export type Job = {
   preview?: string
   truncated?: boolean
   interactions: Interaction[]
-  checks: { tool: string; exitCode: number; revision?: string; isolated: boolean }[]
+  checksTruncated: boolean
+  checks: {
+    tool: string
+    exitCode: number
+    status?: string
+    revision?: string
+    sourceRevision?: string
+    matchesDelivery?: boolean
+    isolated: boolean
+  }[]
 }
-export type WorkDetail = Page<Job> & { work: Work; decisions: { kind: string; text: string }[] }
+export type WorkDetail = Page<Job> & {
+  work: Work
+  originalObjective?: string
+  originalSource?: string
+  decisionsTruncated: boolean
+  decisions: {
+    kind: string
+    text: string
+    source: string
+    suppliedRef?: string
+    revision: number
+  }[]
+}
 export type Artifact = {
   artifactId: string
   revision: string
@@ -137,8 +173,15 @@ export type ArtifactRead = {
   nextOffset?: number
 }
 export type Delivery = {
+  scope: string
   subscription: string
+  currentSubscription: string
   status: string
+  requested?: string
+  renewed?: string
+  expires?: string
+  nextAttempt?: string
+  httpStatus?: number
   verified?: string
   activated?: string
   queued?: string
@@ -159,7 +202,10 @@ export type Event = {
   occurred: string
   deliveries: Delivery[]
   truncated: boolean
-  receipt?: { outcome: string; at: string }
+  internal: boolean
+  moreReceipts?: boolean
+  moreDeliveries?: boolean
+  receipts: { outcome: string; at?: string }[]
   reportPolicy?: string
 }
 export type Audit = {

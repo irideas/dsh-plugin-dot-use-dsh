@@ -49,6 +49,8 @@ export function renderPanel(call: Call, sessions: Sessions) {
   const [list, setList] = useState<SummaryList | undefined>(undefined)
   const [id, setId] = useState<string | undefined>(undefined)
   const [view, setView] = useState<View>(initial)
+  const [origin, setOrigin] = useState<{ view: View; top: number } | undefined>(undefined)
+  const [syncError, setSyncError] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [guide, setGuide] = useState(false)
   const [editing, edit] = useState<Edit | undefined>(undefined)
@@ -69,6 +71,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
   const selected = view.tab
   const position = useRef(0)
   function choose(next?: string) {
+    setOrigin(undefined)
     active.current = next
     setId(next)
     remember(next)
@@ -86,6 +89,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
     try {
       const snapshot: SummaryList = await call('connections.summary', {}, abort.signal)
       if (abort.signal.aborted) return
+      setSyncError('')
       setList(snapshot)
       const has = (key?: string | null) => snapshot.connections.some((c) => c.id === key)
       for (const key of memory.current.keys()) if (!has(key)) memory.current.delete(key)
@@ -99,7 +103,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
         tell('notice.removed')
       }
     } catch (e) {
-      if (!abort.signal.aborted) fail({ code: errorCode(e) })
+      if (!abort.signal.aborted) setSyncError(errorMessage(errorCode(e)))
     } finally {
       if (summary.current === abort) summary.current = null
     }
@@ -109,7 +113,13 @@ export function renderPanel(call: Call, sessions: Sessions) {
     mounted.current = true
     void sync()
     const timer = setInterval(() => {
-      if (!document.hidden && !loading.current && !summary.current) void sync()
+      if (
+        !document.hidden &&
+        !loading.current &&
+        !summary.current &&
+        !document.querySelector('[data-dot-panel] .dw-editor, [data-dot-panel] dialog[open]')
+      )
+        void sync()
     }, 6000)
     return () => {
       mounted.current = false
@@ -187,6 +197,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
   }
   function go(to: Tab, query?: string) {
     leave(() => {
+      setOrigin(query !== undefined ? { view, top: scrolling.current?.scrollTop ?? 0 } : undefined)
       if (query !== undefined && to !== 'settings') {
         memory.current.get(id!)?.positions.set(to, 0)
         setView((v) => ({
@@ -200,6 +211,39 @@ export function renderPanel(call: Call, sessions: Sessions) {
         }))
       } else setView((v) => ({ ...v, tab: to }))
     })
+  }
+  function back() {
+    if (!origin || !id) return
+    memory.current.get(id)?.positions.set(origin.view.tab, origin.top)
+    setView(origin.view)
+    setOrigin(undefined)
+  }
+  async function refreshSpaces() {
+    if (loading.current || !editing) return
+    loading.current = true
+    work('workspaces')
+    fail(undefined)
+    const c = editing.snap.connection
+    try {
+      const data: ConnectionDetail = await call(
+        'connection.detail',
+        c ? { id: c.id, revision: c.revision } : {},
+        AbortSignal.timeout(15000),
+      )
+      if (mounted.current)
+        edit(
+          (current) =>
+            current && {
+              ...current,
+              snap: { ...current.snap, workspaces: data.workspaces, observedAt: data.observedAt },
+            },
+        )
+    } catch (e) {
+      if (mounted.current) fail({ code: errorCode(e) })
+    } finally {
+      loading.current = false
+      work('')
+    }
   }
   async function start(snap?: ConnectionDetail) {
     if (loading.current) return
@@ -223,7 +267,16 @@ export function renderPanel(call: Call, sessions: Sessions) {
     tell('')
     summary.current?.abort()
     try {
-      const result = await call(action, payload)
+      const result = await call(
+        action,
+        payload,
+        action === 'question.answer' ? AbortSignal.timeout(15000) : undefined,
+      )
+      if (
+        action === 'question.answer' &&
+        (result.accepted !== true || result.requestId !== payload.requestId)
+      )
+        return result
       if (!mounted.current) return
       if (action === 'connection.delete') {
         memory.current.delete(String(payload.id))
@@ -238,8 +291,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
       } else {
         await sync()
         if (action === 'task.archive') tell(payload.archived ? 'notice.archived' : 'notice.restored')
-        if (action === 'question.answer')
-          tell(result.applied ? 'notice.applied' : result.accepted ? 'notice.accepted' : 'notice.unconfirmed')
+        if (action === 'question.answer') tell(result.applied ? 'notice.applied' : 'notice.accepted')
       }
       setRefresh((v) => v + 1)
       return result
@@ -275,13 +327,14 @@ export function renderPanel(call: Call, sessions: Sessions) {
             dirty: () => edit({ ...editing, dirty: true }),
             close: () => leave(() => {}),
             submit,
+            refreshSpaces,
             busy,
             error,
             secret,
           }),
         ),
       )
-    if (!list) return error ? button('retry', t('reload'), reload) : fine(t('panel.loading'))
+    if (!list) return error || syncError ? button('retry', t('reload'), reload) : fine(t('panel.loading'))
     if (!current) {
       if (connections.length) return box('empty', title(t('panel.choose')), fine(t('panel.chooseHint')))
       return section(
@@ -333,7 +386,7 @@ export function renderPanel(call: Call, sessions: Sessions) {
   }
   return h(
     'section',
-    { 'data-dot-panel': '', 'data-dot-page': '' },
+    { 'data-dot-panel': '', 'data-dot-page': selected, 'aria-busy': !!busy },
     h('style', null, panelStyle),
     box(
       'head',
@@ -371,7 +424,15 @@ export function renderPanel(call: Call, sessions: Sessions) {
         'aria-label': guide ? t('panel.guide') : current ? text(current.name) : undefined,
         id: guide ? undefined : 'dw-connection-panel',
       },
-      box('panel', editing ? null : message(error, true), message(notice ? t(notice) : ''), content()),
+      box(
+        'panel',
+        !guide && !editing && origin
+          ? box('flow', button('back', t('panel.previous'), back, 'link', undefined, !!busy))
+          : null,
+        !guide && !editing ? message(error || syncError, true) : null,
+        message(notice ? t(notice) : ''),
+        content(),
+      ),
     ),
     discard
       ? h(

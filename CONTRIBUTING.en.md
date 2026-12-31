@@ -2,7 +2,7 @@
 
 [中文](CONTRIBUTING.md) · English
 
-Read the [product scope](specs/01-product.en.md) and [sample request](specs/v0.7/README.en.md). File a minimal reproduction in [Issues](https://github.com/irideas/dsh-plugin-dot-use-dsh/issues). Report authorization bypasses and data or credential leaks [privately](SECURITY.en.md).
+Read the [product scope](specs/01-product.en.md) and [sample request](specs/v0.8/README.en.md). File a minimal reproduction in [Issues](https://github.com/irideas/dsh-plugin-dot-use-dsh/issues). Report authorization bypasses and data or credential leaks [privately](SECURITY.en.md).
 
 ## Local checks
 

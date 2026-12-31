@@ -32,7 +32,7 @@ export function track(db: DatabaseSync, subscription: string, action: Action, no
     db.prepare('DELETE FROM dw_subscription_history WHERE seq<=?').run(Number(lastInsertRowid) - capacity)
 }
 
-function time(n: unknown) {
+export function time(n: unknown) {
   return typeof n === 'number' && Number.isSafeInteger(n) && Math.abs(n) <= 8640000000000000
     ? new Date(n).toISOString()
     : null
@@ -48,8 +48,29 @@ const errors = [
   'queue_full',
 ]
 
-const known = (value: unknown, choices: readonly string[]) =>
+export const known = (value: unknown, choices: readonly string[]) =>
   typeof value === 'string' && choices.includes(value) ? value : null
+
+export function deliveryError(error: unknown) {
+  return typeof error === 'string' && /^http_[1-5]\d\d$/.test(error) ? error : known(error, errors)
+}
+
+export const platformReceipt = `o.status='received' AND o.lastCode BETWEEN 200 AND 299
+  AND o.acknowledged_at BETWEEN -8640000000000000 AND 8640000000000000`
+
+export function deliveryStatus(row: Record<string, unknown>) {
+  if (
+    row.status === 'received' &&
+    !(
+      typeof row.lastCode === 'number' &&
+      row.lastCode >= 200 &&
+      row.lastCode < 300 &&
+      time(row.acknowledged_at)
+    )
+  )
+    return 'unknown'
+  return known(row.status, ['pending', 'failed', 'received', 'suppressed']) ?? 'unknown'
+}
 
 export function eventHistory(db: DatabaseSync, jobId: string, now = Date.now(), ownerFilter?: string) {
   if (!id.test(jobId)) throw new Error('Invalid job id')
@@ -62,7 +83,9 @@ export function eventHistory(db: DatabaseSync, jobId: string, now = Date.now(), 
   const scope = [owner, workspace, work, jobId]
   const outcomes = db
     .prepare(
-      `SELECT kind,occurred,EXISTS(SELECT 1 FROM dw_outbox WHERE event=e.id) AS queued,
+      `SELECT kind,occurred,EXISTS(SELECT 1 FROM dw_outbox o JOIN dw_subscriptions s ON o.subscription=s.id
+             WHERE o.event=e.id AND s.owner=e.owner AND s.workspace=e.workspace AND s.work=e.work
+               AND (s.job='' OR s.job=e.job) AND s.kind=e.kind) AS queued,
               (SELECT count(*) FROM dw_subscriptions s WHERE s.owner=e.owner AND s.workspace=e.workspace
                AND s.work=e.work AND (s.job='' OR s.job=e.job) AND s.kind=e.kind) AS matching
        FROM dw_events e WHERE owner=? AND workspace=? AND work=? AND job=?
@@ -116,17 +139,14 @@ export function eventHistory(db: DatabaseSync, jobId: string, now = Date.now(), 
         event: r.kind,
         occurred_at: time(r.occurred),
         reason: known(r.delivery_reason, ['live', 'catch_up']),
-        status: known(r.status, ['pending', 'failed', 'received', 'suppressed']),
+        status: deliveryStatus(r),
         attempts: r.attempts,
         http_status:
           typeof r.lastCode === 'number' && r.lastCode >= 100 && r.lastCode < 600 ? r.lastCode : null,
-        last_error:
-          typeof r.last_error === 'string' && /^http_[1-5]\d\d$/.test(r.last_error)
-            ? r.last_error
-            : known(r.last_error, errors),
+        last_error: deliveryError(r.last_error),
         queued_at: time(r.queued_at),
         sent_at: time(r.sent_at),
-        acknowledged_at: time(r.acknowledged_at),
+        acknowledged_at: deliveryStatus(r) === 'received' ? time(r.acknowledged_at) : null,
       })),
     truncated: subscriptions.length > 100 || deliveries.length > 100,
   }

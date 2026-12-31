@@ -49,7 +49,7 @@ for (const lang of ['zh', 'en']) {
   })
 
   test(lang + ' · the quick start parallel request is valid against the actual input schema', () => {
-    const guide = readFileSync(`specs/v0.7/README${ext}.md`, 'utf8')
+    const guide = readFileSync(`specs/v0.8/README${ext}.md`, 'utf8')
     const sample = JSON.parse(guide.split('```json')[1].split('```')[0])
     assert.equal(sample.name, 'harness_start_task')
     const { schema } = catalog.find(({ wire }) => wire.name === sample.name)!

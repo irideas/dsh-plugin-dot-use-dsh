@@ -1,6 +1,17 @@
 import { t } from './locale.ts'
 import type { ConnectionDetail } from '../src/admin/panel-types.ts'
-import { chosen, scopeLabel, engineeringAvailable, sourceName, text, type Draft } from './model.ts'
+import {
+  chosen,
+  connectionLabel,
+  credentialLabel,
+  retryDownload,
+  scopeLabel,
+  scopeWarning,
+  engineeringAvailable,
+  sourceName,
+  text,
+  type Draft,
+} from './model.ts'
 import { h, group, box, section, spread, fine, message, title, link, button, copy } from './ui.ts'
 export function Editor({
   snap,
@@ -12,6 +23,7 @@ export function Editor({
   error,
   secret,
   dirty,
+  refreshSpaces,
 }: {
   snap: ConnectionDetail
   d: Draft
@@ -22,6 +34,7 @@ export function Editor({
   error: string
   secret: { current: HTMLInputElement | null }
   dirty: () => void
+  refreshSpaces: () => void
 }) {
   const [immediate, setImmediate] = useState(true)
   const clearSecret = () => {
@@ -74,13 +87,14 @@ export function Editor({
     )
   const all = d.scope === 'all'
   const selected = chosen(d, snap.workspaces)
+  const overLimit = selected.length > 32
   const missing = d.workspaceIds.filter((id) => !snap.workspaces.some((w) => w.id === id))
   const allIds = snap.workspaces.map((w) => w.id)
   function chooseAll() {
     update({ scope: 'all', workspaceIds: allIds, includeFuture: false })
   }
   function toggle(id: string, checked: boolean) {
-    const ids = selected.map((w) => w.id).filter((v) => v !== id)
+    const ids = d.workspaceIds.filter((v) => v !== id)
     if (checked) ids.push(id)
     update({ scope: 'selected', includeFuture: false, workspaceIds: ids })
   }
@@ -97,7 +111,7 @@ export function Editor({
           type: 'checkbox',
           value: w.id,
           checked,
-          disabled: all,
+          disabled: all || (!checked && selected.length >= 32),
           onChange: () => toggle(w.id, !checked),
         }),
         group(h('span', null, text(w.name)), fine(text(w.path || w.id, 230))),
@@ -170,9 +184,11 @@ export function Editor({
           )
         : fine(t('editor.reference')),
       fine(
-        snap.key.configured
-          ? t('editor.detected', { source: sourceName(snap.key.source) })
-          : t('editor.noKey'),
+        snap.key.unavailable
+          ? t('error.CREDENTIAL_UNAVAILABLE')
+          : snap.key.configured
+            ? t('editor.detected', { source: sourceName(snap.key.source) })
+            : t('editor.noKey'),
       ),
     ),
     group(
@@ -181,7 +197,18 @@ export function Editor({
         { className: 'dw-rule' },
         spread(
           h('h4', null, t('editor.scope')),
-          fine(t('editor.selected', { count: selected.length, total: snap.workspaces.length })),
+          box(
+            'flow',
+            fine(t('editor.selected', { count: selected.length, total: snap.workspaces.length })),
+            button(
+              'refresh-workspaces',
+              busy === 'workspaces' ? t('loading') : t('diag8.reloadSpaces'),
+              refreshSpaces,
+              'flat',
+              'reload',
+              !!busy,
+            ),
+          ),
         ),
       ),
       box(
@@ -201,7 +228,10 @@ export function Editor({
           )
         : null,
       all && !d.includeFuture && selected.length < allIds.length
-        ? button('refresh-workspaces', t('editor.refresh'), chooseAll)
+        ? button('select-current', t('editor.refresh'), chooseAll)
+        : null,
+      overLimit || (selected.length === 32 && allIds.length > 32)
+        ? message(t('diag8.selectionLimit'), overLimit)
         : null,
       d.includeFuture ? fine(t('editor.futureNotice')) : null,
       controls.length ? box('list', ...controls) : fine(t('editor.noWorkspaces')),
@@ -284,7 +314,7 @@ export function Editor({
         () => submit(existing ? existing.enabled : immediate),
         'primary',
         undefined,
-        !!busy,
+        !!busy || overLimit,
       ),
     ),
   )
@@ -338,7 +368,10 @@ export function Settings(n: Nav & { edit: (snap: ConnectionDetail) => void }) {
     : t('settings.stopHint') + ' ' + (c.autoStart ? t('settings.reopen') : t('settings.manual'))
   return section(
     spread(
-      group(title(text(c.name)), fine(t('settings.info', { version: snap.version, count: c.tools }))),
+      group(
+        title(connectionLabel(n.current)),
+        fine(t('settings.info', { version: snap.version, count: c.tools })),
+      ),
       box(
         'flow',
         badge(status.state),
@@ -346,37 +379,29 @@ export function Settings(n: Nav & { edit: (snap: ConnectionDetail) => void }) {
       ),
     ),
     status.code ? message(errorMessage(status.code), true) : null,
+    message(scopeWarning(n.current), true),
     fields(
       ['Tunnel ID', c.tunnelId],
-      [
-        t('editor.credentials'),
-        (c.source === 'dedicated' ? t('settings.key') : t('settings.reference')) +
-          ' · ' +
-          (c.hasKey
-            ? t('settings.configured')
-            : c.keyUnavailable
-              ? t('settings.unknownKey')
-              : t('settings.missing')),
-      ],
+      [t('editor.credentials'), credentialLabel(c, snap)],
       [
         t('editor.scope'),
         group(
-          scopeLabel(c),
+          scopeLabel(n.current),
           ...spaces.map((s) => h('span', { key: s.id }, text(s.name))),
           spaces.length !== c.workspaceIds.length ? fine(t('settings.scopeHint')) : null,
         ),
       ],
       [t('settings.auto'), c.autoStart ? t('editor.auto') : t('settings.off')],
       [t('settings.shell'), c.engineering ? t('settings.on') : t('settings.off')],
-      [t('settings.version'), snap.clientVersion],
+      [t('diag8.target'), snap.clientVersion],
     ),
     fine(t('settings.share')),
     box(
       'flow',
       !c.attached
         ? button(
-            'connect',
-            t('settings.connect'),
+            retryDownload(c) ? 'retry-download' : 'connect',
+            retryDownload(c) ? t('diag8.downloadConnect') : t('settings.connect'),
             () => n.run('connection.connect', scope(c)),
             'primary',
             undefined,
@@ -409,7 +434,9 @@ export function Settings(n: Nav & { edit: (snap: ConnectionDetail) => void }) {
       ? h(
           Dialog,
           {
-            title: t(removing ? 'settings.deleteTitle' : 'settings.disconnectTitle', { name: text(c.name) }),
+            title: t(removing ? 'settings.deleteTitle' : 'settings.disconnectTitle', {
+              name: connectionLabel(n.current),
+            }),
             locked: !!n.busy,
             onClose: () => ask(undefined),
           },

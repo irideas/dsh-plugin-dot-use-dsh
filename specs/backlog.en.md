@@ -2,7 +2,7 @@
 
 [中文](backlog.md) · English
 
-Relative to the [current baseline](v0.7/README.en.md). These candidates depend on demand and host support.
+Relative to the [current baseline](v0.8/README.en.md). These candidates depend on demand and host support.
 
 ## Base minor + 1
 

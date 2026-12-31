@@ -94,3 +94,7 @@ Clients may acknowledge processing, merging or ignoring a stale event with its o
 ## Interoperability
 
 The plugin maintains its own durable records. It does not advertise generic MCP Tasks, resource change notifications or subscription secrets to the model. Ordinary answers use the DSH question flow and cannot grant approval. Tools work independently of resource and prompt discovery. See [MCP Resources](https://modelcontextprotocol.io/specification/2026-07-28/server/resources), [Prompts](https://modelcontextprotocol.io/specification/2026-07-28/server/prompts), [ChatGPT UI](https://developers.openai.com/plugins/build/chatgpt-ui) and [OpenAI MCP Events](https://developers.openai.com/plugins/build/mcp-events).
+
+### Subscription timing
+
+`deliveries[].at_match` reports subscription state and times at enqueue, or at the event time when there was no enqueue. Top-level subscription fields describe current state. New deliveries store a snapshot in the enqueue transaction. Missing historical evidence is `unknown` or `null`. Platform acceptance requires HTTP 2xx and an acknowledgement time. Multiple client receipts retain their separate outcomes.

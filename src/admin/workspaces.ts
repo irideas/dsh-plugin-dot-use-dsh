@@ -9,6 +9,14 @@ export const harnessHome = () =>
   realpathSync(resolve(process.env.DSH_HOME?.trim() || resolve(homedir(), '.dsh')))
 export type Workspace = { id: string; name: string; path: string }
 
+export function distinguish(c: Connection, connections: Connection[]) {
+  const others = connections.filter((v) => v.name === c.name && v.id !== c.id)
+  if (!others.length) return
+  let size = 8
+  while (size < c.id.length && others.some((v) => v.id.startsWith(c.id.slice(0, size)))) size++
+  return c.id.slice(0, size)
+}
+
 function within(root: string, path: string) {
   return path === root || path.startsWith(root + sep)
 }

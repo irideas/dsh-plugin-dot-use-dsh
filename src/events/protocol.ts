@@ -57,6 +57,21 @@ export const schemas = {
 }
 export type Subscription = z.infer<(typeof schemas)['events/subscribe']>
 export type Identity = z.infer<typeof base>
+const callbackErrors = [
+  'challenge_failed',
+  'timeout',
+  'invalid_target',
+  'invalid_address',
+  'proxy_failed',
+  'dns_failed',
+  'busy',
+  'capacity',
+]
+
+export function callbackError(reason: unknown) {
+  return typeof reason === 'string' && callbackErrors.includes(reason) ? reason : 'challenge_failed'
+}
+
 export const invalid = () => new ProtocolError(-32602, 'Invalid event parameters')
 export function parse<T extends z.ZodType>(schema: T, data: unknown) {
   const result = schema.safeParse(data)

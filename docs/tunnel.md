@@ -4,6 +4,12 @@
 
 [图文接入](getting-started.md) · [创建 Tunnel](openai/create-tunnel.md) · [运行密钥](openai/create-runtime-key.md) · [连接 ChatGPT](openai/configure-chatgpt.md)
 
+选定连接，进入「诊断」，展开「技术详情与诊断摘要」。这里能核对版本、工作区范围、客户端校验时间、手动检查和订阅。展开工具清单可对照工具原名。遇到失败先看「调用记录」里的错误和下一步，再按需复制摘要。共享前请检查连接名和其他环境信息。
+
+![在连接诊断中展开技术详情和工具清单](screenshots/diagnostics.png)
+
+在「设置 → 编辑连接」选择「刷新工作区列表」会保留草稿。新发现的工作区不会自动加入手选范围。列表超限时核对原范围，缩小选择后再保存。
+
 ## 托管连接怎样运行
 
 创建时选择立即连接、手动连接或启动时自动连接，都会让插件在 **DSH 所在主机** 准备官方 [tunnel-client v0.0.23](https://github.com/openai/tunnel-client/releases/tag/v0.0.23)。首次自动获取需要访问 GitHub Releases，并有 `/usr/bin/curl`、`/usr/bin/unzip`。插件按系统和 CPU 选择 ZIP，分别校验压缩包和可执行文件的固定 SHA-256，后续连接可复用已校验的程序。
@@ -23,7 +29,7 @@
 
 ## 按顺序定位失败位置
 
-在 DSH 的 **Dot 连接** 选中目标连接，查看「诊断」的连接状态、最近实际调用和可处理的错误。手动检查只读取隧道信息。要确认能否调用，请从 ChatGPT Dots 发起 `harness_list_workspaces`，核对返回范围及调用时间。
+在 DSH 的 **Dot 连接** 选中目标连接，查看「诊断」的连接状态、最近实际调用和可处理的错误。手动检查按需下载并校验客户端，运行本机自检，再读取隧道信息。要确认能否调用，请从 ChatGPT Dots 发起 `harness_list_workspaces`，核对返回范围及调用时间。
 
 | 观察点 | 可以确认什么 | 失败时先查 |
 |---|---|---|
@@ -39,6 +45,8 @@
 官方参考见 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)、[客户端权限](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md)和[配置](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/configuration.md)。
 
 ## 完成通知
+
+通知默认列出可订阅事件。「执行过程」只列内部进度。逐条核对事件、投递、回执，使用「返回上页」保留原筛选。订阅可能晚于任务完成，补发时以入队时的订阅为准。未保存当时的证据时，不能从当前订阅倒推。
 
 工具请求通过 Tunnel 进入 DSH。主动通知还需要调用方订阅事件，由 DSH 主机向平台发起独立的 [HTTPS 回调](https://developers.openai.com/plugins/build/mcp-events)。插件默认托管模式仅允许 `connectors.api.openai.com`。工作区政策、客户端能力和网络都可能影响结果。
 
@@ -65,7 +73,7 @@ npm run fixture
 ```bash
 read -r -p 'MCP 端口数字：' PORT
 read -r -p 'tokenFile 绝对路径：' MCP_TOKEN_FILE
-CLIENT_DIR="$(mktemp -d)/client"
+CLIENT_DIR="$(cd "$(mktemp -d)" && pwd -P)/client"
 node scripts/tunnel-download.mjs "$CLIENT_DIR"
 CLIENT="$CLIENT_DIR/tunnel-client"
 DOT_USE_DSH_TEST_TUNNEL_CLIENT="$CLIENT" node --test test/integration/{tunnel,installer,managed-tunnel}.test.ts

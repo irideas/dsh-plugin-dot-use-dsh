@@ -3,7 +3,7 @@ import { pluginVersion } from '../version.ts'
 import { createMcpHandler, ProtocolError, Server } from '@modelcontextprotocol/server'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
-import type { EventRpc } from '../events/index.ts'
+import { callbackError, type EventRpc } from '../events/protocol.ts'
 import { sanitize } from '../redact.ts'
 import { Fault, type Data } from '../types.ts'
 import { catalog } from './catalog.ts'
@@ -134,18 +134,8 @@ function registerEvents(server: Server, events: EventRpc) {
         const failure = err as { code?: number; data?: { reason?: string } }
         if (failure?.code === -32602) throw new ProtocolError(-32602, 'Invalid event parameters')
         if (failure?.code === -32015) {
-          const reason = failure.data?.reason
-          const allowed = [
-            'challenge_failed',
-            'timeout',
-            'invalid_target',
-            'invalid_address',
-            'proxy_failed',
-            'busy',
-            'capacity',
-          ]
           throw new ProtocolError(-32015, 'CallbackEndpointError', {
-            reason: reason && allowed.includes(reason) ? reason : 'challenge_failed',
+            reason: callbackError(failure.data?.reason),
           })
         }
         throw new ProtocolError(-32603, 'Event service unavailable')

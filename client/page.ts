@@ -1,6 +1,6 @@
 import { t } from './locale.ts'
 import type { Summary } from '../src/admin/panel-types.ts'
-import { text, stateName, scopeLabel } from './model.ts'
+import { connectionLabel, stateName, scopeLabel } from './model.ts'
 import {
   React,
   h,
@@ -47,7 +47,10 @@ function Finder({ connections, current, select, close }: Navigate & { close: () 
   )
   const results = useRef<HTMLDivElement | null>(null)
   const matches = connections.filter((c) =>
-    [text(c.name), scopeLabel(c)].join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+    [connectionLabel(c), scopeLabel(c)]
+      .join(' ')
+      .toLocaleLowerCase()
+      .includes(query.trim().toLocaleLowerCase()),
   )
   const active = Math.min(index, matches.length - 1)
   const listId = React.useId()
@@ -101,7 +104,7 @@ function Finder({ connections, current, select, close }: Navigate & { close: () 
             onClick: () => select(c.id),
           },
           dot(c),
-          box('fill', h('strong', null, text(c.name)), fine(scopeLabel(c))),
+          box('fill', h('strong', null, connectionLabel(c)), fine(scopeLabel(c))),
           indicator(c),
           badge(c.status.state),
         ),
@@ -178,7 +181,7 @@ export function Connections({ connections, current, select, busy, add }: Navigat
       },
       ...connections.map((c, i) => {
         const active = c.id === current?.id
-        const name = text(c.name)
+        const name = connectionLabel(c)
         const hint = [
           name,
           scopeLabel(c),
@@ -283,7 +286,7 @@ export function Sections({
     ),
     box(
       'scope',
-      h('strong', null, text(current.name)),
+      h('strong', null, connectionLabel(current)),
       h('span', null, '· ' + scopeLabel(current)),
       badge(current.status.state),
     ),

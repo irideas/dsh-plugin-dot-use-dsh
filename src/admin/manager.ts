@@ -6,7 +6,15 @@ import { mkdirSync, realpathSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { openSettings } from './persistence.ts'
 import { settingsSchema, saveSchema, type Connection } from './schema.ts'
-import { registry, pins, expand, runtimeConfig, fromDeployment, harnessHome } from './workspaces.ts'
+import {
+  registry,
+  pins,
+  expand,
+  runtimeConfig,
+  fromDeployment,
+  harnessHome,
+  distinguish,
+} from './workspaces.ts'
 import { Fault, type Data } from '../types.ts'
 import { ManagedTunnel, prepareRunDirectory } from '../tunnel/managed.ts'
 import { clientVersion, ensureClient, verified } from '../tunnel/installer.ts'
@@ -15,6 +23,7 @@ import { RuntimePool } from '../host/pool.ts'
 import { createNativeHost, listenNative } from '../dsh/index.ts'
 import { installGuard } from '../guard/index.ts'
 import { openRouter } from '../mcp/index.ts'
+import { catalog } from '../mcp/catalog.ts'
 import { statusPage } from '../web/status.ts'
 import { activity, History } from './history.ts'
 import { delivery } from './delivery.ts'
@@ -28,6 +37,7 @@ type Instance = {
   detach?: () => Promise<void>
   revision: string
   clientVerifiedAt?: string
+  scopeError?: string
   check?: Data
   pending?: Promise<void>
   status: Data
@@ -162,16 +172,33 @@ export class Manager {
     this.configs = parsed.data.connections
   }
   private async refresh() {
-    const list = this.list()
+    let list
+    try {
+      list = this.list()
+    } catch (error) {
+      for (const c of this.configs) {
+        const entry = this.live.get(c.id)
+        if (c.includeFuture && entry) entry.scopeError = code(error)
+      }
+      return
+    }
     for (const c of this.configs) {
-      if (!c.includeFuture || this.busy(c.id)) continue
-      const next = expand(c, list)
-      if (c === next) continue
-      runtimeConfig(next, list, this.stateDir, this.site)
-      const active = !!this.live.get(c.id)?.enabled
-      await this.persist(this.configs.map((v) => (v.id === c.id ? next : v)))
-      await this.unload(c.id, false)
-      this.load(next, active)
+      const entry = this.live.get(c.id)
+      if (!c.includeFuture || !entry) continue
+      try {
+        if (this.busy(c.id)) continue
+        const next = expand(c, list)
+        if (c === next) {
+          entry.scopeError = undefined
+          continue
+        }
+        runtimeConfig(next, list, this.stateDir, this.site)
+        await this.persist(this.configs.map((v) => (v.id === c.id ? next : v)))
+        await this.unload(c.id, false)
+        this.load(next, entry.enabled)
+      } catch (error) {
+        entry.scopeError = code(error)
+      }
     }
   }
   private load(c: Connection, start: boolean) {
@@ -220,7 +247,9 @@ export class Manager {
       runDirectory: this.runDirectory,
       getExecutable: async () => {
         checkLocation()
-        return verified(executable, !existing)
+        const program = await verified(executable, !existing)
+        entry.clientVerifiedAt = new Date().toISOString()
+        return program
       },
       tunnelId: c.tunnelId,
       port: this.router.port,
@@ -285,11 +314,13 @@ export class Manager {
   }
   private async save(payload: Data) {
     const { revision, ...input } = payload
+    if (Array.isArray(input.workspaceIds) && input.workspaceIds.length > 32) throw new Fault('LIMIT_EXCEEDED')
     const parsed = saveSchema.safeParse(input)
     if (!parsed.success) throw new Fault('CONFIG_INVALID')
     const { id: requested, connect, key, ...fields } = parsed.data
     const old = this.configs.find((v) => v.id === requested)
     if (requested && !old) throw new Fault('NOT_FOUND')
+    if (!requested && this.configs.length >= 32) throw new Fault('LIMIT_EXCEEDED')
     if (old && this.live.get(old.id)?.revision !== revision) throw new Fault('REVISION_CHANGED')
     const id = requested ?? randomUUID()
     if (this.configs.some((v) => v.id !== id && v.tunnelId === fields.tunnelId))
@@ -420,6 +451,8 @@ export class Manager {
       id: c.id,
       name: c.name,
       order: this.configs.indexOf(c),
+      disambiguator: distinguish(c, this.configs),
+      scopeError: entry?.scopeError,
       revision: entry?.revision ?? 'unknown',
       workspaceCount: c.workspaceIds.length,
       includeFuture: c.includeFuture,
@@ -455,7 +488,7 @@ export class Manager {
       observedAt: new Date().toISOString(),
     }
     if (!c || !entry) return base
-    let keyUnavailable = false
+    let keyUnavailable = c.source === 'dsh' && 'unavailable' in key && key.unavailable
     const hasKey =
       c.source === 'dsh'
         ? key.configured
@@ -469,6 +502,8 @@ export class Manager {
     const { pins: _pins, ...settings } = c
     const attached = !!entry.detach
     const state = rt?.current() ? new History(rt, 'connection.detail', p).diagnostics() : undefined
+    const runtime = state ? rt?.status() : undefined
+    const tools = rt?.tools() ?? []
     const active = this.pool.journal
       .active()
       .filter((j) => j.connection_id === c.id && c.workspaceIds.includes(j.workspace_id)).length
@@ -483,7 +518,12 @@ export class Manager {
         subscriptions: state?.subscriptions ?? 0,
         attached,
         enabled: entry.enabled,
-        tools: rt?.tools().length ?? 0,
+        tools: tools.length,
+        capabilities: catalog
+          .filter(({ wire }) => tools.includes(wire.name))
+          .map(({ wire }) => ({ name: wire.name, readOnly: wire.annotations?.readOnlyHint === true })),
+        dispatchPaused: runtime?.paused,
+        targetDshVersion: runtime?.target_version,
         check: entry.check as NonNullable<ConnectionDetail['connection']>['check'],
       },
       diagnostics: state ? { ...state.diagnostics, clientVerifiedAt: entry.clientVerifiedAt } : undefined,

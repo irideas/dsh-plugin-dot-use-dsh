@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { WorkEvent } from './index.ts'
+import { deliveryEvidence, receipts } from './evidence.ts'
 import { digest } from './webhook.ts'
-import { historySchema, pruneHistory, track } from './history.ts'
+import { historySchema, pruneHistory, time, track } from './history.ts'
 import { id, internal, published, publishedKindsJson, terminal, urgent, type Published } from './protocol.ts'
 
 export type Subscriber = {
@@ -64,6 +65,13 @@ export class Ledger {
         queued_at INTEGER, sent_at INTEGER, acknowledged_at INTEGER, delivery_reason TEXT, last_error TEXT,
         PRIMARY KEY(subscription,event)
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS dw_delivery_context(
+        subscription TEXT, event TEXT, state TEXT NOT NULL, requested_at INTEGER, verified_at INTEGER,
+        activated_at INTEGER, renewed_at INTEGER, expires_at INTEGER NOT NULL,
+        PRIMARY KEY(subscription,event),
+        FOREIGN KEY(subscription,event) REFERENCES dw_outbox(subscription,event) ON DELETE CASCADE
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS dw_receipts_event ON dw_receipts(owner,event_id,handled_at DESC);
       CREATE INDEX IF NOT EXISTS dw_ready ON dw_outbox(status,nextAttempt);
       CREATE INDEX IF NOT EXISTS dw_work_events ON dw_events(owner,workspace,work,kind,revision DESC);
       CREATE INDEX IF NOT EXISTS dw_delivery_event ON dw_outbox(event,status);`)
@@ -195,12 +203,19 @@ export class Ledger {
     const full = this.db
       .prepare("SELECT 1 FROM dw_outbox WHERE status='pending' LIMIT 1 OFFSET ?")
       .get(this.limit - 1)
-    this.db
+    const inserted = this.db
       .prepare(
         `INSERT INTO dw_outbox(subscription,event,status,nextAttempt,queued_at,delivery_reason,last_error)
        VALUES(?,?,?,?,?,?,?) ON CONFLICT(subscription,event) DO NOTHING`,
       )
       .run(sub.id, event, full ? 'failed' : 'pending', now, now, reason, full ? 'queue_full' : null)
+    if (inserted.changes)
+      this.db
+        .prepare(
+          `INSERT INTO dw_delivery_context(subscription,event,state,requested_at,verified_at,activated_at,renewed_at,expires_at)
+           SELECT id,?,state,requested_at,verified_at,activated_at,renewed_at,expires FROM dw_subscriptions WHERE id=?`,
+        )
+        .run(event, sub.id)
   }
 
   stop(sub: string, state: 'expired' | 'revoked' | 'ended', now: number) {
@@ -344,57 +359,16 @@ export class Ledger {
         "SELECT id,revision,kind,occurred FROM dw_events WHERE owner=? AND workspace=? AND work=? AND job=? AND kind IN ('work.completed','work.failed','work.cancelled') LIMIT 1",
       )
       .get(...scope)
-    const rows = this.db
-      .prepare(
-        `SELECT s.kind,s.state,s.expires,s.requested_at,s.verified_at,s.activated_at,s.renewed_at,
-        o.status,o.queued_at,o.sent_at,o.acknowledged_at,o.attempts,o.delivery_reason,o.last_error
-       FROM dw_subscriptions s
-       LEFT JOIN dw_outbox o ON o.subscription=s.id AND o.event=?
-       WHERE s.owner=? AND s.workspace=? AND s.work=? AND (s.job='' OR s.job=?)
-         AND s.kind IN ('work.completed','work.failed','work.cancelled') AND (? IS NULL OR s.kind=?)
-       ORDER BY o.queued_at DESC,s.expires DESC LIMIT 4`,
-      )
-      .all(end?.id ?? null, ...scope, end?.kind ?? null, end?.kind ?? null)
-    const receipts = this.db
-      .prepare(
-        `SELECT r.event_id,r.revision,r.outcome,r.handled_at,e.kind
-      FROM dw_receipts r JOIN dw_events e ON e.id=r.event_id AND e.owner=r.owner
-      AND e.revision=r.revision AND e.job=r.job_id WHERE e.owner=? AND e.workspace=? AND e.work=? AND e.job=?
-      AND e.kind IN (SELECT value FROM json_each(?))
-      ORDER BY r.handled_at DESC,r.rowid DESC LIMIT 11`,
-      )
-      .all(...scope, publishedKindsJson)
-    const time = (n: unknown) => (typeof n === 'number' ? new Date(n).toISOString() : null)
+    const deliveries = deliveryEvidence(this.db, { owner, workspace, work, job }, end, now, 3)
+    const handled = receipts(this.db, { owner, workspace, work, job }, 10)
     return {
       event: end?.kind ?? null,
       event_id: end?.id ?? null,
       revision: end?.revision ?? null,
-      receipts: receipts.slice(0, 10).map((r) => ({
-        event_id: r.event_id,
-        event: r.kind,
-        revision: r.revision,
-        outcome: r.outcome,
-        handled_at: time(r.handled_at),
-      })),
       occurred_at: time(end?.occurred),
-      deliveries: rows.slice(0, 3).map((r) => ({
-        event: r.kind,
-        subscription:
-          (r.state === 'active' || r.state === 'finishing') && Number(r.expires) <= now ? 'expired' : r.state,
-        requested_at: time(r.requested_at),
-        verified_at: time(r.verified_at),
-        activated_at: time(r.activated_at),
-        renewed_at: time(r.renewed_at),
-        expires_at: time(r.expires),
-        status: r.status ?? (end ? 'not_queued' : 'waiting'),
-        queued_at: time(r.queued_at),
-        sent_at: time(r.sent_at),
-        acknowledged_at: time(r.acknowledged_at),
-        delivery_reason: r.delivery_reason,
-        attempts: r.attempts ?? 0,
-        last_error: r.last_error,
-      })),
-      truncated: rows.length > 3 || receipts.length > 10,
+      deliveries: deliveries.items,
+      receipts: handled.items,
+      truncated: deliveries.truncated || handled.truncated,
     }
   }
   due(now: number, owner?: string) {

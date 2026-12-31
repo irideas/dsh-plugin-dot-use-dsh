@@ -2,6 +2,12 @@
 
 [中文](CHANGELOG.md) · English
 
+## [0.8.0] · 2026-12-31
+
+- Expand diagnostics to inspect recent calls and copy a redacted summary. Refresh workspaces while editing without losing the draft.
+- Distinguish pending, queued and incomplete work. Retry unconfirmed answers with the same request ID. Copy paginated text up to 1 MiB.
+- Inspect execution history, deliveries and client receipts separately. Each new delivery preserves subscription details at enqueue time.
+
 ## [0.7.0] · 2026-12-31
 
 - The DSH Web plugin follows the host language. The documentation, screenshots and [website](https://dot-use-dsh.irideas.pro/en/) are available in Simplified Chinese and English.
@@ -43,3 +49,4 @@
 [0.3.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/tree/739d22d25713dd7dbc74e3126180cd224171362e
 [0.2.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/tree/ff684b247529d1de6926ef64a3c7769ce69e37fd
 [0.7.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.7.0
+[0.8.0]: https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.0

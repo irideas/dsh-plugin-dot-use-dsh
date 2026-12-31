@@ -34,7 +34,7 @@ for (const en of [false, true]) {
 <link rel="canonical" href="${url}"><link rel="alternate" hreflang="zh-CN" href="${root}"><link rel="alternate" hreflang="en" href="${root}en/">
 <meta property="og:image" content="${root + image}"><meta property="og:title" content="${name} · ${title}"><meta property="og:description" content="${desc}">
 <link rel="icon" href="${prefix}icon.svg"><link rel="stylesheet" href="${prefix}style.css"></head>
-<body><header><a class="brand" href="${prefix}"><img alt="" width="30" height="30" src="${prefix}icon.svg">${name}</a>
+<body><header><a class="brand" href="./"><img alt="" width="30" height="30" src="${prefix}icon.svg">${name}</a>
 <nav><a href="${en ? '../' : './en/'}" lang="${t('en', 'zh-CN')}">${t('English', '简体中文')}</a><a href="${repo}">GitHub ↗</a></nav></header>
 <main>
 <section class="hero">

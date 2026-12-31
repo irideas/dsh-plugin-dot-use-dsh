@@ -145,7 +145,9 @@ export function publicSender(proxy?: string, dns?: 'google-doh'): Send {
           throw endpointError(signal.aborted ? 'timeout' : 'dns_failed')
         })
       : await Promise.race([
-          lookup(target.hostname, { all: true }),
+          lookup(target.hostname, { all: true }).catch(() => {
+            throw endpointError(signal.aborted ? 'timeout' : 'dns_failed')
+          }),
           aborted(signal, target).then(() => {
             throw endpointError('timeout')
           }),
@@ -153,7 +155,9 @@ export function publicSender(proxy?: string, dns?: 'google-doh'): Send {
     if (!ips.length || ips.some((i) => !isPublic(i.address))) throw endpointError('invalid_address')
     signal.throwIfAborted()
     const ip = ips.find((i) => i.family === 4)?.address ?? ips[0].address
-    const socket = await relay?.(ip, signal)
+    const socket = await relay?.(ip, signal).catch(() => {
+      throw endpointError(signal.aborted ? 'timeout' : 'proxy_failed')
+    })
     if (signal.aborted) {
       socket?.destroy()
       signal.throwIfAborted()

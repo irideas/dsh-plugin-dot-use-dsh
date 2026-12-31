@@ -68,7 +68,7 @@ Immediate and automatic startup connections are independent. Saving preserves cu
 | Scope | Selected, all current or future workspaces. Show effective scope, exclusions and risks of external calls and writes. Recheck moved paths and duplicate names. Verify engineering isolation. Context roots reject delegation |
 | Notifications | Recorded times, OpenAI acceptance and actual client acknowledgements only. Reading remains unobservable. Sending requires subscription and verified target |
 | Client | Verified pinned or trusted existing executable. Explain platform and proxy scope. No arbitrary commands, arguments or download sources |
-| Diagnostics | Connection, recent actual call and actionable errors. Manual check reads tunnel metadata. Exclude secrets, text, commands, private paths, callback addresses and complete identities |
+| Diagnostics | Connection, recent actual call and actionable errors. Manual check verifies the client, downloads it if needed, runs local diagnostics and looks up the tunnel. Exclude secrets, text, commands, private paths, callback addresses and complete identities |
 
 ### Credentials and storage
 

@@ -145,15 +145,35 @@ export function useLoad<T>(
     if (!enabled) return
     const controller = new AbortController()
     const { signal } = controller
-    void call(action, payload, signal).then(
-      (value) => {
-        if (!signal.aborted) set({ key, value })
-      },
-      (e) => {
-        if (!signal.aborted) set({ key, error: errorCode(e) })
-      },
+    const live = ['connection.detail', 'events.page', 'works.page', 'work.detail', 'audit.page'].includes(
+      action,
     )
-    return () => controller.abort()
+    let timer: ReturnType<typeof setTimeout>
+    async function load(background = false) {
+      try {
+        if (
+          background &&
+          (document.hidden ||
+            document.querySelector(
+              '[data-dot-panel][aria-busy=true], [data-dot-panel] dialog[open], [data-dot-page=artifacts]',
+            ))
+        )
+          return
+        const value = await call(action, payload, AbortSignal.any([signal, AbortSignal.timeout(20000)]))
+        if (!signal.aborted && !(background && document.querySelector('[data-dot-panel] dialog[open]')))
+          set({ key, value })
+      } catch (e) {
+        if (!signal.aborted && !(background && document.querySelector('[data-dot-panel] dialog[open]')))
+          set({ key, error: errorCode(e) })
+      } finally {
+        if (live && !signal.aborted) timer = setTimeout(() => void load(true), 6000)
+      }
+    }
+    void load()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
   }, [call, key])
   return { ...(data.key === key ? data : {}), retry: () => retry((v) => v + 1) }
 }

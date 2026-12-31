@@ -25,7 +25,11 @@ export function terminal(status: Status) {
 }
 
 export function excerpt(value: string, chars = 120) {
-  return redact(value).replace(/\s+/g, ' ').trim().slice(0, chars)
+  return redact(value)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, chars)
+    .replace(/[\uD800-\uDBFF]$/, '')
 }
 
 export function requireRevision(row: Data, expected: unknown) {
@@ -56,6 +60,8 @@ export function brief(job: Job) {
 export function taskSummary(job: Job) {
   return {
     ...brief(job),
+    current_job_id: job.current_job_id,
+    current_archived: job.current_archived,
     workspace_id: job.workspace_id,
     title: job.title,
     stage: job.stage,

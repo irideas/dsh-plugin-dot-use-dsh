@@ -14,7 +14,19 @@ export class Guidance {
     const job = data.job_id || args.job_id || data.attention_job || data.latest_job?.job_id
     const work = args.work_id || data.work_id
     if (error) {
-      if (error.code === 'NOT_FOUND' || error.code === 'SCOPE_DENIED')
+      if (
+        name === 'harness_followup_task' &&
+        error.code === 'REVISION_CHANGED' &&
+        error.details.current_job_id
+      )
+        add(
+          'harness_get_task',
+          { job_id: error.details.current_job_id },
+          error.details.current_archived
+            ? '当前委派已归档，按编号查看原记录和最新修订。没有派发新的续做。'
+            : '核对当前委派和最新修订。没有派发新的续做。',
+        )
+      else if (error.code === 'NOT_FOUND' || error.code === 'SCOPE_DENIED')
         add('harness_list_workspaces', {}, '按有权访问的工作区 ID 重新定位')
       else if (
         args.request_id &&
@@ -24,6 +36,31 @@ export class Guidance {
       else if (job) add('harness_get_task', { job_id: job }, '操作未确认，先核对原任务和当前修订')
       else add('harness_overview', work ? { work_id: work } : {}, '核对当前修订和权限，再决定下一步')
     } else {
+      const current =
+        name === 'harness_get_task'
+          ? data
+          : name === 'harness_list_tasks'
+            ? data.items?.find((v: Data) => v.current_job_id && v.job_id !== v.current_job_id)
+            : undefined
+      if (current?.current_job_id && current.job_id !== current.current_job_id)
+        add(
+          'harness_get_task',
+          { job_id: current.current_job_id },
+          current.current_archived
+            ? '本链最新有效委派已归档。按编号核对其状态和版本，不能用早期结果代替。'
+            : '查看本链当前有效委派，核对状态和版本后再决定是否续做。',
+        )
+      if (name === 'harness_overview' && data.missing > 0)
+        add(
+          'harness_list_tasks',
+          { work_id: data.work_id },
+          '计划仍有未登记项。先核对已登记委派和排队项，归档记录另用 archived=true 查询。',
+        )
+      if (name === 'harness_overview') {
+        const archived = data.roots?.find((root: Data) => root.archived)
+        if (archived)
+          add('harness_get_task', { job_id: archived.job_id }, '此链当前委派已归档，按编号核对原记录和版本。')
+      }
       if (data.status === 'accepted' && data.items?.length) {
         add(
           'harness_overview',

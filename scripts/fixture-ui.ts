@@ -194,7 +194,7 @@ async function exercise() {
       await browser.close()
     }
   } catch (err) {
-    const message = String(err)
+    const message = (err instanceof Error ? (err.stack ?? err.message) : String(err))
       .replace(/https?:\/\/\S+/g, '[url]')
       .replaceAll(key, '[redacted]')
       .slice(0, 1800)

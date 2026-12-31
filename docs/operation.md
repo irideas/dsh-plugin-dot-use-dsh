@@ -1,14 +1,12 @@
-# 0.7 安装与运维
+# 0.8 安装与运维
 
 中文 · [English](operation.en.md)
 
 [图文接入](getting-started.md) · [通道和通知排障](tunnel.md) · [验收](acceptance.md)
 
-版本组合为 `dot-use-dsh 0.7.0`、DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、ARM64。已有经核验的 tgz 可直接从第 2 节开始。
+版本组合为 `dot-use-dsh 0.8.0`、DSH Web `0.2.2-rc.5`、Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、ARM64。安装已发布的版本可直接从第 2 节开始。
 
-## 1. 构建与验包
-
-已有 DSH Web 可按第 2 节的准备步骤停机备份，在目标环境运行 `dsh plugin --profile web add dot-use-dsh@0.7.0`，然后检查登记。使用 [GitHub Release v0.7.0](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.7.0) 时，下载 `dot-use-dsh-0.7.0.tgz` 和 `SHA256SUMS`，对照下节的摘要再安装。
+## 1. 从源码构建（可选）
 
 自行构建时，在确定提交的干净源码目录执行。打包前会比对编译输出与文件清单，发现额外或缺失文件时中止。
 
@@ -18,7 +16,7 @@ npm run check
 npm test
 OUT="$(mktemp -d)"
 npm pack --pack-destination "$OUT"
-PKG="$OUT/dot-use-dsh-0.7.0.tgz"
+PKG="$OUT/dot-use-dsh-0.8.0.tgz"
 node scripts/fixture-package.ts "$PKG"
 ```
 
@@ -26,21 +24,41 @@ node scripts/fixture-package.ts "$PKG"
 
 ## 2. 安装到 Web profile
 
-使用目标 DSH Web 的运行账号、`HOME`、`DSH_HOME` 和同版本 CLI。需有可用的 pnpm 和依赖源或缓存。首次可用 `dsh web` 初始化 profile，在界面添加独立测试工作区。安装前核对无在途工作，停止目标 Web 进程并备份。将 tgz 保存到持久目录，重新指定 `PKG`，避免宿主引用临时包。
+使用目标 DSH Web 的运行账号、`HOME`、`DSH_HOME` 和同版本 CLI。需有可用的 pnpm 和依赖源或缓存。首次可用 `dsh web` 初始化 profile，在界面添加独立测试工作区。安装前核对无在途工作，停止目标 Web 进程并备份。空 HOME 下 Corepack 可能需要下载 pnpm，离线部署时提前准备。设置并导出目标实例的 DSH_HOME 绝对路径。
 
 ```bash
-: "${DSH_HOME:?请设置目标实例使用的绝对路径}"
-: "${PKG:?请设置保存到持久目录的 tgz 绝对路径}"
+: "${DSH_HOME:?Set DSH_HOME}"
 DSH="$(command -v dsh)"
 "$DSH" --version
 pnpm --version
+```
+
+**安装方式二选一。**
+
+**A · npm**
+
+```bash
+"$DSH" plugin --profile web add dot-use-dsh@0.8.0
+```
+
+**B · tgz**
+
+从 [GitHub Release](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/tag/v0.8.0) 下载 `dot-use-dsh-0.8.0.tgz` 与 `SHA256SUMS`，或使用自己构建的文件和摘要。将包保存在持久目录，设置 `PKG` 为其绝对路径。
+
+```bash
+: "${PKG:?Set PKG}"
 node --input-type=module -e "import {readFileSync} from 'node:fs'; import {createHash} from 'node:crypto'; console.log(createHash('sha256').update(readFileSync(process.argv[1])).digest('hex'))" "$PKG"
 ```
 
-确认版本和摘要与交付记录一致后执行。空 HOME 下 Corepack 可能需要下载 pnpm，离线部署时提前准备。
+核对 SHA-256 一致后执行。
 
 ```bash
 "$DSH" plugin --profile web add "$PKG"
+```
+
+**两种方式都要检查登记结果。**
+
+```bash
 node --input-type=module <<'JS'
 import { readFileSync } from 'node:fs'
 const file = process.env.DSH_HOME + '/profiles/web/package.json'
@@ -93,7 +111,7 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 
 ## 4. 核验与委派
 
-在「诊断」核对连接、最近实际调用和错误。手动检查只读取隧道信息。再到目标 Dot 确认能读到正确的工作区。在独立计算器副本中，可按下表验证。大写占位符取自实际回执。先调 `harness_list_workspaces` 确认目标 ID 与 `can_dispatch`。
+在「诊断」核对连接、最近实际调用和错误。手动检查按需下载并校验客户端，运行本机自检，再读取隧道信息。再到目标 Dot 确认能读到正确的工作区。在独立计算器副本中，可按下表验证。大写占位符取自实际回执。先调 `harness_list_workspaces` 确认目标 ID 与 `can_dispatch`。
 
 | 调用 | 参数示例与观察点 |
 | --- | --- |
@@ -112,7 +130,7 @@ DSH 的插件管理器根据包内 `package.json` 的 `dsh.bundle.patch` 校验 
 
 ## 6. 维护、停用和恢复
 
-从旧版升级到 0.7.0 时，让客户端重新发现工具和事件。升级时旧版已停用（`enabled=false`）的连接不会自行启动。新版勾选启动时自动连接后，手动断开仅影响当前运行，下次启动仍会连接。24 项工具保持不变，核对每条连接的自动连接选项和授权范围。按[事件目录](../specs/03-contracts.md#七事件与订阅契约)调整订阅，先查原工作号，再判断是否需要新的委派。不要通过重派来刷新历史列表。
+从旧版升级到 0.8.0 时，让客户端重新发现工具和事件。升级时旧版已停用（`enabled=false`）的连接不会自行启动。新版勾选启动时自动连接后，手动断开仅影响当前运行，下次启动仍会连接。24 项工具保持不变，核对每条连接的自动连接选项和授权范围。按[事件目录](../specs/03-contracts.md#七事件与订阅契约)调整订阅，先查原工作号，再判断是否需要新的委派。不要通过重派来刷新历史列表。
 
 1. **维护前**确认没有新委派，核对在途任务、未决交互和订阅。维护单条连接时在界面断开该连接。断开通道无法撤销已送入 DSH 的操作。删除本地连接不会删除 OpenAI 的 Tunnel，弃用时另行撤销平台授权。
 2. **备份**在宿主停稳后保存 Web profile 登记与锁文件、制品、StorageDomain 配置、完整插件状态目录、原生会话和工作区。凭据另行受控保管。不要只复制运行中的 SQLite 主文件。站点模式另存配置和引用。重启可能刷新 DSH Web 登录链接。
