@@ -2,7 +2,7 @@
 
 [中文](create-tunnel.md) · English · [Setup guide](../getting-started.en.md)
 
-Select the organization that manages the tunnel on OpenAI Platform and the workspace where you will install the plugin in ChatGPT. You will choose which directories to share in DSH.
+On OpenAI Platform, select the organization that manages the tunnel and link the ChatGPT workspace where you use ChatGPT Dots. Choose which directories to share later in DSH.
 
 ![Link the ChatGPT workspace and use the same Tunnel ID in DSH and ChatGPT](../images/create-tunnel.en.svg)
 
@@ -21,7 +21,7 @@ Admins can configure [Roles](https://platform.openai.com/settings/organization/p
 1. Open [Platform → Tunnels](https://platform.openai.com/settings/organization/tunnels), check **Organization** and create a tunnel named `dsh-demo`.
 2. Select the target **ChatGPT Workspace**. If the form requires a **Workspace ID**, ask an admin to check [Workspace settings](https://help.openai.com/en/articles/8411955-managing-workspace-settings-in-chatgpt-enterprise).
 3. Set **Network restrictions** according to organization policy. For IP allowlists, use the address OpenAI sees from the DSH host, accounting for any gateway or proxy.
-4. Copy the full **Tunnel ID** starting with `tunnel_` from the tunnel details. Each ID can be used once per DSH instance.
+4. Copy the full **Tunnel ID** starting with `tunnel_` from the tunnel details. The DSH connection and the tunnel can have different names. Match them by ID. Each DSH instance can bind an ID to only one connection.
 
 If the tunnel is missing in ChatGPT, check the active workspace, tunnel association and plugin creator’s permissions. See the [OpenAI tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) and [permission reference](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md).
 

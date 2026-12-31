@@ -1,172 +1,60 @@
-# 02　选择 DSH 接入方式
+# 02　运行架构
 
 中文 · [English](02-architecture.en.md)
 
-[总览](../README.md) · [技术依据](06-research.md) · [MCP 契约](03-contracts.md) · [Backlog](backlog.md)
+[规格目录](README.md) · [MCP 契约](03-mcp.md) · [执行与证据](04-execution.md) · [运行维护](06-operations.md)
 
-插件注册在 DSH Web 的 Cordis 宿主中，复用 DSH 0.2.2-rc.5 的会话、工作区和权限。宿主持有 Agent，插件持久化工作记录、执行依据与通知。
+插件运行在 DSH Web 的 Cordis 宿主中。服务端持有工作记录，调用 DSH 的会话服务。网页负责管理和查看，关闭页面后已受理的委派仍可继续。
 
-## 一、用同一套约束评估五条路
+<a id="tunnels"></a>
 
-| 路线 | 能力 | 取舍 |
-|---|---|---|
-| 宿主插件（采用） | 页面关闭后仍可调用会话服务、观察事件和处理交互 | 绑定宿主版本，自行鉴权和去重 |
-| API Gateway Remote | 同一宿主，身份和方法策略显式可查 | 备选方案，需验证非所有者身份签发、订阅、重连和权限 |
-| 官方 Webhook | 按规则创建根会话、应用预设和清理资源 | 参考创建流程，另需持久队列与续做 |
-| SDK JSON-RPC 或 ACP | 独立 Agent 与结构化事件 | 会话和审批生命周期独立，共享目录需另做写互斥 |
-| 浏览器或桌面客户端 | 可访问 Web 会话 | 要求客户端持续运行，页面冻结会中断处理 |
+## 多条连接共用一个宿主
 
-进程内调用可能通过 `remoteAccess.allows` 的非 Remote 分支。因此 MCP 入口独立检查身份、操作、资源和有效期。
-
-## 二、双通道如何共用一个宿主
-
-示例中两条连接共用工作区 X，只有 B 可访问 Y。箭头表示请求流向。实际网络连接由宿主向外发起。
-
-```mermaid
-flowchart TB
-  D["ChatGPT Dots"] --> A["ChatGPT · A"]
-  D --> B["ChatGPT · B"]
-  A --> TA["Tunnel A"]
-  B --> TBX["Tunnel B"]
-  subgraph Host["同一个 DSH Web · 只安装一份 dot-use-dsh"]
-    TA --> CA["官方客户端 A"]
-    TBX --> CB["官方客户端 B"]
-    CA -->|内部凭据 A| M["同一个本机 MCP 入口"]
-    CB -->|内部凭据 B| M
-    M --> P["按连接鉴权，统一调度和写入互斥"]
-    P -->|A 与 B 共用| W1["工作区 X"]
-    P -->|仅 B 连接| W2["工作区 Y"]
-    P --> J["共享工作库 · 委派和订阅按连接隔离"]
-  end
-  J -.->|匹配有效订阅| E["平台 HTTPS 回调"]
-  E -.->|在原对话核实消息| D
-```
-
-同一连接的请求共享授权范围。审计可定位连接，不能据此识别调用人。订阅需单独登记。
-
-### 连接配置与运行时
-
-| 数据或进程 | 责任边界 | 多连接保障 |
-|---|---|---|
-| `ctx.storageDomain` | 持久化非敏感选项、连接身份与名称、Tunnel ID、凭据引用、工作区选择、启停和高级选项 | 变更前校验，按身份更新。显示名修改保留工作归属。禁止重复隧道造成争用或覆盖其他连接 |
-| `ctx.credentials` | 保存或解析运行凭据，区分连接专用密钥与显式选择的 `OPENAI_API_KEY` | 仅宿主可取实际值。内部凭据与运行密钥分开。删除连接不得删除共享提供方密钥 |
-| `ctx.subprocess` | 运行经验证的官方 `tunnel-client` 0.0.23，监测就绪、退出和重连 | 可共用已校验程序文件。每个启用的 Tunnel 单独进程、配置、运行目录、健康信息和内部认证材料。禁止按同名进程批量结束 |
-| 单个 Streamable HTTP MCP 入口 | 回环监听，凭内部认证材料识别连接，按连接返回可用工具 | 不接受请求参数自报身份。认证缺失、重复、过期、所属连接停用时拒绝，禁止回退到首条连接 |
-| 单个调度器和 SQLite 工作库 | `journal.sqlite` 保存工作、事件及待发队列。`audit.sqlite` 单独保存调用审计 | 每条记录按连接归属过滤。原生历史仍由 DSH 维护，配置和秘密各有专用服务。不开设每条隧道各自的调度与数据库 |
-
-在 `sidebar.panellist` 和 `main` 注册同一面板标识。管理页使用 `dotUseDshAdmin.call`。页面可见时每六秒尝试刷新，编辑或打开对话框时暂停。打开原生会话前核对成员关系与归档状态。关闭页面后委派和通知继续运行。
-
-### 运行和回收
-
-1. 启动时核对能力、打开存储并取得独占写入权，先恢复未决工作。校验连接范围和程序后再启动客户端。
-2. 各连接独立检查就绪状态，异常退出后限速重连。立即连接与随宿主启动分别设置。改名保留连接，手动断开保留下次启动偏好。
-3. 断开时撤销对应入口并停止客户端，已受理的工作和订阅各自核对。卸载时暂停新请求，停止重试和监听，回收客户端，再关闭 MCP 和存储。
-
-## 三、工作记录系统
-
-### 存储及一致性
-
-| 记录 | 一致性要求 |
-|---|---|
-| `works`、`revisions`、`decisions` | 绑定连接和工作区，按修订追加来源与约束 |
-| `jobs`、`receipts` | 同一事务登记委派、输入号、待发指令和请求回执。父子委派属于同一工作 |
-| `observations`、`work_heads` | 核对事件次序和归属，更新[委派链计数](03-contracts.md#工作与委派)和概览。缺失证据时保留待核状态 |
-| `artifacts`、`deliveries` | 记录委派与成果版本的关系。原文由会话或文件提供 |
-| `dw_events`、`dw_subscriptions`、`dw_outbox` | 分开记录事实、订阅和待发项，提交后才发送 |
-| `mcp_calls` | 单独记录调用对象、结果和读取区间 |
-
-模型执行、网络请求和耗时读取置于事务外。首次使用 `write` 或 `edit` 时按工作区与目录绑定登记写入者。冲突写入返回 `BUSY`。终态释放写锁，`needs_check` 保留。插件调度以外的修改需通过版本和内容核验。
-
-### 事件的产生与送达
+下图表示请求流向。每条隧道由 DSH 一侧的官方客户端向外建立。
 
 ```mermaid
 flowchart LR
-  N["DSH 事件或受控补查"] --> C["校验来源、顺序和归属"]
-  C --> F["提交工作事实、概览和游标"]
-  F --> H["概览、检索、待办"]
-  F --> K{"发生关键状态变化且订阅有效"}
-  K -->|否| L["静默记录"]
-  L --> M{"新订阅或续订通过验证且匹配当前终态？"}
-  M -->|是| O
-  K -->|是| O[("同事务写入 outbox")]
-  O --> P["重查权限、时效和最新状态"]
-  P -->|已失效| Z["停止并记录原因"]
-  P -->|可投递| W["签名回调"]
-  W -->|暂时失败| O
-  W -->|回调接收| R["保存送达回执"]
+  A["ChatGPT 连接 A"] --> TA["Tunnel A"]
+  B["ChatGPT 连接 B"] --> TB["Tunnel B"]
+  subgraph Host["DSH Web"]
+    TA --> CA["tunnel-client A"]
+    TB --> CB["tunnel-client B"]
+    CA --> M["本机 MCP 入口"]
+    CB --> M
+    M --> P["按连接授权与调度"]
+    P --> D["DSH 会话与工作区"]
+    P --> J[("工作与投递记录")]
+    UI["管理页"] --> P
+  end
+  J -.->|有效订阅| E["平台回调端点"]
 ```
 
-投递前重新检查订阅和授权。临时失败可重试，取消订阅或撤权后停止。迟到订阅在回调验证后匹配已有终态。[事件与订阅契约](03-contracts.md#七事件与订阅契约)定义匹配范围、去重与回执。
+每条运行中的托管连接有独立的进程、回环认证材料和工作区范围。MCP 服务从认证信息确定连接，管理页通过 DSH 的所有者接口操作。两者都要在服务端核对当前作用范围。
 
-## 四、怎样复用 DSH
+假设 A 和 B 均可访问同一目录，B 还可访问第二个目录。两者可看到前一个目录内获准读取的文件和原生会话。只有发起连接能通过工作号读取它的委派、成果引用、通知和审计。B 扩大范围也不会取得 A 的工作记录。共享目录上的执行冲突由同一调度器处理。
 
-| 领域 | 使用已有能力 | 插件增加的行为 |
+同时绑定同一工作区 ID 时，实际目录身份和 `excludedNames` 集合必须一致，否则返回 `BINDING_CHANGED`。文件工具、快照、差异和隔离工程副本遵循相同的根目录与排除规则。
+
+## 一次请求怎样落到 DSH
+
+1. **登记**　MCP 入口解析连接，验证参数、工作区和授权。调度器把工作、委派、请求回执和投递意图写入工作库。客户端拿到编号后可以离线。
+2. **创建或继续**　首次投递通过 `sessionController.create` 指定候选会话号、工作区和预设，核验宿主返回的身份与目录。续做核对原会话和上下文后继续使用它。会话级模型选择保留宿主默认值。
+3. **发送**　先挂接观察，再调用 `sessionController.prompt`。原生 `mode=queue` 负责把输入放进 DSH 收件队列。插件的[排队续做](04-execution.md#lifecycle)决定何时允许发送这条输入。
+4. **核对**　用原生 `requestId` 对应消息的 `source.rpcId`，沿轮次定位工具结果与答复。收到回执后仍需核对实际执行情况。中断时按[恢复规则](04-execution.md#recovery)回查。
+5. **取回**　插件记录可复查的定位信息，按需读取原件。订阅匹配时单独走 [HTTPS 回调](03-mcp.md#events)。未订阅时仍可按编号查询。
+
+## 数据与代码边界
+
+| 归属 | 内容 | 实现入口 |
 |---|---|---|
-| 目录和身份 | Workspace Registry 登记 ID 与成员，Session 记录实际工作环境 | 只列获授权的 ID。授权绑定执行环境和规范目录。显示名、路径和 ID 严格区分 |
-| 新建 | `sessionController.create` 接收 workspaceId、候选 sessionId、agentPreset | 先保留候选 ID，再验证实际 ID、工作区成员、执行目录、空白状态与权限。挂接失败停止投递 |
-| 权限 | Agent preset 选择工具组合，permission preset 选择沙箱及审批 | 使用统一的委派预设。模型或请求不能任意选择权限、全局模型或工作目录 |
-| 发送 | `sessionController.prompt` 及原生 requestId/rpcId 收件机制 | 保留来源与独立请求号。先监听再发送，区分入队、已持久化、已开始、已结束 |
-| 查看 | Session Query 优先使用活跃源并可读取冷会话，Session Projection 归纳事件 | 按授权过滤、分页和脱敏，回查无需激活旧 Agent。观察遗漏按序号补齐 |
-| 继续 | 普通会话按需恢复 | 支持完成后续做或执行中排队。同会话保留父子委派和输入标识，支持精确找回及冲突检测。子代理专用会话拒绝普通投递 |
-| 中止 | `updateQueue` 移除特定项，`cancel` 针对当前 Agent | 先检查当前执行归属，取消后复核剩余队列。不能清空无关输入 |
-| 目标 | DSH Goal 维护会话级目标与修订 | 委派要求写入正文，工作目标和约束单独留存 |
-| 成果 | 原生工具结果和工作区快照 | 对比写入回执和文件摘要，标明变更归属、缺口及可读版本 |
-| 交互 | `user-questions/request`、`approval/request` 与原生决定记录 | 普通问题按可答渠道处理，审批留在 DSH |
+| DSH | 工作区成员、真实会话、模型、工具、审批和原生事件 | `src/host/`、`src/dsh/` |
+| 连接管理 | 配置、凭据引用、隧道进程、所有者界面 | `src/admin/`、`src/tunnel/`、`src/web/`、`client/` |
+| MCP 服务 | 工具、资源、提示、交付卡、错误提示和调用审计 | `src/mcp/`、`src/guidance/`、`src/audit/` |
+| 工作库 | 回执、委派、修订、订阅和待发送事件 | `src/work/`、`src/storage/`、`src/events/` |
+| 执行边界与成果 | 授权、目录保护、变更证据、原文分页和视图 | `src/policy/`、`src/guard/`、`src/files/`、`src/artifacts/`、`src/results/`、`src/views/` |
 
-## 五、两项最值得借鉴的官方实现
+## 关键取舍
 
-[Schedule 和 Webhook](06-research.md#二dsh-官方路线与安装包代码)分别说明如何恢复会话与如何创建受限的根会话。插件先登记输入意图，再观察原生事件。`sessions.flush` 确认已写入会话的内容，最终答复还需匹配完成轮次。
-
-## 六、首项工作执行时序
-
-```mermaid
-sequenceDiagram
-  actor U as 用户
-  participant D as ChatGPT Dots
-  participant P as 服务端插件
-  participant J as 插件账本
-  participant H as DSH
-  participant W as DSH Web
-  U->>D: 找到指定项目，修复缺陷并验证
-  D->>P: harness_start_task
-  P->>J: 登记工作、限制、去重键、委派与投递意图
-  P-->>D: accepted 与 work_id、job_id
-  P->>H: create 并核对 ID、目录和预设
-  P->>H: 建立观察并用稳定 requestId 提交 prompt
-  H-->>P: 原生入队回执
-  P->>J: 核对持久输入与对应轮次
-  H->>H: 修改文件与运行测试
-  H-->>P: 工具事件、原生回复、轮次结束
-  P->>J: 记录执行结果和工具输出，更新概览与事件
-  opt 已验证有效订阅
-    P-->>D: 经平台回调报告关键变化
-  end
-  D->>P: harness_overview 或 harness_get_task
-  P-->>D: 结果、依据、缺口和会话标识
-  opt 需要查证长篇正文
-    D->>P: harness_read_result，指定 job_id
-    P->>H: 复核原生 RPC、轮次、可见消息和版本
-    P-->>D: 脱敏正文区间、总字节数及前后游标
-  end
-  U->>W: 稍后打开对应会话
-  W->>H: 原生工作区与历史
-  D->>U: 对照原要求汇报结果和未完成事项
-  opt 需要继续且已获授权
-    D->>P: harness_followup_task
-    P->>H: 原会话上提交新的输入
-  end
-```
-
-## 七、一次消息为什么可以续做和去重
-
-会话适配器在新建时指定登记的工作区和候选会话号，用 `agent.model.select` 避免改变宿主默认模型。续做跳过创建。恢复冷会话前先核对原有事件、工作目录、Agent 和权限预设。
-
-插件的 `queue` 等待前项成功后再发指令。实际发送时，`sessionController.prompt` 使用原生 `mode=queue`，以 `requestId` 关联 `source.rpcId`。原生去重检查收件箱与用户消息。插件的请求回执还覆盖创建会话前的重试和跨会话找回。
-
-## 八、原生接口验证边界
-
-按[验收矩阵](04-delivery.md)验证无页面运行、越权拒绝、投递中断、竞争回答、取消和恢复。重点覆盖本地事务已提交但原生接收情况未知的窗口。
-
-## 九、从委派读取长结果
-
-完成时记录会话、输入号、轮次、助手消息序号、修订、长度和预览。每次读取重查可见消息及版本。脱敏后按 UTF-8 字节[分页](03-contracts.md#六长篇结果与调用记录)。原文缺失或变化时报告原因，不拼接预览或替换为新答复。
+- **复用原生会话。** [Session Controller](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/api/session-controller/README.md) 负责投递，[Session Query](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/session-query.md) 支持回查冷会话。与另起 SDK 进程相比，宿主插件直接共享 Web 会话和审批，但升级要核对服务接口。进程内调用需自行执行连接授权。
+- **先留回执，再执行。** 参考 DSH 的[定时任务](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/schedule.md)和 [Webhook 示例](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/experimental/webhook/README.md)。插件登记的请求号覆盖创建会话前的重试，原生输入号用于投递后查证。
+- **分开记录工作和执行。** [OpenWorker 的工作记录](https://github.com/andrewyng/openworker/blob/5cc16c23c8dd9f196f26d341b825fac956fc9e7a/workerbots/README.md)提供了设计参考。一个目标下的每次执行有独立依据。先读概览，再按需提取原件，避免把长答复和全部日志塞进下一次请求。

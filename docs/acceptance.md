@@ -1,8 +1,8 @@
-# 0.8 验收方法
+# 验收方法
 
 中文 · [English](acceptance.en.md)
 
-[验收矩阵](../specs/04-delivery.md) · [交互与可靠性评测](evaluation.md)
+[验收矩阵](../specs/07-verification.md) · [交互与可靠性评测](evaluation.md)
 
 ## 基本检查
 
@@ -18,13 +18,15 @@ npm run test:package
 
 `npm test` 先构建，再在隔离环境验证 MCP、会话、授权、委派、重启、事件及审计。`test:tls` 使用本机 TLS 端点。`test:package` 核对包清单和文档链接，用锁定依赖及空缓存离线安装，再运行 DSH Web。
 
-CI 另执行 `node site/build.mjs` 和 `npm run test:ui`。本机需准备匹配的 Chromium。验收指定制品时，将 `PKG` 设为安装包绝对路径，`OUTPUT` 设为尚不存在的输出目录，按需追加 `--chromium` 和浏览器绝对路径。
+CI 另执行 `node site/build.mjs` 和 `npm run test:ui`。本机可用 `node node_modules/playwright-core/cli.js install chromium --only-shell` 安装匹配的 Chromium。验收指定制品时，将 `PKG` 设为安装包绝对路径，`OUTPUT` 设为尚不存在的输出目录，按需追加 `--chromium` 和浏览器绝对路径。
 
 ```bash
 npm run test:ui -- --package "${PKG:?Set PKG}" --output "${OUTPUT:?Set OUTPUT}"
 ```
 
-## 0.8 管理页回归
+<a id="management"></a>
+
+## 管理页回归
 
 在独立 Web profile 中安装同一制品，切换中英文、明暗主题和窄屏，按表检查后停用、恢复并卸载。
 
@@ -34,7 +36,7 @@ npm run test:ui -- --package "${PKG:?Set PKG}" --output "${OUTPUT:?Set OUTPUT}"
 | 创建与重启 | 立即连接和启动时自动连接的四种组合均符合选择。仅改名称或自动连接选项保持当前进程及启停状态 |
 | 选择与刷新 | 同名连接可辨。刷新工作区保留草稿和未提交密钥。超限保留原范围，其他连接继续更新。切换后迟到响应不覆盖当前页 |
 | 范围变更 | 首页 5 条工作，移出工作区后显示 0 条，重新加入立即恢复 5 条。等数量替换也要刷新。四类历史列表翻页后调整范围，均从第一页读取。核对另一页签和其他连接 |
-| 工作与续做 | 区分待登记、等待、排队和终态。撤回续做保留有效项。普通问题答复未确认时，用原内容和请求号重试，检查只执行一次 |
+| 工作与续做 | 区分计划未派齐、已受理待启动、排队续做、等待输入和终态。撤回续做保留有效项。普通问题答复未确认时，用原内容和请求号重试，检查只执行一次 |
 | 成果 | 同版本全文复制与逐页拼接一致。超出 1 MiB 或缺页时提示限制。差异按页复制 |
 | 通知 | 执行过程单列。补发、过期和多条回执对应各自时间。刷新和往返关联工作保留筛选与展开项 |
 | 诊断 | 分别核对手检和实际调用。HTTP 200 的工具错误有原因和下一步。工具名可对照原名，复制摘要与显示一致且已脱敏 |
@@ -64,6 +66,17 @@ npm run test:ui -- --package "${PKG:?Set PKG}" --output "${OUTPUT:?Set OUTPUT}"
 node --test test/contracts/mcp-tools.test.ts test/host/multi-runtime.test.ts test/host/web.test.ts test/integration/long-result.test.ts
 ```
 
-- 用两代 MCP SDK 核对[资源地址](../specs/v0.8/protocol.md#resources)、交付卡、工具链接和撤权。用不同连接读取同一授权工作区，核对共享原生历史及隔离的委派、订阅和审计。
+- 用两代 MCP SDK 核对[资源地址](../specs/03-mcp.md#resources)、交付卡、工具链接和撤权。用不同连接读取同一授权工作区，核对共享原生历史及隔离的委派、订阅和审计。
 - 冷重启后按版本检查旧答复、文件和历史差异。用资源取长文首页，再用工具续读至末页。
 - 在同一连接和工作区用两个独立会话测试成果转交。第一项生成带随机标记的数据，第二项仅通过 `inputs` 引用第一项的固定版本 URI。核对标记、计算结果及来源版本。
+
+<a id="apps"></a>
+
+## 交付清单卡片
+
+运行 `node --test test/contracts/documentation.test.ts test/contracts/standalone-locale.test.ts` 检查注册信息、示例与模拟宿主中的渲染。实际显示需在目标客户端单独核对。
+
+1. 在获准的测试工作区准备两个样例。第一项只返回一道口算题的答案，第二项返回简短答复并新建练习题和答案两份文件。确认文件名未被占用。
+2. 分别用委派号调用 `harness_review_delivery`。对照 `items` 和对话中的独立卡片，前者一行，后者三行。核对工作号、文件名、版本提示、委派号和缺口。工具日志或 HTML 下载成功只能验证数据或模板。
+3. 在隔离宿主用同一模板检查中英文切换、明暗主题、窄屏长文件名、空列表、版本失效、还有后续页和缺失结果。名称中的标签应按文本显示，渲染过程不得外发请求或调用工具。
+4. 在仅使用工具的客户端读取同一清单和原件。确认查看前后的 `work_revision` 一致，逐个客户端记录工具返回、卡片可见和[主动汇报](openai/clients.md#delivery)的证据。

@@ -4,9 +4,25 @@
 
 | Goal | How to proceed |
 |---|---|
-| Get updates while away | Use a [ChatGPT Dot](https://learn.chatgpt.com/docs/dots/tasks-and-memory) that supports event subscriptions. Specify when to report and whether to combine updates |
+| Get updates while away | Use [ChatGPT Dots](https://learn.chatgpt.com/docs/dots/tasks-and-memory) with event subscriptions enabled. Specify when to report and whether to combine updates |
 | Wait in ChatGPT or Codex | If the active session has tool access, use `harness_wait_tasks` for a short wait. Save work and task IDs for longer jobs |
 | Read the original in DSH | Select the original connection in **Dot connections**. Find the task ID in [Work and Artifacts](../getting-started.en.md#records) |
+
+<a id="apps"></a>
+
+## View the delivery checklist in chat
+
+> List the answer and files from the last assignment. Include the task IDs and don't run it again.
+
+The client calls `harness_review_delivery` to retrieve one page. A host that supports [MCP Apps](../../specs/03-mcp.en.md#apps) can display a separate card in chat. Each row identifies the item, its revision status and task ID. Retrieve the answer by task ID and files by their listed paths and revisions. If a file changes or disappears, a fresh lookup marks the old revision unavailable.
+
+| Client | Evidence and next steps |
+|---|---|
+| Codex desktop session | With plugin 0.8.2, one card showed a task answer. A second card showed an answer and two files. Both visible lists matched the tool responses |
+| ChatGPT Dots | Delegation and proactive reports have been verified. Card rendering still needs a client check |
+| Other ChatGPT or Codex sessions | Check tool access first. If the client shows no card, ask it to list the results as text. Check subscription support separately for proactive updates |
+
+The host reads the UI template at `ui://dot-use-dsh/delivery.html`. The current tool result supplies its content. To hand work to another session, use [artifact references](../../specs/03-mcp.en.md#inputs).
 
 <a id="delivery"></a>
 
@@ -26,4 +42,4 @@ If an update is missing, [check subscriptions and delivery](../tunnel.en.md#noti
 
 The work ID covers the group. A task ID identifies one run. For a long answer, use `harness_read_result` in `tail` mode for the ending. For the full text, start with `head` and read every page at the same revision.
 
-For a second opinion, ask “Open another session in the same workspace. Reference the complete first answer and check each calculation.” A client can pass a specific revision through `inputs` within the same connection and workspace. See [input scope and limits](../../specs/v0.8/protocol.en.md#references).
+For a second opinion, ask “Open another session in the same workspace. Reference the short first answer and check each calculation.” A client can pass a specific revision through `inputs` within the same connection and workspace. See [input scope and limits](../../specs/03-mcp.en.md#inputs).

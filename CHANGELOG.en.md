@@ -5,7 +5,7 @@
 ## [0.8.2] · 2026-12-31
 
 - Saving workspace access refreshes the connection and informs other open management tabs. Restoring access brings previous work back into view.
-- Fixed stale pagination in Work, Deliverables, Notifications and diagnostic calls. The empty state links to workspace settings.
+- Fixed stale pagination in Work, Artifacts, Notifications and diagnostic calls. The empty state links to workspace settings.
 - Updated the project icon across the README, website and DSH interface.
 
 ## [0.8.1] · 2026-12-31
@@ -29,7 +29,7 @@
 
 ## [0.6.0] · 2026-12-31
 
-- Work reports execution status. Removed pending reviews and automatic milestones. Archiving preserves sessions and results.
+- Work reports execution status. Removed pending reviews and automatic milestones. Archiving preserves sessions and artifact references.
 - Fixed completion tracking for parallel work and result lookup after follow-ups. The guide opens separately. Editing keeps connection navigation visible.
 - **Upgrade** · Refresh MCP tools and events. Move requirements from `acceptance` into `task`, remove that parameter and stop subscribing to `verification.passed`, `verification.failed` and `work.milestone_reached`. [Upgrade guide](docs/operation.en.md)
 

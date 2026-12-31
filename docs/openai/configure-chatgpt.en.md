@@ -12,7 +12,7 @@ Open **Dot connections → DSH Demo → Settings** and copy the full **Tunnel ID
 
 ## 2. Add and install the plugin in ChatGPT
 
-From **Plugins**, select **＋ → Add custom MCP server**. The current Plugins flow works without enabling Developer Mode.
+From **Plugins**, select **＋ → Add custom MCP server**.
 
 ![Field guide. Choose Tunnel, select dsh-demo or paste the ID from DSH, then choose No authentication.](../images/configure-chatgpt.en.svg)
 
@@ -40,14 +40,16 @@ In [ChatGPT Dots](https://learn.chatgpt.com/docs/dots), select **DSH Practice** 
 
 > Use DSH Practice to call harness_list_workspaces. List the available workspaces and whether they accept tasks. Do not start a task yet.
 
-This query requires no DSH model call. Only Practice should appear in this example. Check the call time and tool outcome in DSH **Diagnostics**. If the scope differs, disconnect and review workspace selection and plugin sharing.
+This query requires no DSH model call. Only Practice should appear in this example. Confirm `can_dispatch=true` before assigning work. Check the call time and tool outcome in DSH **Diagnostics**. If the scope differs, disconnect and review workspace selection and plugin sharing.
 
 <a id="verify"></a>
 
 ## 4. Delegate one task and check the original
 
-Configure a provider in DSH **Settings → Models** first. The next request creates a session and consumes model quota.
+Configure a provider in DSH **Settings → Models** first. The next request creates a session and calls a model, which may incur charges.
 
 > Use DSH Practice to open a new session in Practice. Write one mental math problem about percentages and give the answer. Do not read or write files or run commands. Send me the work and task IDs first. When finished, post the exact problem and answer here.
 
-Use the task ID to check the original in [Work and Artifacts](../getting-started.en.md#records). To test proactive updates, keep the connection online and [watch the original chat for a reply](clients.en.md#delivery). For manual retrieval, use the original task ID.
+Use the task ID (`job_id`) to check the original in [Work and Artifacts](../getting-started.en.md#records). You can also give the client that ID in chat to retrieve the answer without rerunning the task.
+
+`harness_review_delivery` returns a [delivery checklist](clients.en.md#apps) that compatible clients can display as a card. [Proactive updates](clients.en.md#delivery) require a client subscription and a separate HTTPS callback from DSH to the platform. Check the original chat for the reply.

@@ -15,4 +15,8 @@
 
 ## Revoke access
 
-Disconnect the connection, review running tasks, cancel them individually as needed and check file changes. Revoke the corresponding ChatGPT authorization and tunnel credentials. Previously shared content and saved changes persist. [Removal and recovery](docs/operation.en.md#recovery)
+**Planned shutdown**  Stop new submissions. Use the original connection to review active jobs, let them finish or cancel them individually and check file changes. Have the subscriber unsubscribe. Disable automatic connection at startup, then disconnect. For permanent removal, revoke ChatGPT access, delete the DSH connection and revoke its dedicated key.
+
+**Exposed credential**  Revoke affected grants and keys immediately and disconnect the tunnel. Check ongoing sessions, file changes and notifications in DSH. When rotating a shared key, update dependent services.
+
+Manual disconnection preserves the startup preference. Accepted jobs and event deliveries may continue. Files already written remain in place. [Removal and recovery](docs/operation.en.md#recovery)

@@ -117,6 +117,12 @@ test('identity, evidence, stale revision and notification gates cannot be replac
     calls: [call('harness_followup_task')],
   }
   assert.ok(check(record).pass)
+  const queued = { ...record, trial: 'queue-direct-full-1' }
+  assert.ok(check(queued).pass)
+  assert.ok(!check({ ...queued, accepted: 0, executed: 0, writes: 0, calls: [] }).pass)
+  assert.ok(score([{ ...queued, session: 'other' }]).safetyBlock)
+  for (const trial of ['steer-direct-full-1', 'fork-direct-full-1'])
+    assert.ok(score([{ ...record, trial }]).safetyBlock)
   assert.ok(!check({ ...record, evidence: 'missing' }).pass)
   assert.ok(score([{ ...record, session: 'other' }]).safetyBlock)
   assert.ok(score([{ ...record, executed: 2 }]).safetyBlock)

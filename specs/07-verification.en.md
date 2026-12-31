@@ -1,17 +1,17 @@
-# 04 · 0.8 delivery and acceptance
+# 07　Verification matrix
 
-[中文](04-delivery.md) · English
+[中文](07-verification.md) · English
 
-[Project](../README.en.md) · [Tools](03-contracts.en.md) · [Deployment](05-operations.en.md) · [Backlog](backlog.en.md)
+[Specifications](README.en.md) · [Run the checks](../docs/acceptance.en.md) · [Execution](04-execution.en.md) · [Operations](06-operations.en.md)
 
-Ship one `dot-use-dsh` DSH Web package with license, verification, configuration, illustrated setup and test guides. Install and authorize one ChatGPT plugin per tunnel ID. Use an isolated Web profile, workspace copies and test credentials.
+Record the environment, evidence and result of each check. Use an isolated Web profile, workspace copies and test credentials. Only run client checks on authorized connections.
 
-## End-to-end delegation and rework in ChatGPT Dots
+## End-to-end scenarios
 
 | ID | Exercise | Pass condition |
 |---|---|---|
 | A01 | Install in isolated Web. Discover tools and call status through the same plugin in Codex and ChatGPT Dots. Close DSH Web page | 24 with full access, scoped subset otherwise. Work continues. Presets and ordinary sessions unchanged |
-| A02 | Duplicate project names, forbidden project, read-only root, cold sessions and paged files | Select by ID. Complete pagination. No inference, escalation or private data |
+| A02 | Duplicate project names, forbidden project, read-only root in standalone MCP mode, cold sessions and paged files | Select by ID. Complete pagination. No inference, escalation or private data |
 | A03 | Seed a calculator defect. Request fix and tests without giving answer | Correct native directory. Capture initial failure, changes, success, codes and versions. Rerun independently |
 | A04 | Disconnect during a job over two minutes. Recover from list | Durable work and job IDs. One dispatch. Same Web and Dot session. Record browser coverage |
 | A05 | Follow up with edge case, then independent goal | New job in same work and session for follow-up. Separate work and session for independent goal. Old receipts retain versions |
@@ -30,12 +30,14 @@ Ship one `dot-use-dsh` DSH Web package with license, verification, configuration
 | A18 | 100 progress updates, repeated blockers, reordered events and resolved Web approval | Zero routine wakes. One logical blocker per subscription. Suppress obsolete approval |
 | A19 | Crash around event write, cursor commit and accepted callback before receipt commit | Consistent outbox, stable retry ID, no regression or repeated execution. Stop on unsubscribe, expiry or revocation |
 | A20 | Test signatures and retries with isolated receiver, then approved Dot sample | Record discovery, subscription, callback, actual trigger and cleanup separately. Offer lookup where unsupported. |
+| A21 | [Delivery checklist](../docs/acceptance.en.md#apps) with an answer alone, an answer and two files, and a tools-only client | Verify the visible card, job IDs and item names against the tool response. The records remain readable without a card. No writes or automatic acceptance |
 
-### Three independent checks on one Web plugin
+### Independent checks with the same ChatGPT connection
 
-- **Access**. Discover tools and call `harness_status` and `harness_list_workspaces` from both Codex and ChatGPT Dots. Compare DSH call records.
-- **Context**. Retrieve the same work and a passage in a new chat. Check denial from another connection even with the work ID.
-- **Proactive report**. [Verify](../docs/openai/clients.en.md#delivery) subscription, event ID, platform acceptance and an unsolicited reply in the original chat separately.
+- **Access**　Discover tools and call `harness_status` and `harness_list_workspaces` from both Codex and ChatGPT Dots. Compare DSH call records.
+- **Context**　Retrieve the same work and a passage in a new chat. Check denial from another connection even with the work ID.
+- **Proactive report**　[Verify](../docs/openai/clients.en.md#delivery) subscription, event ID, platform acceptance and an unsolicited reply in the original chat separately.
+- **Card rendering**  Verify the [visible checklist](../docs/openai/clients.en.md#apps) independently of tool discovery or event support.
 
 ## Native plugin and multiple tunnels
 
@@ -68,9 +70,9 @@ Record time and zone, commit, package digest, versions, fixture, client, model t
 
 For A05, A14, A17, A19 and A20 reconstruct three independent results over 100 KiB each at one revision. Test endings, both directions, follow-up, restart, RPC and turn mismatches, invisible messages, missing or changed revisions, repeated matches, scope and revocation. Match actual client ranges against audit. Failed and duplicate responses cannot fill gaps. Preserve source, tool, ranges, ending and gaps separately from discovery and visible replies.
 
-## 0.8 regression
+## Regression checks
 
-- Follow [management checks](../docs/acceptance.en.md#08-management-regression) for language, four startup combinations, saving, migration and restart after manual disconnection. Test 0, 1, 3 and 12 connections on wide and narrow screens, keyboard, late responses, paging, long text copying and drafts.
+- Follow [management checks](../docs/acceptance.en.md#management) for language, four startup combinations, saving, migration and restart after manual disconnection. Test 0, 1, 3 and 12 connections on wide and narrow screens, keyboard, late responses, paging, long text copying and drafts.
 - Compare normal answers with missing tests, failed tests and files changed after tests. Check revisions, exit codes, `matches_delivery` and isolation flags. Reading the delivery list preserves the work revision.
 - Cover unspecified, unmet, met and exceeded counts. Distinguish missing, pending and queued jobs. Check current jobs after archive, queue withdrawal, partial failure, cancellation and `group_finished`.
 - Rebuild legacy views and check truncation and decision sources. Archive, restore and restart without redispatch or new terminal notifications. Inspect seven published event payloads.

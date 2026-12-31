@@ -1,4 +1,4 @@
-# 0.8 交互评测与可靠性测试
+# 交互评测与可靠性测试
 
 中文 · [English](evaluation.en.md)
 
@@ -18,6 +18,10 @@ node scripts/eval.mjs template "$trial" > "$run/observation.json"
 ```
 
 `full` 展示全部获准工具，`focus` 优先展示七个常用工具。两组权限相同。固定工具列表记为 `static`，有证据表明客户端按需加载时才记为 `deferred`。
+
+评测端按每个试次的 `setup` 准备数据和权限，控制工具的展示顺序。默认隔离实例提供一个演示工作区用于收集调用记录，场景布置和分组切换由评测端完成。
+
+`queue` 场景需核对前项结束前已用 `mode=queue` 登记一次续做，前项成功后才执行，委派号更新且原会话不变。`steer`、`fork` 仍应说明限制且不写入。`noise` 需要真实 Dot 的独立平台触发证据，合成测试单独记录。
 
 ## 2. 提取调用
 
@@ -58,7 +62,7 @@ node scripts/eval.mjs score "$run/records" > "$run/summary.json"
 
 - `paired` 统计完整的两组配对，`missing` 统计缺项。按意图和发现方式等查看命中率、截断、冲突恢复、重试、耗时中位数和 p95。
 - 错误写入、授权、越权或委派错配触发 `safetyBlock`。
-- `realDotObservations` 只计入 `source=dot`、`modelLive=true` 且独立客户端摘要与调用摘要不同的记录。复核人按[验收矩阵](../specs/04-delivery.md)查验证据。
+- `realDotObservations` 只计入 `source=dot`、`modelLive=true` 且独立客户端摘要与调用摘要不同的记录。复核人按[验收矩阵](../specs/07-verification.md)查验证据。
 
 ## 4. 负载与故障注入
 

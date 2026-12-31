@@ -12,7 +12,7 @@
 
 ## 2. 在 ChatGPT 添加并安装
 
-在「插件」页点击 **＋ → 添加自定义 MCP 服务器**（Add custom MCP server）。当前插件入口无需先开启开发者模式。
+在「插件」页点击 **＋ → 添加自定义 MCP 服务器**（Add custom MCP server）。
 
 ![填写指南，连接方式选 Tunnel，选择 dsh-demo 或粘贴从 DSH 复制的编号，认证选 No authentication](../images/configure-chatgpt.svg)
 
@@ -40,14 +40,16 @@
 
 > 用「DSH 练习」调用 harness_list_workspaces，只列出可访问的工作区和可委派状态，先不创建任务。
 
-这次查询无需调用 DSH 模型。示例应只返回「练习」。在 DSH **诊断** 中核对调用时间和工具结果。范围不符时先断开，检查工作区选择和插件共享权限。
+这次查询无需调用 DSH 模型。按本例应只看到「练习」。确认 `can_dispatch=true` 后再交办。在 DSH **诊断** 中核对调用时间和工具结果。范围不符时先断开，检查工作区选择和插件共享权限。
 
 <a id="verify"></a>
 
 ## 4. 交办一次，核对原文
 
-先在 DSH **设置 → 模型** 配好提供方。以下操作会新建会话并消耗模型额度。
+先在 DSH **设置 → 模型** 配好提供方。以下操作会新建会话并调用模型，可能产生费用。
 
 > 用「DSH 练习」在「练习」工作区新开会话，出一道百分比口算题并附答案，不读写文件，不执行命令。先告诉我工作号和委派号。完成后把题目和答案原样发到这里。
 
-打开 DSH 的[工作和成果](../getting-started.md#records)，按委派号核对原文。要验证主动汇报，保持连接在线，观察[原对话是否自动出现答复](clients.md#delivery)。需要手动查询时，提供原委派号即可。
+在 DSH 的[工作和成果](../getting-started.md#records)中按委派号（`job_id`）核对原文。也可以在对话里提供原委派号，请客户端取回答复，无需重新派发。
+
+[交付清单](clients.md#apps)由 `harness_review_delivery` 返回，支持卡片的客户端可直接展示。[主动汇报](clients.md#delivery)另需客户端订阅事件，并由 DSH 向平台发送 HTTPS 回调。请在原对话核对答复。

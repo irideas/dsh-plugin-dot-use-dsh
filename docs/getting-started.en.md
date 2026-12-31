@@ -2,7 +2,7 @@
 
 [中文](getting-started.md) · English
 
-If you already have a connection, [check access](openai/configure-chatgpt.en.md#scope). To try the tools locally without a tunnel, use the [isolated demo](tunnel.en.md#local).
+This guide uses ChatGPT Dots. If the plugin is already installed in your client, [check access](openai/configure-chatgpt.en.md#scope). To try the tools locally without a tunnel, use the [isolated demo](tunnel.en.md#local).
 
 <a id="install"></a>
 
@@ -10,7 +10,7 @@ If you already have a connection, [check access](openai/configure-chatgpt.en.md#
 
 Use [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web `0.2.2-rc.5`, Node.js ≥ 24.22.0 and pnpm on Linux or macOS (x64 or arm64).
 
-1. For a new installation, run `dsh web` in an empty directory named **Practice** and open the sign-in link from the terminal on the same machine. Keep the link private because it contains a token.
+1. Create an empty **Practice** directory outside the DSH data directory and existing workspaces. On first launch, run `dsh web` there and open the owner sign-in link from the terminal on the same machine. Keep the link private because it contains a token.
 2. Add `dot-use-dsh@0.8.2` under **Plugins** in DSH Web. For CLI or archive installation, follow the [installation and upgrade guide](operation.en.md#install).
 3. Click **Choose workspace**, add the **Practice** directory and select it. Open **Dot connections** in the sidebar or under **More**.
 
@@ -18,7 +18,7 @@ Use [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web `0.2
 
 ## 2. Create a connection
 
-On OpenAI Platform, [create a tunnel and link your ChatGPT workspace](openai/create-tunnel.en.md), then [prepare a runtime key](openai/create-runtime-key.en.md). In DSH, open **Dot connections → Add connection**.
+On OpenAI Platform, [create a tunnel and link your ChatGPT workspace](openai/create-tunnel.en.md), then [prepare a runtime key](openai/create-runtime-key.en.md). As the DSH owner, open **Dot connections → Add connection** (＋).
 
 | Setting | First connection |
 |---|---|
@@ -29,7 +29,7 @@ On OpenAI Platform, [create a tunnel and link your ChatGPT workspace](openai/cre
 
 **Review access before saving.** Users can read sessions and files and delegate file changes even with isolated engineering commands off. Content may reach external services. **Automatically include future workspaces** extends access to new directories.
 
-The host downloads the client from GitHub Releases and connects to OpenAI to run the tunnel. Choose direct access or a proxy based on reachability from the DSH host and network policy for each destination. Leave **Advanced options → Tunnel HTTP proxy** blank to use the default. Notifications and model requests have separate settings. [Check network settings](tunnel.en.md#proxy).
+Automatic installation requires `/usr/bin/curl`, `/usr/bin/unzip` and access to GitHub Releases on the DSH host. Running the tunnel requires access to OpenAI. Leave **Advanced options → Tunnel HTTP proxy** blank to use the default. Notifications and model requests have separate settings. [Check network settings](tunnel.en.md#proxy).
 
 Choose **Create connection**. Once the status is **Connected**, [select the same tunnel in ChatGPT and verify the first call](openai/configure-chatgpt.en.md).
 

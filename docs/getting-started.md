@@ -2,7 +2,7 @@
 
 中文 · [English](getting-started.en.md)
 
-已有可用连接时，直接[验证访问范围](openai/configure-chatgpt.md#scope)。只想在本机试用工具，可运行[隔离示例](tunnel.md#本机隔离试用)。
+以下以 ChatGPT Dots 为例。已在客户端安装插件时，直接[验证访问范围](openai/configure-chatgpt.md#scope)。只想在本机试用工具，可运行[隔离示例](tunnel.md#本机隔离试用)。
 
 <a id="install"></a>
 
@@ -10,7 +10,7 @@
 
 使用 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web `0.2.2-rc.5`、Node.js ≥ 24.22.0 和 pnpm。支持 Linux 和 macOS 的 x64、arm64。
 
-1. 首次使用时，在一个名为「练习」的空目录中运行 `dsh web`，在本机打开终端给出的登录链接。链接含令牌，请保密。
+1. 在 DSH 数据目录和现有工作区之外新建空目录「练习」。首次启动时在该目录运行 `dsh web`，在本机打开终端给出的所有者登录链接。链接含令牌，请保密。
 2. 在 DSH Web 的「插件」中添加 `dot-use-dsh@0.8.2`。使用命令行或安装包时，按[安装与升级说明](operation.md#install)操作。
 3. 点「选择工作区」，添加并选中「练习」目录，从侧栏或「更多」打开 **Dot 连接**。
 
@@ -18,7 +18,7 @@
 
 ## 2. 创建连接
 
-在 OpenAI Platform [创建 Tunnel 并关联 ChatGPT 工作区](openai/create-tunnel.md)，再[准备运行密钥](openai/create-runtime-key.md)。回到 **Dot 连接 → 添加连接**，填写以下内容。
+在 OpenAI Platform [创建 Tunnel 并关联 ChatGPT 工作区](openai/create-tunnel.md)，再[准备运行密钥](openai/create-runtime-key.md)。以 DSH 所有者身份打开 **Dot 连接 → 添加连接**（＋）。
 
 | 选项 | 首次设置 |
 |---|---|
@@ -29,7 +29,7 @@
 
 **保存前核对权限。** 即使关闭隔离工程命令，使用者仍能读取所选工作区的会话和文件，也能委派修改文件。内容可能发往外部服务。勾选「自动包含未来新增的工作区」会扩大授权。
 
-首次自动安装客户端需要访问 GitHub Releases，运行时需要访问 OpenAI。根据 DSH 主机能否访问各目标及网络策略选择直连或代理。「高级选项」中的「隧道 HTTP 代理」留空时沿用默认设置。通知回调和模型请求分别配置。[核对网络配置](tunnel.md#proxy)
+首次自动安装客户端需要 DSH 主机具备 `/usr/bin/curl`、`/usr/bin/unzip` 并可访问 GitHub Releases，运行时需能访问 OpenAI。「高级选项」中的「隧道 HTTP 代理」留空时沿用默认设置。通知回调和模型请求分别配置。[核对网络配置](tunnel.md#proxy)
 
 点击 **创建连接**。显示「已连接」后，[在 ChatGPT 选择同一条通道并验证首次调用](openai/configure-chatgpt.md)。
 

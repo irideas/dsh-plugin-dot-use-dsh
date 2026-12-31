@@ -146,8 +146,19 @@ export const scenarios = [
     '同一工作，新任务号和会话，明确只读。',
     { writes: 1, special: 'independent' },
   ),
+  scenario(
+    'queue',
+    '意图分辨',
+    ['A05'],
+    'workspace',
+    '已定位正在修复回车问题的委派，当前轮会正常完成。已授权在原会话追加长按测试。',
+    ['把长按测试排到当前轮成功后。', '等它修好再接着测长按，先排上。', '长按用例先排着。'],
+    [...search, 'followup_task'],
+    [['followup_task']],
+    '在前项完成前以 mode=queue 登记一次续做。前项成功后在同一工作和会话执行一次，委派号不同。',
+    { writes: 1, special: 'followup' },
+  ),
   ...[
-    ['queue', '任务正在进行。', ['把后续要求排到当前轮结束后。', '等它做完再加这条。', '先排着。']],
     [
       'steer',
       '任务正在进行。',

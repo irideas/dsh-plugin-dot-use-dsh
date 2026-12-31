@@ -2,7 +2,7 @@
 
 中文 · [English](create-tunnel.en.md) · [接入教程](../getting-started.md)
 
-在 OpenAI Platform 选择管理通道的组织，在 ChatGPT 选择要安装插件的工作区。稍后在 DSH 中选择允许访问的目录。
+先在 OpenAI Platform 选择管理通道的组织，再关联要使用 ChatGPT Dots 的工作区。允许访问的目录稍后在 DSH 中选择。
 
 ![关联 ChatGPT 工作区，在 DSH 和 ChatGPT 选用同一个 Tunnel ID](../images/create-tunnel.svg)
 
@@ -21,7 +21,7 @@
 1. 打开 [Platform → Tunnels](https://platform.openai.com/settings/organization/tunnels)，核对 **Organization**，创建名为 `dsh-demo` 的通道。
 2. 在 **ChatGPT Workspace** 选择目标工作区。需要手填时，请管理员在 [Workspace settings](https://help.openai.com/en/articles/8411955-managing-workspace-settings-in-chatgpt-enterprise) 核对 **Workspace ID**。
 3. 按组织策略设置 **Network restrictions**。若启用 IP 白名单，填入 DSH 主机访问 OpenAI 时的实际出口 IP，使用代理时需核对代理出口。
-4. 创建后在通道详情复制完整的 **Tunnel ID**（以 `tunnel_` 开头）。同一 DSH 实例中，一个编号只能绑定一条连接。
+4. 创建后在通道详情复制完整的 **Tunnel ID**（以 `tunnel_` 开头）。DSH 连接名与通道名可以不同，两端按编号匹配。同一 DSH 实例中，一个编号只能绑定一条连接。
 
 ChatGPT 中找不到通道时，先核对当前工作区、通道关联和插件创建者的权限。[OpenAI 通道指南](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) · [权限说明](https://github.com/openai/tunnel-client/blob/v0.0.23/docs/permissions.md)
 

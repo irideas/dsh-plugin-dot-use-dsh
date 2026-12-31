@@ -6,7 +6,7 @@ Open an [issue](https://github.com/irideas/dsh-plugin-dot-use-dsh/issues) with m
 
 ## Local checks
 
-Use Node.js ≥ 24.22.0 and npm at the repository root. The basic checks run without an OpenAI key or tunnel.
+Use Node.js ≥ 24.22.0, npm, OpenSSL and tar at the repository root. The basic checks run without an OpenAI key or tunnel.
 
 ```sh
 npm ci --ignore-scripts
@@ -22,9 +22,10 @@ npm run test:package
 
 | Area | Code | Check |
 |---|---|---|
-| MCP | `src/mcp/`, `src/host/` | Access scope, revisions, [contracts](specs/03-contracts.en.md) and examples agree |
+| MCP | `src/mcp/`, `src/host/` | Access scope, revisions, [contracts](specs/03-mcp.en.md) and examples agree |
 | Tasks and recovery | `src/work/`, `src/storage/` | Retrying with the same request ID writes only once |
 | Events and audit | `src/events/`, `src/audit/` | Check delivery, receipts and replies separately. Verify log redaction |
 | Management UI | `client/`, `src/admin/` | Check data after switching connections, both languages, keyboard navigation and narrow screens |
+| Documentation | [Specifications](specs/README.en.md) and `docs/` | Update both languages, language switches and local links. Check tool examples with `node --test test/contracts/documentation.test.ts` and package links with `npm run test:package` |
 
 Keep each pull request focused. Describe user-visible changes and test results. Include regression tests for fixes. Use sample data in screenshots and exclude personal settings, logs and build output.

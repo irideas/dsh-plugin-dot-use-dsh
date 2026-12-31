@@ -14,21 +14,23 @@
 
 ## 🚀 Quick start
 
-Add `dot-use-dsh` under **Plugins** in DSH Web, or run this command in the environment that hosts DSH.
+Use DSH Web `0.2.2-rc.5`, Node.js ≥ 24.22.0 and pnpm on Linux or macOS (x64 or arm64). Prepare a test workspace.
+
+Add `dot-use-dsh@0.8.2` under **Plugins** in DSH Web, or run this command in the [target instance environment](docs/operation.en.md#install).
 
 ```sh
-dsh plugin --profile web add dot-use-dsh
+dsh plugin --profile web add dot-use-dsh@0.8.2
 ```
 
-Use DSH Web `0.2.2-rc.5`, Node.js ≥ 24.22.0 and pnpm on Linux or macOS (x64 or arm64).
+After a CLI install, restart DSH Web. Open **Dot connections** from the sidebar or **More**.
 
 1. **OpenAI Platform**  [Create a tunnel](docs/openai/create-tunnel.en.md), link the ChatGPT workspace your Dot belongs to and prepare a [runtime key](docs/openai/create-runtime-key.en.md) with Tunnels Read and Use permissions.
-2. **DSH Web**  In [Dot connections](docs/getting-started.en.md#dsh), enter the Tunnel ID and credentials, select workspaces and choose **Create connection**.
+2. **DSH Web**  In [Dot connections](docs/getting-started.en.md#dsh), enter the Tunnel ID and credentials, select only the test workspace and check **Connect immediately after creation**. Choose **Create connection** and wait for **Connected**.
 3. **ChatGPT web**  In [Plugins → ＋ → Add custom MCP server](docs/openai/configure-chatgpt.en.md), select the same tunnel, create the plugin and install it.
 
 Type `@` in a conversation, select the plugin and ask “Which workspaces can you access? Don’t start a task yet.”
 
-Access includes reading files and sessions and delegating file changes. Tasks may send content to external services and incur model charges. [Manage access](SECURITY.en.md)
+People sharing the connection can read authorized files and sessions and delegate edits. Tasks may send content to external services and incur model charges. [Manage access](SECURITY.en.md)
 
 ## 💬 Try a task
 
@@ -39,8 +41,10 @@ Your Dot can send the three sets to separate DSH sessions. Track them together i
 ![Track three sessions in one work record](docs/screenshots/work.en.png)
 
 - **Continue a session** — “Switch the SQL set to PostgreSQL. Keep the other two as they are.”
-- **Hand off a result** — “Ask a fresh session to check the full question bank for duplicates.”
-- **Check the original** — Open **Artifacts** by task ID. Read long answers in sections or [pass them directly to another session](specs/v0.8/protocol.en.md#resources).
+- **Hand off a result** — “Ask a fresh session in the same workspace to check the short answer key.”
+- **Check the original** — Open **Artifacts** by task ID. Read long answers in sections.
+
+[Direct handoff](specs/03-mcp.en.md#inputs) within the same connection and workspace accepts up to four items totaling 32 KiB. Each item must fit in one read.
 
 Proactive updates require a client that subscribes to completion events. Check platform receipts in **Notifications** and the actual reply in the original conversation. [Using ChatGPT Dots and Codex](docs/openai/clients.en.md)
 
@@ -63,5 +67,6 @@ The plugin uses your DSH models and workspaces. The Tunnel Client connects outbo
 
 | Topic | Guides |
 | --- | --- |
+| Usage | [Delivery checklist](docs/openai/clients.en.md#apps) · [Verify proactive reports](docs/openai/clients.en.md#delivery) |
 | Deployment | [Install and upgrade](docs/operation.en.md#install) · [Proxy settings](docs/tunnel.en.md#proxy) · [Troubleshooting](docs/tunnel.en.md) |
-| Development | [Architecture](specs/02-architecture.en.md) · [MCP tools](specs/03-contracts.en.md) · [Parallel tasks](specs/v0.8/README.en.md) · [Contributing](CONTRIBUTING.en.md) |
+| Development | [Specifications](specs/README.en.md) · [MCP tools](specs/03-mcp.en.md) · [Parallel tasks](specs/03-mcp.en.md#parallel) · [Contributing](CONTRIBUTING.en.md) |

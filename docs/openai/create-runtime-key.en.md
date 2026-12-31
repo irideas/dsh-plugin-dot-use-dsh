@@ -2,7 +2,7 @@
 
 [中文](create-runtime-key.md) · English · [Setup guide](../getting-started.en.md)
 
-The client on the DSH host uses a runtime key to connect to an [OpenAI tunnel](create-tunnel.en.md). Prefer a dedicated key per connection. Configure model access separately with your DSH provider.
+The client on the DSH host uses a runtime key to connect to an [OpenAI tunnel](create-tunnel.en.md). Prefer a dedicated restricted key per connection. The plugin rejects Admin API Keys. Configure model access separately with your DSH provider.
 
 ![Both the runtime identity and the key need Read and Use on the tunnel](../images/create-runtime-key.en.svg)
 
@@ -14,10 +14,10 @@ The client on the DSH host uses a runtime key to connect to an [OpenAI tunnel](c
 
 ## Reuse an existing key
 
-If sharing is authorized and the existing key meets the same organization and permission requirements, select **Use the DSH OPENAI_API_KEY**. DSH Web references the key on the host, so you do not need to copy it. Rotating a shared key affects every consumer.
+If sharing is authorized and the existing key meets the same organization and permission requirements, select **Use the DSH OPENAI_API_KEY**. The DSH credentials service resolves the key by name, so you do not need to copy it. Check tunnel permissions even if DSH detects the key. Rotating a shared key affects every consumer.
 
 [Return to DSH to select a workspace and create the connection](../getting-started.en.md#dsh).
 
 ## Rotate a dedicated key
 
-Under **Settings → Edit connection**, enter the new key and choose **Save changes**. An active connection will reconnect. [Query the workspace list](configure-chatgpt.en.md#scope) before revoking the old key. Revoke a compromised key on Platform immediately.
+For routine rotation, wait for all tasks on the connection to finish. Under **Settings → Edit connection**, enter the new key and choose **Save changes**. An active connection will reconnect. Connect manually if it was offline. [Query the workspace list](configure-chatgpt.en.md#scope) before revoking the old key. Revoke a compromised key on Platform immediately.

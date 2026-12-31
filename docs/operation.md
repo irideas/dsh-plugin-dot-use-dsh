@@ -1,20 +1,23 @@
-# 0.8 安装与运维
+# 安装与运维
 
 中文 · [English](operation.en.md)
 
-`dot-use-dsh 0.8.2` 适配 DSH Web `0.2.2-rc.5`，要求 Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、arm64。首次试用见[接入教程](getting-started.md)。已有 DSH Web 可直接[安装发布版](#install)。
+`dot-use-dsh 0.8.2` 适配 DSH Web `0.2.2-rc.5`，要求 Node.js ≥ 24.22.0，支持 Linux 和 macOS 的 x64、arm64。首次试用见[接入教程](getting-started.md)。已有 DSH Web 可直接[安装发布版](#install)。运行边界见[运行与维护](../specs/06-operations.md)。
 
 ## 1. 从源码构建（可选）
 
-在目标提交的干净副本中构建。将 `OUT` 设为保存制品的目录绝对路径。
+在 0.8.2 的干净源码副本中构建。将 `OUT` 设为仓库外的新目录绝对路径。
 
 ```bash
-npm ci --include=dev --ignore-scripts
-npm run check
-npm test
-npm pack --pack-destination "${OUT:?Set OUT}"
-PKG="$OUT/dot-use-dsh-0.8.2.tgz"
-node scripts/fixture-package.ts "$PKG"
+(
+  set -e
+  mkdir -p "${OUT:?Set OUT}"
+  npm ci --include=dev --ignore-scripts
+  npm run check
+  npm test
+  npm pack --pack-destination "$OUT"
+  node scripts/fixture-package.ts "$OUT/dot-use-dsh-0.8.2.tgz"
+)
 ```
 
 验包脚本依据锁文件和已安装的依赖，在临时目录离线安装并运行 DSH Web。保存提交号、锁文件、安装包及脚本输出的 SHA-256。
@@ -26,7 +29,8 @@ node scripts/fixture-package.ts "$PKG"
 使用目标实例的账号、`HOME` 和 CLI，导出 `DSH_HOME` 的绝对路径。准备好 pnpm 和依赖源或缓存。等在途委派结束，停止 Web 并[备份](#6-维护停用和恢复)。
 
 ```bash
-: "${DSH_HOME:?Set DSH_HOME}"
+export DSH_HOME="${DSH_HOME:?Set DSH_HOME}"
+node --version
 dsh --version
 pnpm --version
 ```
@@ -46,15 +50,20 @@ JS
 dsh plugin --profile web add "$PKG"
 ```
 
-任选一种方式安装后，核对 Web profile 已登记依赖，且 bundle 恰好出现一次。
+两种方式任选其一。检查实际安装版本和 Web profile 的登记。以下检查针对准备启用的插件。升级前已禁用的插件可能仍未启用，先在插件管理中核对。
 
 ```bash
 node --input-type=module <<'JS'
 import { readFileSync } from 'node:fs'
-const p = JSON.parse(readFileSync(process.env.DSH_HOME + '/profiles/web/package.json', 'utf8'))
+const dir = process.env.DSH_HOME + '/profiles/web'
+const manifest = path => JSON.parse(readFileSync(path, 'utf8'))
+const p = manifest(dir + '/package.json')
 const name = 'dot-use-dsh'
 if (!p.dependencies?.[name] || p.dsh?.profile?.bundles?.filter(x => x === name).length !== 1)
   throw Error('Check Web profile registration')
+const installed = manifest(dir + '/node_modules/' + name + '/package.json')
+if (installed.name !== name || installed.version !== '0.8.2') throw Error('Unexpected plugin version')
+console.log(installed.name, installed.version)
 JS
 ```
 
@@ -66,18 +75,18 @@ JS
 
 - **生命周期**。「创建后立即连接」控制本次启动，「DSH 启动时自动连接」控制以后启动。保存编辑保留当前启停状态。只改名称或自动连接选项时，运行中的客户端保持连接。
 - **授权范围**。最多 32 条连接，每条选择 1–32 个已登记工作区。「全部当前工作区」固定当前集合。勾选自动包含未来工作区才会扩大授权。只开放允许将会话、文件、差异和工具结果发送给客户端及模型的工作区。
-- **历史工作**。工作、成果和通知按当前授权范围显示。重新加入原工作区即可查看历史记录。诊断调用记录只显示调用时授权范围和当前范围完全一致的记录。
+- **历史工作**。工作、成果和通知按当前授权范围显示。同一连接重新授权原工作区后可查历史。仅使用相同目录名或重建同名连接不能恢复原绑定。诊断调用记录只显示调用时授权范围和当前范围完全一致的记录。
 - **目录**。工作区使用真实路径，排除文件系统根目录和用户主目录。工作区之间，以及与 `DSH_HOME`、站点状态目录、站点配置所在目录之间，均须避免重叠。站点配置可用 `excludedNames` 屏蔽工作区根下的插件目录、调试记录等一级名称。另行检查历史会话中的引用。
 - **共享和并发**。原生会话与文件按工作区共享，委派控制、订阅和调用审计按连接隔离。并行委派中，首个写入者持有该工作区的写入权至结束。遇到 `BUSY`，等写入者结束后先核对最新文件再重试。
 
-委派采用 `dot-work-guard`、`workspace-write` 和宿主 `ask` 审批策略。DSH Agent 使用 `list`、`read`、`write`、`edit` 和 `run_tests`。后者在 QuickJS 中运行根目录的同步 CommonJS `test.js`，支持 `require('./calculator.js')` 形式的本地依赖。上限为 32 个文件、每个 32 KiB、合计 256 KiB。
+委派采用 `dot-work-guard`、`workspace-write` 和宿主 `ask` 审批策略。DSH Agent 使用 `ask_user_question`、`list`、`read`、`write`、`edit` 和 `run_tests`。后者在 QuickJS 中运行根目录的同步 CommonJS `test.js`，支持 `require('./calculator.js')` 形式的本地依赖。上限为 32 个文件、每个 32 KiB、合计 256 KiB。
 
 ### Linux 工程命令与目录保护
 
 Linux x64 主机可在「高级选项」启用隔离的 `shell`。要求非 root 账号、用户命名空间、`/usr/bin/prlimit`、`/usr/bin/ps`、Git、Node 和与 Node 同目录的 npm。
 
 1. 使用 DSH CLI 安装树的 `.bin/bwrap` 或用 `DOT_USE_DSH_BWRAP` 指定绝对路径。默认校验内置摘要。其他构建需独立审查后用 `DOT_USE_DSH_BWRAP_SHA256` 固定摘要。
-2. 用下列命令验证隔离。更换 DSH、系统工具或 bubblewrap 后重新验证。检查失败时保持关闭。
+2. 在已安装开发依赖的同版源码根目录，将 `BWRAP` 设为经核验的可执行文件绝对路径。它必须由 root 持有，不得为符号链接、带 setuid/setgid 或允许组及其他账号写入。更换 DSH、系统工具或 bubblewrap 后重新验证。测试跳过或失败时保持关闭。
 
 ```bash
 DOT_USE_DSH_TEST_ENGINEERING=1 DOT_USE_DSH_BWRAP="${BWRAP:?Set BWRAP}" node --test test/integration/engineering-host.test.ts
@@ -103,7 +112,7 @@ DOT_USE_DSH_TEST_ENGINEERING=1 DOT_USE_DSH_BWRAP="${BWRAP:?Set BWRAP}" node --te
 
 ## 4. 核验与委派
 
-从目标客户端列出工作区，确认 ID、`can_dispatch` 和 `engineering`。获准后在测试工作区派发短任务，记录 `request_id`、`work_id` 和 `job_id`。断线后按原请求号找回回执。完成后核对成果版本与测试退出码。详见[工具和请求契约](../specs/03-contracts.md)。
+从目标客户端列出工作区，确认 ID、`can_dispatch` 和 `engineering`。获准后在测试工作区派发短任务，记录 `request_id`、`work_id` 和 `job_id`。断线后按原请求号找回回执。完成后核对成果版本与测试退出码。详见[工具和请求契约](../specs/03-mcp.md)。
 
 ## 5. 完成通知
 
@@ -112,9 +121,9 @@ DOT_USE_DSH_TEST_ENGINEERING=1 DOT_USE_DSH_BWRAP="${BWRAP:?Set BWRAP}" node --te
 ## 6. 维护、停用和恢复
 
 - **备份**。暂停新委派，核对在途任务、待处理交互及订阅。宿主停稳后保存 Web profile、锁文件、制品、连接配置、完整状态目录、原生会话和工作区。凭据另行保管，排除临时运行目录。
-- **升级**。安装新版本后重新发现工具和事件，核对连接范围及自动连接选项。旧版停用的连接升级后保持停止。新版手动断开只影响当前运行。
-- **停用**。在页面断开目标连接。在途委派和既有订阅可能继续运行。永久停用时另行撤销平台授权。卸载前停机，执行 `dsh plugin --profile web remove dot-use-dsh`，重启后核对其他插件。
-- **恢复**。先隔离新请求及外发，恢复匹配的制品和一致快照。核对目录身份、授权、会话与订阅。保留绑定异常的副本，逐项处理 `needs_check`，避免重复派发。
+- **升级**。备份后按[安装步骤](#install)为同一 Web profile 添加目标版本，保留原有配置、连接清单和数据。重启后核对版本、连接范围、自动连接选项和在途记录，再从目标客户端重新发现工具与事件。迁移时旧版停用的连接保持停止。
+- **停用**。在「设置」中关闭自动连接并保存，再断开目标连接。仅手动断开只影响本次运行。在途委派和既有订阅可能继续运行。永久停用时另行撤销平台授权。卸载前停机，执行 `dsh plugin --profile web remove dot-use-dsh`，重启后核对其他插件。
+- **恢复**。先隔离新请求及外发，保留升级后新增的记录，再恢复匹配的制品、插件登记和一致快照。核对目录身份、授权、会话与订阅。保留绑定异常的副本，逐项处理 `needs_check`，避免重复派发。
 
 ## 7. 长结果与调用审计
 
@@ -131,13 +140,14 @@ DOT_USE_DSH_TEST_ENGINEERING=1 DOT_USE_DSH_BWRAP="${BWRAP:?Set BWRAP}" node --te
 
 ### 管理员查证
 
-用实例运行账号在同版源码或安装包根目录执行。`CONNECTION_ID` 填插件内部连接号，`JOB` 填完整委派号，`SINCE` 填带时区的 ISO 时间。站点配置使用实际 `stateDir`。
+用实例运行账号在同版源码或安装包根目录执行。`CONNECTION_ID` 填插件内部连接号，`JOB` 填完整委派号，`SINCE` 填带时区的 ISO 时间。将 `STATE` 设为 `$DSH_HOME/dot-use-dsh/state`，有站点配置时改用实际 `stateDir`。
 
 ```bash
-STATE="$DSH_HOME/dot-use-dsh/state"
-node scripts/audit.mjs --state "$STATE" --connection "$CONNECTION_ID" --job "$JOB" --since "$SINCE" --coverage --limit 500
+node scripts/audit.mjs --state "${STATE:?Set STATE}" \
+  --connection "${CONNECTION_ID:?Set CONNECTION_ID}" --job "${JOB:?Set JOB}" \
+  --since "${SINCE:?Set SINCE}" --coverage --limit 500
 ```
 
 `audit.sqlite` 支持在线只读查询。默认取 50 条，上限 500 条，还可按 `--session`、`--work` 或 `--tool` 筛选。`coverage` 按连接、认证通道、委派、会话、消息和版本合并成功返回的区间。检查 `gaps`、`complete`、`truncated` 和 `prior_write_errors`。确认具体客户端实际收到的内容还需对照其回复。
 
-调用审计默认启用，`audit.retentionDays` 默认 30，`audit.maxRows` 默认 50,000。订阅历史保留 30 天内最近 10,000 项。查投递时，在线使用 `harness_get_task` 的 `notifications`，对一致的离线副本可在上述命令加 `--events`。
+调用审计默认启用，`audit.retentionDays` 默认 30，`audit.maxRows` 默认 50,000。订阅历史保留 30 天内最近 10,000 项。查投递时，在线使用 `harness_get_task` 的 `notifications`，离线查证时将 `STATE` 指向同时含 `audit.sqlite` 和 `journal.sqlite` 的一致副本，再在上述命令加 `--events`。

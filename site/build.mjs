@@ -57,8 +57,8 @@ for (const en of [false, true]) {
       [
         t('核对原文', 'Read the originals'),
         t(
-          '打开成果查看完整答复和文件变化。让新会话引用指定版本，免去复制长文。',
-          'Inspect full answers and file changes. Reference an exact revision in a new session without copying a long answer.',
+          '打开「成果」查看答复原文和文件变化。长答复可按段读取，也可以直接查看末尾。',
+          'Open Artifacts to inspect answers and file changes. Read long responses in sections or jump to the end.',
         ),
       ],
       [
@@ -79,16 +79,16 @@ for (const en of [false, true]) {
 <div class="shell"><code>dsh plugin --profile web add ${name}@${version}</code><button type="button" aria-live="polite">${t('复制命令', 'Copy')}</button></div>
 <div class="actions"><a href="${release}">${t('下载 .tgz 和校验文件', 'Download .tgz and checksum')} ↗</a><a href="https://www.npmjs.com/package/${name}">npm ↗</a></div>
 <ol>
-<li>${t('准备 OpenAI Tunnel 和有 Tunnels Read、Use 权限的运行密钥。', 'Prepare an OpenAI tunnel and a runtime key with Tunnels Read and Use permissions.')}</li>
-<li>${t('在「Dot 连接」填写 Tunnel ID，选择凭据和要授权的工作区。', 'In Dot connections, enter the Tunnel ID and select credentials and workspaces.')}</li>
-<li>${t('在 ChatGPT 关联同一隧道，请 Dot 列出可访问的工作区。', 'Use the same tunnel in ChatGPT. Ask Dot to list the workspaces it can access.')}</li></ol>
+<li>${t('创建 OpenAI Tunnel，关联 ChatGPT 工作区，准备具备 Tunnels Read 和 Use 权限的运行密钥。', 'Create an OpenAI tunnel, link your ChatGPT workspace and prepare a runtime key with Tunnels Read and Use permissions.')}</li>
+<li>${t('在「Dot 连接」填写 Tunnel ID，选择凭据和测试工作区，创建连接并等待连接成功。', 'In Dot connections, enter the Tunnel ID, choose credentials and a test workspace, then create the connection and wait for Connected.')}</li>
+<li>${t('在 ChatGPT 添加自定义 MCP 服务器，选择同一隧道并安装插件。请 Dot 列出可访问的工作区。', 'Add a custom MCP server in ChatGPT, select the same tunnel and install the plugin. Ask your Dot to list accessible workspaces.')}</li></ol>
 <a href="${guide}">${t('逐步配置与验证', 'Configure and verify')} →</a>
 </section>
 <section><h2>${t('常见问题', 'Common questions')}</h2>
 <details><summary>${t('哪些内容会被访问？', 'What can a connection access?')}</summary><p>${t('连接可以读取所选工作区的文件和会话，也可委派修改文件。内容可能发送给外部服务，模型调用可能计费。', 'Authorized files and sessions may be read. Tasks can modify files and send content to external services. Model usage may incur charges.')}</p><a href="${doc('SECURITY')}">${t('安全边界', 'Security')} ↗</a></details>
 <details><summary>${t('工作结束后会主动通知吗？', 'Will I get a message when work finishes?')}</summary><p>${t('ChatGPT Dots 可以订阅事件。插件记录平台接收和客户端回执，实际汇报请在原对话确认。其他客户端可凭委派号查询。', 'ChatGPT Dots can subscribe to events. The plugin records platform acceptance and client receipts. Check the original chat for a reply. Other clients can request results by task ID.')}</p><a href="${doc('docs/openai/clients')}">${t('客户端差异', 'Client support')} ↗</a></details>
 </section></main>
-<footer><span>dot-use-dsh · MIT</span><a href="${doc('CHANGELOG')}">${t('更新日志', 'Changelog')}</a><a href="${repo}/issues">${t('反馈', 'Issues')} ↗</a></footer>
+<footer><span>dot-use-dsh · MIT</span><a href="${doc('specs/README')}">${t('项目规格', 'Specifications')}</a><a href="${doc('CHANGELOG')}">${t('更新日志', 'Changelog')}</a><a href="${repo}/issues">${t('反馈', 'Issues')} ↗</a></footer>
 <script>
 const b=document.querySelector('button'),code=document.querySelector('code')
 b.onclick=async()=>{try{await navigator.clipboard.writeText(code.textContent);b.textContent='${t('已复制', 'Copied')}'}catch{window.getSelection().selectAllChildren(code);b.textContent='${t('请手动复制', 'Copy manually')}'}}

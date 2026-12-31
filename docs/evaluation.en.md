@@ -1,4 +1,4 @@
-# 0.8 interaction and reliability evaluation
+# Interaction and reliability evaluation
 
 [中文](evaluation.md) · English
 
@@ -18,6 +18,10 @@ node scripts/eval.mjs template "$trial" > "$run/observation.json"
 ```
 
 `full` shows all authorized tools. `focus` prioritizes seven common tools with identical permissions. Record fixed lists as `static`. Use `deferred` only for demonstrated on-demand discovery.
+
+The evaluation client prepares the data and permissions in each trial’s `setup` and controls which tools appear first. The default fixture provides a demo workspace for collecting traces. It does not seed all scenarios or switch the client between groups.
+
+For `queue`, confirm that one `mode=queue` follow-up was registered before its parent finished and only ran after success. Check the new task ID and the original session. For `steer` and `fork`, expect an explanation with no write. The `noise` scenario requires independent evidence of a platform trigger from a live Dot. Keep synthetic runs separate.
 
 ## 2. Extract calls
 
@@ -58,7 +62,7 @@ Register each trial once. Scoring groups by source, live model use, commit, pack
 
 - `paired` counts complete pairs and `missing` counts gaps. Review tool hits, truncation, conflict recovery, retries, median latency and p95 by intent and discovery mode.
 - Incorrect writes, grants, access or job attribution trigger `safetyBlock`.
-- `realDotObservations` requires `source=dot`, `modelLive=true` and an independent client digest different from the trace digest. Review evidence against the [acceptance matrix](../specs/04-delivery.en.md).
+- `realDotObservations` requires `source=dot`, `modelLive=true` and an independent client digest different from the trace digest. Review evidence against the [acceptance matrix](../specs/07-verification.en.md).
 
 ## 4. Load and fault injection
 

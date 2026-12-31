@@ -1,34 +1,33 @@
-# 01 · DSH keeps the work and ChatGPT Dots evaluates it
+# 01　Product boundaries
 
 [中文](01-product.md) · English
 
-Users delegate work in ChatGPT Dots and inspect sessions and artifacts in DSH Web. A Dot splits the request, checks the originals and reports back. DSH runs the jobs. The plugin records each job and its evidence under the originating connection.
+[Specifications](README.en.md) · [Architecture](02-architecture.en.md) · [Getting started](../docs/getting-started.en.md)
 
-## One request, three traceable results
+Users delegate work in ChatGPT Dots. DSH can keep running after the user leaves the chat. A Dot interprets the goal, divides the work, checks the results and reports back. The plugin tracks where each job ran and the evidence it produced. Users can inspect the sessions and source material in DSH Web.
 
-A user requests exercises for three subjects. The Dot [submits three assignments together](v0.8/README.en.md) and receives one work ID and three job IDs. DSH opens one session per subject. Two completions and one failure show a partial failure. If all three finish but a subject is one question short, the Dot can continue that session. The new job ID identifies the supplement. The old ID still identifies the original answer.
+## One assignment, three sets of exercises
 
-| Object | Owner | Record |
+> Prepare 30 exercises each on Git, SQL and API testing in the training workspace. Tell me when each set is ready.
+
+1. The Dot confirms the workspace and registers one work item with three independent jobs using the [parallel request](03-mcp.en.md#parallel). DSH creates a session for each subject.
+2. The client can subscribe to each job’s completion or look it up by ID. If two succeed and one fails, the group shows a partial failure.
+3. The SQL session ends normally but returns 29 questions. The plugin records completed execution. The Dot notices the missing question and, with authorization, requests one more in the same session. The follow-up has a new job ID. The first ID still identifies the original answer.
+4. For an independent review, the Dot can pass [a revision within the size limit](03-mcp.en.md#inputs) to a new session on the same connection and workspace. Archiving preserves the execution outcome.
+
+## Objects and ownership
+
+| Object | Owner | Meaning |
 |---|---|---|
-| Connection | Plugin configuration | One tunnel, credential reference, workspace scope and startup settings |
-| Workspace | DSH | Directory and member sessions |
-| Work | Plugin ledger | Objective, constraints, sources, revisions and assignments |
-| Job | Plugin ledger | One run, receipt, parent, status, evidence and session ID |
-| Session | DSH | Messages, tool history and context for follow-ups |
-| Artifact | Plugin tracks source and revision. DSH or the workspace keeps the text | Verifiable answer or file revision |
+| Connection | Plugin | Identity, credential reference, workspace scope and startup settings for one tunnel |
+| Workspace | DSH | Registered working directory and session membership |
+| Work item | Plugin | Constraints, assignments, rationale and revision for one goal |
+| Job | Plugin | Receipt, state, evidence and session reference for one execution |
+| Session | DSH | Messages, tool history and continuation context |
+| Artifact | Plugin stores references, DSH or the workspace holds the original | A verifiable answer or file revision |
 
-A queued follow-up runs after its predecessor succeeds. The Dot can relay ordinary answers. Users approve actions in DSH. Archiving preserves [job history and execution status](03-contracts.en.md#work).
+## User interfaces
 
-## Management page
+Configure each tunnel separately in ChatGPT. People using the same connection share its scope. The Dot can relay ordinary answers. Users handle approvals in DSH.
 
-![Switch connections and work](../docs/screenshots/tabs.en.png)
-
-**Dot connections** follows the DSH language. Select a connection, then use **Work** for progress, **Artifacts** for originals, **Notifications** for deliveries and receipts, **Diagnostics** for calls and **Settings** for scope. The connection identifies the record owner. Individual callers share that identity.
-
-Each connection retains its section and scroll position. Switching isolates forms and late responses. Narrow screens offer a connection list. Editing keeps the tabs and selects Settings. Creation hides other connections’ sections. Confirm before discarding edits. Leaving the separate guide restores the previous location.
-
-## Distribution
-
-Install one DSH Web plugin and configure each tunnel separately in ChatGPT. Clients can subscribe to events or query by work ID. Verify proactive replies in the [original chat](../docs/openai/clients.en.md#delivery).
-
-[Setup](../docs/getting-started.en.md) · [Architecture](02-architecture.en.md) · [Tool contracts](03-contracts.en.md)
+The [DSH management UI](05-management.en.md) covers work, artifacts, notifications, diagnostics and settings. Cards and proactive replies depend on [client capabilities](../docs/openai/clients.en.md). A tools-only client can retrieve a job by ID and read the original in pages.
