@@ -4,7 +4,7 @@
 
 <h1><a href="https://dot-use-dsh.irideas.pro/"><img src="site/logo.png" width="52" height="52" align="middle" alt=""></a> dot-use-dsh</h1>
 
-<p><strong>把任务交给 Dot，让它在你的 DSH 工作区里执行。</strong></p>
+<p><strong>交给 Dot。在 DSH 中执行。</strong></p>
 
 [官网](https://dot-use-dsh.irideas.pro/) · [接入教程](docs/getting-started.md) · [npm](https://www.npmjs.com/package/dot-use-dsh) · [下载](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/latest) · [更新日志](CHANGELOG.md) · [MIT](LICENSE)
 

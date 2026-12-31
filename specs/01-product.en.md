@@ -4,7 +4,9 @@
 
 [Specifications](README.en.md) · [Architecture](02-architecture.en.md) · [Getting started](../docs/getting-started.en.md)
 
-Users delegate work in ChatGPT Dots. DSH can keep running after the user leaves the chat. A Dot interprets the goal, divides the work, checks the results and reports back. The plugin tracks where each job ran and the evidence it produced. Users can inspect the sessions and source material in DSH Web.
+**Delegate to Dot. Run in DSH.**
+
+A Dot interprets the goal, divides the work, checks the results and reports back. DSH can keep running tasks after the user leaves the chat. The plugin tracks where each job ran and the evidence it produced. Users can inspect the sessions and source material in DSH Web.
 
 ## One assignment, three sets of exercises
 

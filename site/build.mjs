@@ -14,10 +14,11 @@ for (const en of [false, true]) {
   const url = root + (en ? 'en/' : '')
   const doc = (file) => repo + '/blob/main/' + file + ext + '.md'
   const t = (zh, eng) => (en ? eng : zh)
-  const title = t('从 ChatGPT Dots 交办，在 DSH 执行', 'Delegate in ChatGPT Dots. Run in DSH.')
+  const tagline = t(['交给 Dot。', '在 DSH 中执行。'], ['Delegate to Dot.', 'Run in DSH.'])
+  const title = tagline.join(t('', ' '))
   const desc = t(
-    '让 ChatGPT Dots 在你的 DeepSeek Harness 工作区并行处理任务，随时查看原文或继续修改。',
-    'Ask ChatGPT Dots to run tasks in parallel in your DeepSeek Harness workspace. Read the results or continue a session.',
+    '将 ChatGPT Dots 连接到 DeepSeek Harness。让 Dot 并行派发任务、取回完整成果，或交给另一个会话继续。',
+    'Connect ChatGPT Dots to DeepSeek Harness. Your Dot can delegate tasks in parallel, retrieve full results and hand them off to another session.',
   )
   const guide = doc('docs/getting-started')
   const release = repo + '/releases/tag/v' + version
@@ -39,7 +40,7 @@ for (const en of [false, true]) {
 <main>
 <section class="hero">
 <div><a class="version" href="${release}">${name} · v${version}</a>
-<h1>${t('在 Dot 里交办，<br>在 DSH 里执行。', 'Delegate in Dot.<br>Run in DSH.')}</h1>
+<h1>${tagline.join('<br>')}</h1>
 <p>${desc}</p>
 <div class="actions"><a class="primary" href="#install">${t('安装插件', 'Install plugin')} ↓</a><a href="${guide}">${t('图文指南', 'Setup guide')} ↗</a></div></div>
 <figure><a href="${prefix + image}"><img src="${prefix + image}" alt="${t('工作页中三个并行会话的执行结果', 'Three parallel tasks on the Work tab')}"></a></figure>

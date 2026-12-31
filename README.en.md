@@ -4,7 +4,7 @@
 
 <h1><a href="https://dot-use-dsh.irideas.pro/en/"><img src="site/logo.png" width="52" height="52" align="middle" alt=""></a> dot-use-dsh</h1>
 
-<p><strong>Give your Dot a task. Run it in your DSH workspace.</strong></p>
+<p><strong>Delegate to Dot. Run in DSH.</strong></p>
 
 [Website](https://dot-use-dsh.irideas.pro/en/) · [Setup guide](docs/getting-started.en.md) · [npm](https://www.npmjs.com/package/dot-use-dsh) · [Releases](https://github.com/irideas/dsh-plugin-dot-use-dsh/releases/latest) · [Changelog](CHANGELOG.en.md) · [MIT](LICENSE)
 
