@@ -14,8 +14,8 @@ for (const en of [false, true]) {
   const url = root + (en ? 'en/' : '')
   const doc = (file) => repo + '/blob/main/' + file + ext + '.md'
   const t = (zh, eng) => (en ? eng : zh)
-  const tagline = t(['交给 Dot。', '在 DSH 中执行。'], ['Delegate to Dot.', 'Run in DSH.'])
-  const title = tagline.join(t('', ' '))
+  const tagline = t(['交给 Dot', '在 DSH 中执行'], ['Delegate to Dot.', 'Run in DSH.'])
+  const title = tagline.join(t('，', ' '))
   const desc = t(
     '将 ChatGPT Dots 连接到 DeepSeek Harness。让 Dot 并行派发任务、取回完整成果，或交给另一个会话继续。',
     'Connect ChatGPT Dots to DeepSeek Harness. Your Dot can delegate tasks in parallel, retrieve full results and hand them off to another session.',

@@ -4,7 +4,7 @@
 
 [规格目录](README.md) · [运行架构](02-architecture.md) · [使用指南](../docs/getting-started.md)
 
-**交给 Dot。在 DSH 中执行。**
+**交给 Dot，在 DSH 中执行**
 
 Dot 负责理解目标、拆分任务、核对成果和汇报。用户离开对话后，DSH 仍可继续执行任务。插件记录每次委派的去向与执行依据，用户可以在 DSH Web 找到对应会话和原件。
 
