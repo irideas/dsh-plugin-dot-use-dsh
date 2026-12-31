@@ -42,8 +42,7 @@ for (const en of [false, true]) {
 <h1>${t('在 Dot 里交办，<br>在 DSH 里执行。', 'Delegate in Dot.<br>Run in DSH.')}</h1>
 <p>${desc}</p>
 <div class="actions"><a class="primary" href="#install">${t('安装插件', 'Install plugin')} ↓</a><a href="${guide}">${t('图文指南', 'Setup guide')} ↗</a></div></div>
-<figure><a href="${prefix + image}"><img src="${prefix + image}" alt="${t('工作页中三个并行会话的执行结果', 'Three parallel tasks on the Work tab')}"></a>
-<figcaption>${t('隔离环境实拍 · 点击查看原图', 'Isolated demo · Open full screenshot')}</figcaption></figure>
+<figure><a href="${prefix + image}"><img src="${prefix + image}" alt="${t('工作页中三个并行会话的执行结果', 'Three parallel tasks on the Work tab')}"></a></figure>
 </section>
 <section class="how"><h2>${t('一次交办，三个独立会话', 'One request, three sessions')}</h2>
 <blockquote>${t('“帮我同时准备 Git、SQL 和接口测试三套题。每科 30 题，完成一科就告诉我。”', '“Prepare 30 exercises each for Git, SQL and API testing in parallel. Let me know as each set is ready.”')}</blockquote>
